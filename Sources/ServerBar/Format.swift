@@ -1,0 +1,36 @@
+import Foundation
+import ServerBarCore
+
+enum Format {
+    static func uptime(since start: Date, now: Date = Date()) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(start)) / 60)
+        let (days, hours) = (minutes / 1440, minutes / 60 % 24)
+        if days > 0 { return hours > 0 ? "\(days) j \(hours) h" : "\(days) j" }
+        if hours > 0 { return "\(hours) h \(String(format: "%02d", minutes % 60))" }
+        return minutes > 0 ? "\(minutes) min" : "< 1 min"
+    }
+
+    static func ago(_ date: Date, now: Date = Date()) -> String {
+        now.timeIntervalSince(date) < 60 ? "à l'instant" : "il y a \(uptime(since: date, now: now))"
+    }
+
+    static func origin(_ origin: Origin) -> String {
+        switch origin {
+        case .serverBar: "ServerBar"
+        case .agent(active: true): "agent actif"
+        case .agent(active: false): "agent terminé"
+        case .manual: "terminal"
+        }
+    }
+
+    /// The port to open: the project's own, else the lowest (frameworks add HMR sockets on high ports).
+    static func mainPort(_ server: DevServer, _ project: Project?) -> Int {
+        if let port = project?.port, server.ports.contains(port) { return port }
+        return server.ports.first ?? 0
+    }
+
+    static func title(of server: DevServer) -> String {
+        if server.root.name == "kubectl" { return "kubectl " + server.root.args.dropFirst().joined(separator: " ") }
+        return (server.root.cwd as NSString).lastPathComponent
+    }
+}

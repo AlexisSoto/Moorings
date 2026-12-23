@@ -1,0 +1,102 @@
+import XCTest
+@testable import ServerBarCore
+
+/// Runs real servers from a throwaway repository with two worktrees.
+final class LauncherTests: XCTestCase {
+    private var folder = ""
+    private var worktrees: [Worktree] = []
+    /// Random, so that tests can run in parallel; below the ephemeral range.
+    private let port = Int.random(in: 20_000..<45_000)
+
+    private var paths: [String] { worktrees.map(\.path) }
+    private var project: Project {
+        Project(name: "toy", path: folder + "/app", command: "npm run dev", port: port, links: [".env"])
+    }
+
+    override func setUpWithError() throws {
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("serverbar-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: temporary.appendingPathComponent("app"), withIntermediateDirectories: true)
+        folder = Paths.real(temporary.path)
+        let app = folder + "/app"
+        try #"{"scripts":{"dev":"node server.js"}}"#.write(toFile: app + "/package.json", atomically: true, encoding: .utf8)
+        try "require('http').createServer((q,r)=>r.end(process.cwd())).listen(\(port),'127.0.0.1')"
+            .write(toFile: app + "/server.js", atomically: true, encoding: .utf8)
+        try "/.env\n".write(toFile: app + "/.gitignore", atomically: true, encoding: .utf8)
+        try "A=1".write(toFile: app + "/.env", atomically: true, encoding: .utf8)
+        let identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+        for args in [["init", "-q", "-b", "develop"], ["add", "-A"], identity + ["commit", "-qm", "init"],
+                     ["worktree", "add", "-q", folder + "/feat", "-b", "feat"]] {
+            XCTAssertEqual(Git.run(args, in: app).status, 0, "\(args)")
+        }
+        worktrees = Git.worktrees(of: app)
+        XCTAssertEqual(worktrees.map(\.name), ["main", "feat"])
+    }
+
+    override func tearDown() async throws {
+        for server in running() { try await Launcher.stop(server) }
+        for path in paths { try? FileManager.default.removeItem(at: Launcher.logURL(for: path)) }
+        try? FileManager.default.removeItem(atPath: folder)
+    }
+
+    private func running() -> [DevServer] {
+        Detector.servers(in: .current(), worktrees: paths, scanRoots: [])
+    }
+
+    private func waitForServer() async throws -> DevServer {
+        for _ in 0..<150 {
+            if let server = running().first(where: { !$0.ports.isEmpty }) { return server }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw LaunchError(message: "pas de serveur : " + paths.map { Launcher.lastLogLines(for: $0) }.joined())
+    }
+
+    func testSwitchingServesTheOtherWorktreeAndLeavesGitAlone() async throws {
+        _ = try await Launcher.serve(project, worktree: worktrees[0], checkouts: paths)
+        let first = try await waitForServer()
+        XCTAssertEqual(first.worktree, paths[0])
+        XCTAssertEqual(first.origin, .serverBar)
+        XCTAssertEqual(first.ports, [port])
+
+        _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths)
+        let second = try await waitForServer()
+        XCTAssertEqual(second.worktree, paths[1])
+        XCTAssertFalse(ProcessSnapshot.current().isAlive(first.root))
+        let (body, _) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)")!)
+        XCTAssertEqual(String(decoding: body, as: UTF8.self), paths[1])
+
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: paths[1] + "/.env"), paths[0] + "/.env")
+        XCTAssertEqual(Git.worktrees(of: paths[0]).map(\.branch), ["develop", "feat"])
+        XCTAssertEqual(Git.run(["status", "--porcelain"], in: paths[1]).output, "")
+
+        try await Launcher.stop(second)
+        XCTAssertTrue(running().isEmpty)
+    }
+
+    func testFailedPreparationKeepsTheCurrentServer() async throws {
+        _ = try await Launcher.serve(project, worktree: worktrees[0], checkouts: paths)
+        let current = try await waitForServer()
+        var broken = project
+        broken.install = "exit 3"
+        do {
+            _ = try await Launcher.serve(broken, worktree: worktrees[1], checkouts: paths)
+            XCTFail("doit échouer")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("code 3"), error.localizedDescription) }
+        XCTAssertTrue(ProcessSnapshot.current().isAlive(current.root))
+    }
+
+    func testUnignoredLinkIsRefused() async throws {
+        try "".write(toFile: paths[1] + "/.gitignore", atomically: true, encoding: .utf8)
+        do {
+            _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths)
+            XCTFail("doit échouer")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("ignoré")) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths[1] + "/.env"))
+    }
+
+    func testSnapshotIsCheap() {
+        let start = Date()
+        _ = ProcessSnapshot.current()
+        print("snapshot: \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
+    }
+}

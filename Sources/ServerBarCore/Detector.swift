@@ -1,0 +1,91 @@
+import Foundation
+
+public enum Origin: Hashable, Sendable {
+    case serverBar
+    /// `active`: the Claude session that launched it is still running.
+    case agent(active: Bool)
+    case manual
+}
+
+public struct DevServer: Identifiable, Hashable, Sendable {
+    /// Topmost process of the server (`npm run dev`), the one everything else hangs from.
+    public var root: Proc
+    /// Checkout it runs from; nil for a server outside the configured projects.
+    public var worktree: String?
+    /// Empty while starting.
+    public var ports: [Int]
+    public var origin: Origin
+
+    public var id: String { "\(root.pid)-\(root.start.timeIntervalSince1970)" }
+    public var needsConfirmation: Bool { origin == .agent(active: true) }
+}
+
+public enum Detector {
+    static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
+    static let agents: Set<String> = ["claude", "codex", "opencode", "gemini", "crush", "goose", "cursor-agent", "aider"]
+    static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "ServerBar", "ssh-agent"]
+    static let browsers: Set<String> = ["chrome-headless-shell", "chromium", "headless_shell", "firefox", "Playwright"]
+
+    static func isAgent(_ proc: Proc) -> Bool {
+        if agents.contains(proc.name) || proc.path.contains("/claude/versions/") { return true }
+        guard ["node", "bun", "Python", "python3"].contains(proc.name), proc.args.count > 1 else { return false }
+        return agents.contains((proc.args[1] as NSString).lastPathComponent)
+    }
+
+    /// Never part of a dev server: agents, terminals, editors, browsers.
+    static func isProtected(_ proc: Proc) -> Bool {
+        if isAgent(proc) || hosts.contains(proc.name) || browsers.contains(proc.name) { return true }
+        // Homebrew and python.org run every script through a Python.app bundle.
+        return proc.path.contains(".app/Contents/") && proc.name != "Python"
+    }
+
+    /// - Parameters:
+    ///   - worktrees: every checkout of the configured projects.
+    ///   - scanRoots: folders whose other servers are reported with `worktree == nil`.
+    public static func servers(in snapshot: ProcessSnapshot, worktrees: [String], scanRoots: [String]) -> [DevServer] {
+        // Agent worktrees live inside the main checkout: the deepest match wins.
+        let byDepth = worktrees.sorted { $0.count > $1.count }
+        func worktree(of proc: Proc) -> String? { byDepth.first { Paths.contains($0, proc.cwd) } }
+
+        var found: [Int32: DevServer] = [:]
+        for proc in snapshot.procs.values {
+            let checkout = worktree(of: proc)
+            // Without a port, only what ServerBar launched is known to be a server that is starting.
+            let isStarting = proc.ports.isEmpty && checkout != nil && proc.env[ProcessSnapshot.marker] == checkout
+            guard !proc.ports.isEmpty || isStarting, !isProtected(proc) else { continue }
+            guard checkout != nil || proc.name == "kubectl" || scanRoots.contains(where: { Paths.contains($0, proc.cwd) })
+            else { continue }
+
+            let root = root(of: proc, in: snapshot) { parent in
+                checkout == nil ? parent.cwd == proc.cwd && parent.cwd != "/" : worktree(of: parent) == checkout
+            }
+            // Spawned by the agent itself rather than through a shell: an MCP server, not a dev server.
+            if let parent = snapshot.procs[root.ppid], isAgent(parent) { continue }
+
+            var server = found[root.pid]
+                ?? DevServer(root: root, worktree: checkout, ports: [], origin: origin(of: proc, in: snapshot))
+            server.ports = Set(server.ports + proc.ports).sorted()
+            found[root.pid] = server
+        }
+        return found.values.sorted { ($0.root.start, $0.root.pid) < ($1.root.start, $1.root.pid) }
+    }
+
+    /// Climbs to the top of the server. A shell is kept only between two server processes: the shell above
+    /// `npm run dev` is the user's terminal or the command an agent is running.
+    private static func root(of proc: Proc, in snapshot: ProcessSnapshot, belongs: (Proc) -> Bool) -> Proc {
+        var root = proc
+        var current = proc
+        while let parent = snapshot.procs[current.ppid], parent.pid > 1, !isProtected(parent), belongs(parent) {
+            if !shells.contains(parent.name) || parent.env[ProcessSnapshot.marker] != nil { root = parent }
+            current = parent
+        }
+        return root
+    }
+
+    private static func origin(of proc: Proc, in snapshot: ProcessSnapshot) -> Origin {
+        if proc.env[ProcessSnapshot.marker] != nil { return .serverBar }
+        guard proc.env["CLAUDECODE"] != nil else { return .manual }
+        let session = proc.env["CLAUDE_PID"].flatMap { Int32($0) }.flatMap { snapshot.procs[$0] }
+        return .agent(active: session.map { isAgent($0) && $0.start <= proc.start } ?? false)
+    }
+}
