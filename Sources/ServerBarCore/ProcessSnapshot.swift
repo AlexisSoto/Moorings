@@ -34,7 +34,9 @@ public struct Proc: Hashable, Sendable {
 public struct ProcessSnapshot: Sendable {
     /// Set on everything ServerBar launches; survives an app restart, unlike in-memory state.
     public static let marker = "SERVER_BAR_WORKTREE"
-    static let trackedVariables: Set<String> = [marker, "CLAUDECODE", "CLAUDE_PID"]
+    /// Name of the single app that was launched, absent when the whole project was.
+    public static let targetMarker = "SERVER_BAR_TARGET"
+    static let trackedVariables: Set<String> = [marker, targetMarker, "CLAUDECODE", "CLAUDE_PID"]
 
     public let procs: [Int32: Proc]
     private let children: [Int32: [Int32]]

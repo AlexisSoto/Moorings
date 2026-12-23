@@ -8,12 +8,17 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     /// Fixed port. When set, one worktree is served at a time and launching another one switches to it.
     /// When absent, worktrees run side by side and the framework picks the ports.
     public var port: Int?
+    /// Usual ports of a project that runs several servers: launching a worktree stops the other worktree's servers
+    /// holding them. Unlike `port`, another project may hold one, the framework then picks the next.
+    public var ports: [Int]?
     /// `{port}` is replaced by the detected port.
     public var url: String?
     /// Gitignored files a fresh worktree lacks, symlinked from the main checkout.
     public var links: [String]?
     /// Run only when `node_modules` is missing.
     public var install: String?
+    /// No longer followed; kept so that following it again restores its settings.
+    public var hidden: Bool?
 
     public var id: String { path }
 
@@ -32,6 +37,8 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
 
     public var root: String { Paths.real(path) }
 
+    public var reservedPorts: Set<Int> { Set((port.map { [$0] } ?? []) + (ports ?? [])) }
+
     public func url(port: Int) -> URL? {
         URL(string: (url ?? "http://localhost:{port}").replacingOccurrences(of: "{port}", with: String(port)))
     }
@@ -46,6 +53,30 @@ public struct Config: Codable, Hashable, Sendable {
         self.projects = projects
         self.scanRoots = scanRoots
     }
+
+    /// Follows the repository `folder` belongs to, a worktree or a subfolder included. Following again a project that was
+    /// unfollowed restores its settings.
+    @discardableResult
+    public mutating func follow(_ folder: String) throws -> Project {
+        let real = Paths.real(folder)
+        let main = Git.worktrees(of: real).first?.path ?? real
+        if let index = projects.firstIndex(where: { $0.root == main || $0.root == real }) {
+            projects[index].hidden = nil
+            return projects[index]
+        }
+        guard let project = Discovery.completeProject(at: main) ?? Discovery.completeProject(at: real) else {
+            throw LaunchError(message: "Aucun script dev, start ou serve dans \((main as NSString).lastPathComponent). Ajoute-le à la main dans la config.")
+        }
+        projects.append(project)
+        return project
+    }
+
+    public mutating func unfollow(_ path: String) {
+        guard let index = projects.firstIndex(where: { $0.root == Paths.real(path) }) else { return }
+        projects[index].hidden = true
+    }
+
+    public var followed: [Project] { projects.filter { $0.hidden != true } }
 
     public static var fileURL: URL {
         if let override = ProcessInfo.processInfo.environment["SERVER_BAR_CONFIG"] {
@@ -80,33 +111,5 @@ public enum Paths {
 
     public static func contains(_ root: String, _ path: String) -> Bool {
         path == root || path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
-    }
-}
-
-extension Project {
-    /// Best guess from the folder's contents; nil when there is no script to run.
-    public static func detect(at folder: String) -> Project? {
-        let root = Paths.real(folder)
-        let files = FileManager.default
-        func has(_ file: String) -> Bool { files.fileExists(atPath: root + "/" + file) }
-
-        guard let data = files.contents(atPath: root + "/package.json"),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let scripts = json["scripts"] as? [String: String],
-              let script = ["dev", "start", "serve"].first(where: { scripts[$0] != nil })
-                ?? scripts.keys.sorted().first(where: { $0.hasPrefix("dev:") })
-        else { return nil }
-
-        let (manager, install): (String, String) =
-            has("pnpm-lock.yaml") ? ("pnpm", "pnpm install --frozen-lockfile")
-            : has("yarn.lock") ? ("yarn", "yarn install --frozen-lockfile")
-            : has("bun.lock") || has("bun.lockb") ? ("bun", "bun install --frozen-lockfile")
-            : ("npm", has("package-lock.json") ? "npm ci" : "npm install")
-        let links = [".env", ".env.local", ".env.development.local", "certs"]
-            .filter { has($0) && Git.isIgnored($0, in: root) }
-
-        return Project(
-            name: (root as NSString).lastPathComponent, path: root, command: "\(manager) run \(script)",
-            links: links.isEmpty ? nil : links, install: install)
     }
 }

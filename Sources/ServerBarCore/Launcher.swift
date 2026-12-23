@@ -8,17 +8,22 @@ public struct LaunchError: LocalizedError {
 }
 
 public enum Launcher {
-    public static func logURL(for worktree: String) -> URL {
+    /// Apps launched on their own have a log each.
+    public static func logURL(for worktree: String, target: String? = nil) -> URL {
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/ServerBar")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let home = NSHomeDirectory() + "/"
         let name = (worktree.hasPrefix(home) ? String(worktree.dropFirst(home.count)) : worktree)
             .split(separator: "/").joined(separator: "_")
-        return folder.appendingPathComponent(name + ".log")
+        return folder.appendingPathComponent(name + (target.map { "@" + $0 } ?? "") + ".log")
     }
 
-    public static func lastLogLines(for worktree: String, count: Int = 6) -> String {
-        guard let data = try? Data(contentsOf: logURL(for: worktree)) else { return "" }
+    public static func lastLogLines(for worktree: String, target: String? = nil, count: Int = 6) -> String {
+        lastLines(of: logURL(for: worktree, target: target), count: count)
+    }
+
+    private static func lastLines(of log: URL, count: Int = 6) -> String {
+        guard let data = try? Data(contentsOf: log) else { return "" }
         return String(decoding: data.suffix(8192), as: UTF8.self)
             .replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
             .split(whereSeparator: \.isNewline)
@@ -26,27 +31,47 @@ public enum Launcher {
             .suffix(count).joined(separator: "\n")
     }
 
+    /// Explains why a server exited. The port is only looked at now: two servers can share a number when one listens on
+    /// 127.0.0.1 and the other on ::1, so a holder is a clue, not a reason to refuse launching.
+    public static func failure(code: Int32, _ project: Project, target: Target?, worktree: String) -> String {
+        let needed = target.map { Set($0.ports) } ?? Set([project.port].compactMap { $0 })
+        let holders = ProcessSnapshot.current().procs.values.filter { !needed.isDisjoint(with: $0.ports) }.map {
+            "Port \($0.ports.filter(needed.contains).map(String.init).joined(separator: ", ")) déjà pris par « \(($0.cwd as NSString).lastPathComponent) » (\($0.name), pid \($0.pid))."
+        }
+        return (["Arrêté (code \(code))."] + holders + [lastLogLines(for: worktree, target: target?.name)])
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
     // MARK: Serve
 
-    /// Serves `worktree`. On a fixed-port project, whatever checkout holds the port is stopped, but only once this one
-    /// is ready to run: a failed install leaves the current server up.
+    /// Servers of the project that launching `target` (nil: the whole project) replaces: the ones holding a port it
+    /// needs. Other ports of the project (an agent's tests, a preview, another app) are left alone.
+    public static func replaced(by target: Target?, of project: Project, among servers: [DevServer]) -> [DevServer] {
+        let needed = target.map { Set($0.ports) } ?? project.reservedPorts
+        return servers.filter { server in
+            guard server.ports.isEmpty else { return !needed.isDisjoint(with: server.ports) }
+            // Still starting: its ports are not known yet.
+            return !needed.isEmpty && server.origin == .serverBar
+                && (target == nil || server.target == nil || server.target == target?.name)
+        }
+    }
+
+    /// Serves `worktree`, replacing the servers in the way only once it is ready to run: a failed install leaves the
+    /// current one up.
     /// - Returns: pid to pass to `waitForExit`.
-    public static func serve(_ project: Project, worktree: Worktree, checkouts: [String]) async throws -> Int32 {
-        let log = logURL(for: worktree.path)
-        try Data("▶ \(worktree.name) (\(worktree.branch)) — \(project.command)\n".utf8).write(to: log)
+    public static func serve(
+        _ project: Project, target: Target? = nil, worktree: Worktree, checkouts: [String]
+    ) async throws -> Int32 {
+        let log = logURL(for: worktree.path, target: target?.name)
+        let command = target?.command ?? project.command
+        try Data("▶ \(worktree.name) (\(worktree.branch)) — \(command)\n".utf8).write(to: log)
         try await prepare(project, worktree: worktree, log: log)
 
-        if let port = project.port {
-            let servers = Detector.servers(in: .current(), worktrees: checkouts, scanRoots: [])
-            // Other ports of the project (an agent's tests, a preview) are left alone.
-            for server in servers where server.ports.contains(port) || (server.ports.isEmpty && server.origin == .serverBar) {
-                try await stop(server)
-            }
-            if let holder = ProcessSnapshot.current().procs.values.first(where: { $0.ports.contains(port) }) {
-                throw LaunchError(message: "Port \(port) occupé par « \(holder.name) » (pid \(holder.pid)), hors de ce projet.")
-            }
-        }
-        return try spawn(project.command, in: worktree.path, log: log, marked: true)
+        let servers = Detector.servers(in: .current(), worktrees: checkouts, scanRoots: [])
+        for server in replaced(by: target, of: project, among: servers) { try await stop(server) }
+        var markers = [ProcessSnapshot.marker: worktree.path]
+        markers[ProcessSnapshot.targetMarker] = target?.name
+        return try spawn(command, in: worktree.path, log: log, markers: markers)
     }
 
     private static func prepare(_ project: Project, worktree: Worktree, log: URL) async throws {
@@ -57,7 +82,8 @@ public enum Launcher {
                 let source = main + "/" + link
                 let target = worktree.path + "/" + link
                 // attributesOfItem does not follow links: a dangling one counts as present and is not replaced.
-                guard files.fileExists(atPath: source), (try? files.attributesOfItem(atPath: target)) == nil else { continue }
+                guard files.fileExists(atPath: source), (try? files.attributesOfItem(atPath: target)) == nil,
+                      files.fileExists(atPath: (target as NSString).deletingLastPathComponent) else { continue }
                 // An untracked link would end up in an agent's `git add -A`.
                 guard Git.isIgnored(link, in: worktree.path) else {
                     throw LaunchError(message: "« \(link) » manque dans \(worktree.name) et n'y est pas ignoré par git : lien non créé pour qu'un agent ne le commite pas. Mets la branche à jour ou ajoute-le à .git/info/exclude.")
@@ -65,17 +91,22 @@ public enum Launcher {
                 try files.createSymbolicLink(atPath: target, withDestinationPath: source)
             }
         }
-        if let install = project.install, !files.fileExists(atPath: worktree.path + "/node_modules") {
-            let status = await waitForExit(try spawn(install, in: worktree.path, log: log, marked: false))
+        let modules = worktree.path + "/node_modules"
+        // Left by a failed install, whose half-filled node_modules would otherwise pass for a complete one.
+        let incomplete = modules + "/.serverbar-incomplete"
+        if let install = project.install, !files.fileExists(atPath: modules) || files.fileExists(atPath: incomplete) {
+            let status = await waitForExit(try spawn(install, in: worktree.path, log: log, markers: [:]))
+            if status == 0 { try? files.removeItem(atPath: incomplete) }
             guard status == 0 else {
-                throw LaunchError(message: "« \(install) » a échoué (code \(status)).\n" + lastLogLines(for: worktree.path))
+                files.createFile(atPath: incomplete, contents: nil)
+                throw LaunchError(message: "« \(install) » a échoué (code \(status)).\n" + lastLines(of: log))
             }
         }
     }
 
     /// Runs through the user's login shell, the only place nvm and PATH are set up, in its own session so that the
     /// server outlives ServerBar. The environment starts clean: nothing leaks from whatever launched the app.
-    private static func spawn(_ command: String, in directory: String, log: URL, marked: Bool) throws -> Int32 {
+    private static func spawn(_ command: String, in directory: String, log: URL, markers: [String: String]) throws -> Int32 {
         let user = getpwuid(getuid()).pointee
         let shell = String(cString: user.pw_shell)
         var env = [
@@ -84,7 +115,7 @@ public enum Launcher {
             "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": NSTemporaryDirectory(),
             "LANG": "fr_FR.UTF-8", "TERM": "dumb", "NO_COLOR": "1"
         ]
-        if marked { env[ProcessSnapshot.marker] = directory }
+        env.merge(markers) { $1 }
         let useNvmrc = "if [ -f .nvmrc ] && type nvm >/dev/null 2>&1; then nvm use >/dev/null; fi\n"
 
         var actions: posix_spawn_file_actions_t?

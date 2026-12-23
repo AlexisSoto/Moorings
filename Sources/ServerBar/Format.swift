@@ -29,6 +29,26 @@ enum Format {
         return server.ports.first ?? 0
     }
 
+    struct Link: Hashable {
+        var port: Int
+        var label: String
+    }
+
+    /// Ports worth opening. In a monorepo, one per app: the lowest, frameworks add HMR sockets on higher ones.
+    static func links(_ server: DevServer) -> [Link] {
+        let isMulti = Set(server.apps.values).count > 1 || server.target != nil
+        var seen = Set<String>()
+        return server.ports.filter { port in
+            guard isMulti, let app = server.apps[port] else { return true }
+            return seen.insert(app).inserted
+        }
+        .map { port in Link(port: port, label: (isMulti ? server.apps[port].map { $0 + " " } ?? "" : "") + ":\(port)") }
+    }
+
+    static func lastUse(_ candidate: Candidate, now: Date = Date()) -> String {
+        candidate.hasActiveAgent ? "agent actif" : candidate.lastUsed.map { ago($0, now: now) } ?? ""
+    }
+
     static func title(of server: DevServer) -> String {
         if server.root.name == "kubectl" { return "kubectl " + server.root.args.dropFirst().joined(separator: " ") }
         return (server.root.cwd as NSString).lastPathComponent

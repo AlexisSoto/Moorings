@@ -2,38 +2,53 @@ import ServerBarCore
 import SwiftUI
 
 struct MenuView: View {
+    enum Page { case servers, follow }
+
     @ObservedObject var model: AppModel
+    @State var page = Page.servers
     @State private var contentHeight: CGFloat = 100
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if let error = model.configError { ErrorBox(text: error, dismiss: { model.configError = nil }) }
-                    if model.config.projects.isEmpty { emptyState }
-                    ForEach(model.config.projects) { ProjectSection(model: model, project: $0) }
-                    if !model.otherServers.isEmpty { OtherServersSection(model: model) }
-                }
-                .padding(12)
-                .background(GeometryReader { proxy in
-                    Color.clear
-                        .onAppear { contentHeight = proxy.size.height }
-                        .onChange(of: proxy.size.height) { contentHeight = $1 }
-                })
+            if page == .follow {
+                FollowPage(model: model) { page = .servers }
+            } else {
+                header
+                Divider()
+                servers
             }
-            .frame(height: min(contentHeight, 620))
         }
         .frame(width: 420)
+        .onDisappear { page = .servers }
+    }
+
+    private var servers: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                if let error = model.configError { ErrorBox(text: error, dismiss: { model.configError = nil }) }
+                if model.config.followed.isEmpty { emptyState }
+                ForEach(model.config.followed) { ProjectSection(model: model, project: $0) }
+                if !model.otherServers.isEmpty {
+                    if !model.config.followed.isEmpty { Divider() }
+                    OtherServersSection(model: model)
+                }
+            }
+            .padding(12)
+            .background(GeometryReader { proxy in
+                Color.clear
+                    .onAppear { contentHeight = proxy.size.height }
+                    .onChange(of: proxy.size.height) { contentHeight = $1 }
+            })
+        }
+        .frame(height: min(contentHeight, 620))
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 8) {
             Text("Serveurs").font(.headline)
             Spacer()
+            IconButton("plus", "Suivre un projet") { page = .follow }
             Menu {
-                Button("Ajouter un projet…") { model.addProject() }
                 Button("Modifier la config") { model.openConfig() }
                 Toggle("Ouvrir au démarrage du Mac", isOn: Binding(
                     get: { model.opensAtLogin }, set: { _ in model.toggleOpenAtLogin() }))
@@ -53,11 +68,111 @@ struct MenuView: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Text("Aucun projet configuré").foregroundStyle(.secondary)
-            Button("Ajouter un projet…") { model.addProject() }
+            Text("Aucun projet suivi").foregroundStyle(.secondary)
+            Button("Suivre un projet…") { page = .follow }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
+    }
+}
+
+/// Repositories found on the Mac, the ones being worked on first: one click follows or unfollows.
+struct FollowPage: View {
+    @ObservedObject var model: AppModel
+    let close: () -> Void
+    @State private var search = ""
+    @FocusState private var isSearching: Bool
+
+    var body: some View {
+        let words = search.split(separator: " ")
+        let found = model.candidates.filter { candidate in
+            words.allSatisfy { candidate.location.localizedCaseInsensitiveContains($0) }
+        }
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                IconButton("chevron.left", "Retour", action: close)
+                TextField("Rechercher un projet à suivre", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($isSearching)
+                    .onSubmit { if let first = found.first, !words.isEmpty { toggle(first) } }
+                Button("Terminé", action: close)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            Divider()
+            if let error = model.configError {
+                ErrorBox(text: error, dismiss: { model.configError = nil }).padding([.horizontal, .top], 12)
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(found) { candidate in
+                        CandidateRow(candidate: candidate, isFollowed: model.isFollowed(candidate), now: model.now) {
+                            toggle(candidate)
+                        }
+                    }
+                }
+                .padding(6)
+            }
+            .frame(height: 420)
+            .overlay {
+                if model.candidates.isEmpty {
+                    ProgressView().controlSize(.small)
+                } else if found.isEmpty {
+                    Text("Aucun projet trouvé").foregroundStyle(.secondary)
+                }
+            }
+            Divider()
+            HStack {
+                Text("Projets de \(model.config.scanRoots.joined(separator: ", "))")
+                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                Spacer()
+                Button("Choisir un dossier…") { model.chooseFolder() }.controlSize(.small)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+        .task {
+            isSearching = true
+            await model.loadCandidates()
+        }
+    }
+
+    private func toggle(_ candidate: Candidate) {
+        if model.isFollowed(candidate) { model.unfollow(candidate.project.path) } else { model.follow(candidate.project.path) }
+    }
+}
+
+struct CandidateRow: View {
+    let candidate: Candidate
+    let isFollowed: Bool
+    let now: Date
+    let toggle: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        let parent = (candidate.location as NSString).deletingLastPathComponent
+        Button(action: toggle) {
+            HStack(spacing: 8) {
+                Image(systemName: isFollowed ? "checkmark.circle.fill" : "plus.circle")
+                    .foregroundStyle(isFollowed ? Color.accentColor : .secondary)
+                Text(candidate.project.name).font(.system(size: 13, weight: isFollowed ? .medium : .regular)).lineLimit(1)
+                if !parent.isEmpty { Text(parent).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                Spacer(minLength: 4)
+                if candidate.hasActiveAgent {
+                    AgentBadge(isActive: true)
+                } else {
+                    Text(Format.lastUse(candidate, now: now)).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(isHovered ? 0.06 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("\(candidate.project.path)\n\(candidate.project.command)")
+        .accessibilityLabel("\(isFollowed ? "Ne plus suivre" : "Suivre") \(candidate.project.name)")
     }
 }
 
@@ -69,38 +184,40 @@ struct ProjectSection: View {
     init(model: AppModel, project: Project) {
         self.model = model
         self.project = project
-        _isExpanded = AppStorage(wrappedValue: true, "expanded:\(project.path)")
+        _isExpanded = AppStorage(wrappedValue: false, "open:\(project.path)")
     }
 
     var body: some View {
         let servers = model.servers(of: project)
         let worktrees = model.worktrees[project.path] ?? []
-        // Collapsed: only what runs, is changing or failed; the main checkout when nothing does.
+        // Collapsed: only what runs, is changing or failed, so that every project stays in sight.
         let active = worktrees.filter { worktree in
             servers.contains { $0.worktree == worktree.path }
                 || model.busy[worktree.path] != nil || model.errors[worktree.path] != nil
         }
-        let idle = worktrees.filter { !active.contains($0) }
-        let visible = active + (isExpanded ? idle : active.isEmpty ? Array(idle.prefix(1)) : [])
+        let visible = active + (isExpanded ? worktrees.filter { !active.contains($0) } : [])
 
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(project.name).font(.system(size: 12, weight: .semibold))
-                Text(project.port.map { "un seul à la fois, :\(String($0))" } ?? "en parallèle")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                Spacer()
-                if worktrees.count > 1 {
-                    Button { isExpanded.toggle() } label: {
-                        HStack(spacing: 3) {
-                            Text("\(worktrees.count) worktrees")
-                            Image(systemName: isExpanded ? "chevron.up" : "chevron.down").imageScale(.small)
+                Button { isExpanded.toggle() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.secondary)
+                        Text(project.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                        if worktrees.count > 1 {
+                            Text("\(worktrees.count) worktrees").font(.system(size: 11)).foregroundStyle(.secondary)
                         }
-                        .font(.system(size: 11)).foregroundStyle(.secondary).contentShape(Rectangle())
+                        Spacer(minLength: 4)
                     }
-                    .buttonStyle(.plain)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .help(project.port.map { "Un seul worktree à la fois, port \($0)" } ?? project.path)
+                .accessibilityLabel("\(project.name), \(isExpanded ? "replier" : "déplier")")
+                if !isExpanded { LaunchMenu(model: model, project: project, worktrees: worktrees) }
             }
-            .padding(.bottom, 3)
+            .frame(minHeight: 24)
+            .contextMenu { projectActions }
 
             if let confirmation = model.confirmations[project.path] {
                 ConfirmationBox(confirmation: confirmation) { model.confirmations[project.path] = nil }
@@ -108,9 +225,73 @@ struct ProjectSection: View {
             ForEach(visible) { worktree in
                 WorktreeRow(
                     model: model, project: project, worktree: worktree,
-                    servers: servers.filter { $0.worktree == worktree.path })
+                    servers: servers.filter { $0.worktree == worktree.path }, isProjectExpanded: isExpanded)
             }
         }
+    }
+
+    @ViewBuilder private var projectActions: some View {
+        Button("Ouvrir dans l'éditeur") { model.openInEditor(project.root) }
+        Divider()
+        Button("Monter") { model.move(project, by: -1) }.disabled(!model.canMove(project, by: -1))
+        Button("Descendre") { model.move(project, by: 1) }.disabled(!model.canMove(project, by: 1))
+        Divider()
+        Button("Ne plus suivre") { model.unfollow(project.path) }
+    }
+}
+
+/// Launches any of `worktrees`: a plain button when there is nothing to choose, else a menu of worktrees, then of apps.
+struct LaunchMenu: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let worktrees: [Worktree]
+    var isServing = false
+
+    var body: some View {
+        let targets = model.targets[project.path] ?? []
+        let title = isServing && !targets.isEmpty ? "Lancer aussi" : model.replaced(by: nil, of: project).isEmpty ? "Lancer" : "Basculer"
+        Group {
+            if worktrees.count == 1, targets.isEmpty {
+                if !model.isRunning(nil, in: worktrees[0], of: project) {
+                    Button(title) { model.serve(worktrees[0], of: project) }
+                }
+            } else if !worktrees.isEmpty {
+                Menu(title) {
+                    if worktrees.count == 1 {
+                        choices(worktrees[0], targets)
+                    } else {
+                        ForEach(worktrees) { worktree in
+                            if targets.isEmpty {
+                                Button(label(worktree)) { model.serve(worktree, of: project) }
+                                    .disabled(model.isRunning(nil, in: worktree, of: project))
+                            } else {
+                                Menu(label(worktree)) { choices(worktree, targets) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .controlSize(.small)
+        .fixedSize()
+        .disabled(model.isBusy(project))
+    }
+
+    @ViewBuilder private func choices(_ worktree: Worktree, _ targets: [Target]) -> some View {
+        Button("Tout le projet") { model.serve(worktree, of: project) }
+            .disabled(model.isRunning(nil, in: worktree, of: project))
+        Divider()
+        ForEach(targets) { target in
+            Button(target.name + target.ports.map { "  :\($0)" }.joined()) {
+                model.serve(worktree, target: target, of: project)
+            }
+            .disabled(model.isRunning(target, in: worktree, of: project))
+        }
+    }
+
+    private func label(_ worktree: Worktree) -> String {
+        let name = worktree.name == worktree.branch ? worktree.name : "\(worktree.name) (\(worktree.branch))"
+        return name + (worktree.lastActivity.map { " · " + Format.ago($0, now: model.now) } ?? "")
     }
 }
 
@@ -119,6 +300,8 @@ struct WorktreeRow: View {
     let project: Project
     let worktree: Worktree
     let servers: [DevServer]
+    /// Collapsed, the project's own button launches; a failed worktree keeps one to retry.
+    let isProjectExpanded: Bool
     @State private var isHovered = false
 
     var body: some View {
@@ -133,17 +316,13 @@ struct WorktreeRow: View {
                 if let label = model.busy[worktree.path] {
                     Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
                     ProgressView().controlSize(.small)
-                } else if !servesMainPort {
-                    Button(model.portHolder(of: project) == nil ? "Lancer" : "Basculer ici") {
-                        model.serve(worktree, of: project)
-                    }
-                    .controlSize(.small)
-                    .disabled(model.isBusy(project))
+                } else if isProjectExpanded || servers.isEmpty {
+                    LaunchMenu(model: model, project: project, worktrees: [worktree], isServing: !servers.isEmpty)
                 }
             }
             ForEach(servers) { ServerLine(model: model, project: project, worktree: worktree, server: $0) }
             if let error = model.errors[worktree.path] {
-                ErrorBox(text: error, onLog: { model.openLog(of: worktree.path) }) { model.errors[worktree.path] = nil }
+                ErrorBox(text: error, onLog: { model.openLog(of: worktree.path, project: project) }) { model.errors[worktree.path] = nil }
             }
         }
         .padding(.horizontal, 8)
@@ -163,14 +342,7 @@ struct WorktreeRow: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(worktree.path, forType: .string)
             }
-            Button("Voir les logs") { model.openLog(of: worktree.path) }
-        }
-    }
-
-    /// A side server (tests, preview) on another port does not prevent launching the project's own.
-    private var servesMainPort: Bool {
-        servers.contains { server in
-            server.ports.isEmpty || project.port.map { server.ports.contains($0) } ?? true
+            Button("Voir les logs") { model.openLog(of: worktree.path, project: project) }
         }
     }
 
@@ -189,31 +361,43 @@ struct ServerLine: View {
     let server: DevServer
 
     var body: some View {
-        HStack(spacing: 6) {
-            if server.ports.isEmpty {
-                Text("démarrage…").font(.system(size: 11)).foregroundStyle(.secondary)
+        let links = Format.links(server)
+        VStack(alignment: .leading, spacing: 2) {
+            // Several named apps do not fit next to the controls.
+            if links.count > 2 { ports(links) }
+            HStack(spacing: 6) {
+                if links.count <= 2 { ports(links) }
+                details
             }
-            PortButtons(ports: server.ports) { model.open(server, port: $0, project: project) }
-            Text(Format.uptime(since: server.root.start, now: model.now))
-                .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
-                .help("Lancé le \(server.root.start.formatted(date: .abbreviated, time: .shortened)), pid \(server.root.pid)")
-            if case .agent(let active) = server.origin {
-                Text(active ? "agent actif" : "agent terminé")
-                    .font(.system(size: 10, weight: .medium))
-                    .padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(Capsule().fill((active ? Color.orange : Color.secondary).opacity(0.18)))
-            }
-            Spacer()
-            if server.origin == .serverBar {
-                IconButton("doc.text", "Voir les logs") { model.openLog(of: worktree.path) }
-            }
-            if project.port == nil || server.ports.contains(project.port!) {
-                IconButton("arrow.clockwise", "Redémarrer") { model.restart(server, worktree, of: project) }
-            }
-            IconButton("stop.fill", "Arrêter") { model.stop(server, section: project.path) }
         }
         .padding(.leading, 16)
         .disabled(model.isBusy(project))
+    }
+
+    private func ports(_ links: [Format.Link]) -> some View {
+        PortButtons(links: links) { model.open(server, port: $0, project: project) }
+    }
+
+    @ViewBuilder private var details: some View {
+        if server.ports.isEmpty {
+            Text("\(server.target.map { $0 + " " } ?? "")démarre…").font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        Text(Format.uptime(since: server.root.start, now: model.now))
+            .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+            .help("Lancé le \(server.root.start.formatted(date: .abbreviated, time: .shortened)), pid \(server.root.pid)")
+        if case .agent(let active) = server.origin {
+            AgentBadge(isActive: active)
+        }
+        Spacer()
+        if server.origin == .serverBar {
+            IconButton("doc.text", "Voir les logs") {
+                model.openLog(of: worktree.path, project: project, target: .some(server.target))
+            }
+        }
+        if project.port == nil || server.ports.contains(project.port!) {
+            IconButton("arrow.clockwise", "Redémarrer") { model.restart(server, worktree, of: project) }
+        }
+        IconButton("stop.fill", "Arrêter") { model.stop(server, section: project.path) }
     }
 }
 
@@ -231,7 +415,7 @@ struct OtherServersSection: View {
                     StatusDot(state: .running)
                     Text(Format.title(of: server)).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
                         .help("\(server.root.cwd)\n\(server.root.args.joined(separator: " "))")
-                    PortButtons(ports: server.ports) { model.open(server, port: $0, project: nil) }
+                    PortButtons(links: Format.links(server)) { model.open(server, port: $0, project: nil) }
                     Text(Format.uptime(since: server.root.start, now: model.now))
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
                     Spacer(minLength: 4)
@@ -239,7 +423,7 @@ struct OtherServersSection: View {
                         ProgressView().controlSize(.small)
                     } else {
                         if server.root.name != "kubectl" {
-                            IconButton("plus", "Ajouter aux projets") { model.addProject(at: server.root.cwd) }
+                            IconButton("plus", "Suivre ce projet") { model.follow(server.root.cwd) }
                         }
                         IconButton("stop.fill", "Arrêter") { model.stop(server, section: "") }
                     }
@@ -268,23 +452,62 @@ struct StatusDot: View {
     }
 }
 
+struct AgentBadge: View {
+    let isActive: Bool
+
+    var body: some View {
+        Text(isActive ? "agent actif" : "agent terminé")
+            .font(.system(size: 10, weight: .medium)).fixedSize()
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(Capsule().fill((isActive ? Color.orange : Color.secondary).opacity(0.18)))
+    }
+}
+
 struct PortButtons: View {
-    let ports: [Int]
+    let links: [Format.Link]
     let open: (Int) -> Void
 
     var body: some View {
-        ForEach(ports.prefix(4), id: \.self) { port in
-            Button { open(port) } label: {
-                Text(":" + String(port)).font(.system(size: 11, weight: .medium)).monospacedDigit()
-                    .foregroundStyle(Color.accentColor).fixedSize()
+        FlowLayout(spacing: 8) {
+            ForEach(links.prefix(12), id: \.self) { link in
+                Button { open(link.port) } label: {
+                    Text(link.label).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(Color.accentColor).fixedSize()
+                }
+                .buttonStyle(.plain)
+                .help("Ouvrir dans le navigateur")
             }
-            .buttonStyle(.plain)
-            .help("Ouvrir dans le navigateur")
         }
-        if ports.count > 4 {
-            Text("+\(ports.count - 4)").font(.system(size: 11)).foregroundStyle(.secondary)
-                .help(ports.map(String.init).joined(separator: ", "))
+    }
+}
+
+/// Left to right, on as many lines as needed.
+struct FlowLayout: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        place(subviews, width: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, point) in zip(subviews, place(subviews, width: bounds.width).points) {
+            subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
         }
+    }
+
+    private func place(_ subviews: Subviews, width: CGFloat) -> (points: [CGPoint], size: CGSize) {
+        var points: [CGPoint] = []
+        var (x, y, lineHeight, maxX): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        for size in subviews.map({ $0.sizeThatFits(.unspecified) }) {
+            if x > 0, x + size.width > width + 0.5 {
+                (x, y, lineHeight) = (0, y + lineHeight + 3, 0)
+            }
+            points.append(CGPoint(x: x, y: y))
+            maxX = max(maxX, x + size.width)
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+        return (points, CGSize(width: maxX, height: y + lineHeight))
     }
 }
 

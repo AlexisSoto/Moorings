@@ -14,6 +14,10 @@ public struct DevServer: Identifiable, Hashable, Sendable {
     public var worktree: String?
     /// Empty while starting.
     public var ports: [Int]
+    /// Port → app of the monorepo that listens on it.
+    public var apps: [Int: String] = [:]
+    /// Set when ServerBar launched a single app of the project.
+    public var target: String?
     public var origin: Origin
 
     public var id: String { "\(root.pid)-\(root.start.timeIntervalSince1970)" }
@@ -65,6 +69,10 @@ public enum Detector {
             var server = found[root.pid]
                 ?? DevServer(root: root, worktree: checkout, ports: [], origin: origin(of: proc, in: snapshot))
             server.ports = Set(server.ports + proc.ports).sorted()
+            server.target = server.target ?? proc.env[ProcessSnapshot.targetMarker]
+            if let checkout, proc.cwd != checkout {
+                for port in proc.ports { server.apps[port] = (proc.cwd as NSString).lastPathComponent }
+            }
             found[root.pid] = server
         }
         return found.values.sorted { ($0.root.start, $0.root.pid) < ($1.root.start, $1.root.pid) }

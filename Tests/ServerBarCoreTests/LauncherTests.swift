@@ -84,6 +84,44 @@ final class LauncherTests: XCTestCase {
         XCTAssertTrue(ProcessSnapshot.current().isAlive(current.root))
     }
 
+    func testAppsOfOneWorktreeRunSideBySideAndMoveOneByOne() async throws {
+        let web = Target(name: "web", command: "npm run dev", ports: [port])
+        let docs = Target(name: "docs", command: "PORT=\(port + 1) node -e \"require('http').createServer().listen(process.env.PORT)\"", ports: [port + 1])
+        _ = try await Launcher.serve(project, target: web, worktree: worktrees[0], checkouts: paths)
+        _ = try await Launcher.serve(project, target: docs, worktree: worktrees[0], checkouts: paths)
+        try await waitUntil { Set(self.running().filter { !$0.ports.isEmpty }.map(\.target)) == ["web", "docs"] }
+
+        _ = try await Launcher.serve(project, target: web, worktree: worktrees[1], checkouts: paths)
+        try await waitUntil { self.running().contains { $0.target == "web" && !$0.ports.isEmpty } }
+        let found = running()
+        XCTAssertEqual(found.first { $0.target == "web" }?.worktree, paths[1])
+        XCTAssertEqual(found.first { $0.target == "docs" }?.worktree, paths[0])
+        try? FileManager.default.removeItem(at: Launcher.logURL(for: paths[0], target: "web"))
+        try? FileManager.default.removeItem(at: Launcher.logURL(for: paths[0], target: "docs"))
+        try? FileManager.default.removeItem(at: Launcher.logURL(for: paths[1], target: "web"))
+    }
+
+    func testFailedInstallIsRetried() async throws {
+        var project = project
+        project.install = "mkdir -p node_modules && test -f ready"
+        do {
+            _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths)
+            XCTFail("doit échouer")
+        } catch {}
+        try "".write(toFile: paths[1] + "/ready", atomically: true, encoding: .utf8)
+        _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths[1] + "/node_modules"), [])
+        _ = try await waitForServer()
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        for _ in 0..<150 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw LaunchError(message: "délai dépassé : \(running())")
+    }
+
     func testUnignoredLinkIsRefused() async throws {
         try "".write(toFile: paths[1] + "/.gitignore", atomically: true, encoding: .utf8)
         do {

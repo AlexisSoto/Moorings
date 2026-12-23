@@ -3,18 +3,28 @@ import Foundation
 import ServerBarCore
 import SwiftUI
 
-/// Same engine as the menu, from a terminal: `ServerBar list | start <projet> [worktree] | stop <projet> [worktree]`.
+/// Same engine as the menu, from a terminal. An app of a monorepo is written `projet:app`.
 enum CLI {
-    static let commands: Set<String> = ["list", "start", "stop", "render"]
+    static let commands: Set<String> = ["list", "start", "stop", "discover", "follow", "unfollow", "render"]
 
     static func run(_ command: String, _ args: [String]) async -> Int32 {
         do {
-            let config = try Config.load()
+            var config = try Config.load()
             switch command {
             case "list": list(config)
             case "start": try await start(config, args)
             case "stop": try await stop(config, args)
-            default: try await render(to: args.first ?? "menu.png")
+            case "discover": discover(config)
+            case "follow":
+                let project = try config.follow(args.first ?? ".")
+                try config.save()
+                print("+ \(project.name) : \(project.command)")
+            case "unfollow":
+                let project = try find(config, args).0
+                config.unfollow(project.path)
+                try config.save()
+                print("- \(project.name)")
+            default: try await render(to: args.first ?? "menu.png", page: args.count > 1 ? .follow : .servers)
             }
             return 0
         } catch {
@@ -23,8 +33,15 @@ enum CLI {
         }
     }
 
+    private static func discover(_ config: Config) {
+        let followed = Set(config.followed.map(\.root))
+        for candidate in Discovery.candidates(in: config.scanRoots, snapshot: .current()) {
+            print("\(followed.contains(candidate.project.path) ? "✓" : " ") \(candidate.location)  \(Format.lastUse(candidate))  \(candidate.project.command)")
+        }
+    }
+
     private static func list(_ config: Config) {
-        let checkouts = config.projects.map { ($0, Git.worktrees(of: $0.root)) }
+        let checkouts = config.followed.map { ($0, Git.worktrees(of: $0.root)) }
         let servers = Detector.servers(
             in: .current(), worktrees: checkouts.flatMap { $0.1.map(\.path) }, scanRoots: config.scanRoots.map(Paths.real))
         for (project, worktrees) in checkouts {
@@ -32,7 +49,7 @@ enum CLI {
             for worktree in worktrees {
                 let running = servers.filter { $0.worktree == worktree.path }
                 let state = running.map { server in
-                    let ports = server.ports.isEmpty ? "démarrage" : server.ports.map { ":\($0)" }.joined(separator: " ")
+                    let ports = server.ports.isEmpty ? "démarrage" : Format.links(server).map(\.label).joined(separator: " ")
                     return "\(ports) depuis \(Format.uptime(since: server.root.start)) [\(Format.origin(server.origin))] pid \(server.root.pid)"
                 }
                 print("  \(running.isEmpty ? "○" : "●") \(worktree.name)  (\(worktree.branch))  \(state.joined(separator: ", "))")
@@ -44,8 +61,9 @@ enum CLI {
     }
 
     private static func find(_ config: Config, _ args: [String]) throws -> (Project, [Worktree], Worktree?) {
-        guard let project = config.projects.first(where: { $0.name.lowercased() == args.first?.lowercased() }) else {
-            throw LaunchError(message: "Projet inconnu. Disponibles : \(config.projects.map(\.name).joined(separator: ", "))")
+        let name = args.first?.split(separator: ":").first?.lowercased()
+        guard let project = config.followed.first(where: { $0.name.lowercased() == name }) else {
+            throw LaunchError(message: "Projet inconnu. Disponibles : \(config.followed.map(\.name).joined(separator: ", "))")
         }
         let worktrees = Git.worktrees(of: project.root)
         guard args.count > 1 else { return (project, worktrees, nil) }
@@ -55,32 +73,43 @@ enum CLI {
         return (project, worktrees, worktree)
     }
 
+    private static func target(_ project: Project, _ args: [String]) throws -> Target? {
+        guard let name = args.first?.split(separator: ":").dropFirst().first else { return nil }
+        let targets = Discovery.targets(of: project.root)
+        guard let target = targets.first(where: { $0.name == name }) else {
+            throw LaunchError(message: "App inconnue. Disponibles : \(targets.map(\.name).joined(separator: ", "))")
+        }
+        return target
+    }
+
     private static func start(_ config: Config, _ args: [String]) async throws {
         let (project, worktrees, chosen) = try find(config, args)
         guard let worktree = chosen ?? worktrees.first else { return }
+        let target = try target(project, args)
         let paths = worktrees.map(\.path)
-        let pid = try await Launcher.serve(project, worktree: worktree, checkouts: paths)
+        let pid = try await Launcher.serve(project, target: target, worktree: worktree, checkouts: paths)
         let exit = Task { await Launcher.waitForExit(pid) }
         let exited = ExitFlag()
         Task { await exited.set(exit.value) }
         while true {
             let server = Detector.servers(in: .current(), worktrees: paths, scanRoots: [])
-                .first { $0.worktree == worktree.path && $0.origin == .serverBar && !$0.ports.isEmpty }
+                .first { $0.worktree == worktree.path && $0.origin == .serverBar && $0.target == target?.name && !$0.ports.isEmpty }
             if let server {
                 print("▶ \(worktree.name) → \(project.url(port: Format.mainPort(server, project))?.absoluteString ?? "")")
                 return
             }
             if let code = await exited.code {
-                throw LaunchError(message: "Arrêté au démarrage (code \(code)).\n" + Launcher.lastLogLines(for: worktree.path))
+                throw LaunchError(message: Launcher.failure(code: code, project, target: target, worktree: worktree.path))
             }
             try await Task.sleep(for: .milliseconds(300))
         }
     }
 
     private static func stop(_ config: Config, _ args: [String]) async throws {
-        let (_, worktrees, chosen) = try find(config, args)
+        let (project, worktrees, chosen) = try find(config, args)
+        let target = try target(project, args)
         let servers = Detector.servers(in: .current(), worktrees: worktrees.map(\.path), scanRoots: [])
-            .filter { chosen == nil || $0.worktree == chosen?.path }
+            .filter { (chosen == nil || $0.worktree == chosen?.path) && (target == nil || $0.target == target?.name) }
         for server in servers {
             // The menu asks first; a command line cannot, so it never touches a live agent's server.
             if server.needsConfirmation {
@@ -93,11 +122,12 @@ enum CLI {
     }
 
     /// Draws the menu into a PNG, to check the interface without clicking on it.
-    @MainActor private static func render(to path: String) async throws {
+    @MainActor private static func render(to path: String, page: MenuView.Page) async throws {
         _ = NSApplication.shared
         let model = AppModel()
         await model.refresh(git: true)
-        let view = NSHostingView(rootView: MenuView(model: model).background(Color(nsColor: .windowBackgroundColor)))
+        if page == .follow { await model.loadCandidates() }
+        let view = NSHostingView(rootView: MenuView(model: model, page: page).background(Color(nsColor: .windowBackgroundColor)))
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         for _ in 0..<5 {
