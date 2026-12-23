@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import VigieCore
 
 /// The menu bar item, its popover and the settings window.
 @MainActor
@@ -17,6 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     static func main() {
         let app = NSApplication.shared
+        // The former version would keep polling, and answer the same shortcut. The servers it launched carry on.
+        for old in NSRunningApplication.runningApplications(withBundleIdentifier: Legacy.bundleIdentifier) { old.terminate() }
+        Stored.importLegacy()
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
@@ -55,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         let title = running > 0 ? " \(running)" : ""
         if button.title != title { button.title = title }
         if button.image?.name() != symbol {
-            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "ServerBar")
+            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: Brand.name)
             image?.setName(symbol)
             button.image = image
         }
@@ -105,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         if settings == nil {
             let window = NSWindow(contentViewController: NSHostingController(
                 rootView: SettingsView(model: model, hotKey: hotKey, selection: selection)))
-            window.title = "Réglages de ServerBar"
+            window.title = "Réglages de \(Brand.name)"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.setContentSize(NSSize(width: 780, height: 600))
             window.contentMinSize = NSSize(width: 660, height: 420)
@@ -140,8 +144,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             return item
         }
         let main = NSMenu()
-        main.addItem(menu("ServerBar", [
-            ("Masquer ServerBar", #selector(NSApplication.hide(_:)), "h"),
+        main.addItem(menu(Brand.name, [
+            ("Masquer \(Brand.name)", #selector(NSApplication.hide(_:)), "h"),
             ("Quitter (les serveurs continuent)", #selector(NSApplication.terminate(_:)), "q")
         ]))
         main.addItem(menu("Édition", [

@@ -1,12 +1,28 @@
-# ServerBar
+# Vigie
 
 App macOS de barre de menus : quels serveurs de dev tournent, depuis quel worktree, depuis quand, sur quels ports. Lancer, arrêter, redémarrer, basculer d'un worktree à l'autre.
 
+## Installer
+
 ```sh
-./build.sh            # dist/ServerBar.app
-./build.sh install    # copie dans ~/Applications, (re)lance, et installe la commande serverbar dans ~/.local/bin
+./build.sh dmg        # dist/Vigie-<version>.dmg
+```
+
+Ouvrir le DMG, glisser Vigie dans Applications, lancer l'app : l'icône des serveurs apparaît dans la barre de menus. La commande `vigie` s'installe depuis **Réglages → Général**, dans `~/.local/bin`.
+
+L'app n'est pas notarisée par Apple. Sur un Mac qui a téléchargé le DMG, macOS bloque le premier lancement : **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**. Apple Silicon, macOS 14 ou plus.
+
+L'app s'appelait ServerBar : config, logs et préférences sont repris au premier lancement.
+
+## Développer
+
+```sh
+./build.sh            # dist/Vigie.app
+./build.sh install    # remplace /Applications/Vigie.app, la relance et installe la commande vigie
 xcrun swift test --parallel
 ```
+
+L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
 
 ## Menu
 
@@ -26,7 +42,7 @@ Bouton **+** : les dépôts trouvés sous les dossiers de projets (deux niveaux)
 
 **Réglages** (roue dentée, ou clic droit sur un projet) : tout s'y modifie et s'enregistre au fil de la frappe. Une valeur invalide est signalée et n'est pas enregistrée.
 
-Le fichier derrière cet écran est `~/.config/server-bar/config.json`, relu à chaud s'il est modifié à la main.
+Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud s'il est modifié à la main.
 
 | Champ | Rôle |
 | --- | --- |
@@ -55,17 +71,17 @@ Les dossiers `apps/*` qui ont un script `dev` peuvent être lancés un par un ou
 ## Terminal
 
 ```sh
-serverbar list [--json]
-serverbar start [projet][:app] [worktree] [--install] [--force]
-serverbar restart [projet][:app] [worktree] [--force]
-serverbar stop [projet][:app] [worktree]     # laisse les serveurs d'un agent actif
-serverbar open [projet][:app] [worktree]
-serverbar logs [projet][:app] [worktree] [-f] [-n lignes]
-serverbar discover                           # projets trouvés, ✓ = suivi
-serverbar follow [dossier]
-serverbar unfollow [projet]
+vigie list [--json]
+vigie start [projet][:app] [worktree] [--install] [--force]
+vigie restart [projet][:app] [worktree] [--force]
+vigie stop [projet][:app] [worktree]     # laisse les serveurs d'un agent actif
+vigie open [projet][:app] [worktree]
+vigie logs [projet][:app] [worktree] [-f] [-n lignes]
+vigie discover                           # projets trouvés, ✓ = suivi
+vigie follow [dossier]
+vigie unfollow [projet]
 ```
 
-Sans projet, la commande vise celui du dossier courant, et son worktree : `serverbar start` suffit depuis un worktree, `serverbar start :play` pour une seule app. `start` ne relance pas un serveur déjà lancé, il affiche son adresse. `--force` remplace aussi le serveur d'un agent encore actif.
+Sans projet, la commande vise celui du dossier courant, et son worktree : `vigie start` suffit depuis un worktree, `vigie start :play` pour une seule app. `start` ne relance pas un serveur déjà lancé, il affiche son adresse. `--force` remplace aussi le serveur d'un agent encore actif.
 
-Logs : `~/Library/Logs/ServerBar/`.
+Logs : `~/Library/Logs/Vigie/`.

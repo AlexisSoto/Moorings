@@ -1,5 +1,5 @@
 import XCTest
-@testable import ServerBarCore
+@testable import VigieCore
 
 final class ProjectDraftTests: XCTestCase {
     private let project: Project = {

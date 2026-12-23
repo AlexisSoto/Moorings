@@ -1,6 +1,6 @@
-import ServerBarCore
 import ServiceManagement
 import SwiftUI
+import VigieCore
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -164,7 +164,7 @@ final class AppModel: ObservableObject {
     private func noticeCrashes(since previous: [DevServer]) {
         let alive = Set(servers.map(\.id))
         for server in previous where !alive.contains(server.id) {
-            guard expected.remove(server.id) == nil, server.origin == .serverBar, !launched.contains(server.root.pid),
+            guard expected.remove(server.id) == nil, server.origin == .vigie, !launched.contains(server.root.pid),
                   let worktree = server.worktree, let (project, _) = owner(of: worktree),
                   let code = Launcher.lastExitCode(for: worktree, target: server.target), Launcher.isFailure(code)
             else { continue }
@@ -198,7 +198,7 @@ final class AppModel: ObservableObject {
         }
         guard restorable.isEmpty else { return }
         Stored.running = servers.compactMap { server in
-            guard server.origin == .serverBar, let worktree = server.worktree else { return nil }
+            guard server.origin == .vigie, let worktree = server.worktree else { return nil }
             return Launch(worktree: worktree, target: server.target)
         }
         Stored.bootSession = Stored.currentBootSession
@@ -299,7 +299,7 @@ final class AppModel: ObservableObject {
     /// What `server` runs: the app it was launched for, or the only one listening (an agent's `pnpm --filter`).
     func target(of server: DevServer, _ project: Project) -> Target? {
         let apps = Set(server.apps.values)
-        let name = server.target ?? (server.origin != .serverBar && apps.count == 1 ? apps.first : nil)
+        let name = server.target ?? (server.origin != .vigie && apps.count == 1 ? apps.first : nil)
         return targets[project.path]?.first { $0.name == name }
     }
 

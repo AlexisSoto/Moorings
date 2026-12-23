@@ -79,10 +79,10 @@ public struct Config: Codable, Hashable, Sendable {
     public var followed: [Project] { projects.filter { $0.hidden != true } }
 
     public static var fileURL: URL {
-        if let override = ProcessInfo.processInfo.environment["SERVER_BAR_CONFIG"] {
+        if let override = ProcessInfo.processInfo.environment["VIGIE_CONFIG"] {
             return URL(fileURLWithPath: override)
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/server-bar/config.json")
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/vigie/config.json")
     }
 
     /// A missing file is an empty config; an invalid one throws, so that it is never overwritten.

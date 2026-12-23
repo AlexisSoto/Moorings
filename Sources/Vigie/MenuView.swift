@@ -1,5 +1,5 @@
-import ServerBarCore
 import SwiftUI
+import VigieCore
 
 struct MenuView: View {
     enum Page { case servers, follow }
@@ -477,7 +477,7 @@ struct ServerLine: View {
             AgentBadge(isActive: active)
         }
         Spacer()
-        if server.origin == .serverBar {
+        if server.origin == .vigie {
             IconButton(showsLog ? "doc.text.fill" : "doc.text", showsLog ? "Masquer les logs" : "Voir les logs") { showsLog.toggle() }
         }
         if project.port == nil || server.ports.contains(project.port!) {

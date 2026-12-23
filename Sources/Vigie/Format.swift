@@ -1,5 +1,5 @@
 import Foundation
-import ServerBarCore
+import VigieCore
 
 enum Format {
     static func uptime(since start: Date, now: Date = Date()) -> String {
@@ -23,7 +23,7 @@ enum Format {
 
     static func origin(_ origin: Origin) -> String {
         switch origin {
-        case .serverBar: "ServerBar"
+        case .vigie: Brand.name
         case .agent(active: true): "agent actif"
         case .agent(active: false): "agent terminé"
         case .manual: "terminal"

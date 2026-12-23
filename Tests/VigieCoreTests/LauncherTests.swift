@@ -1,5 +1,5 @@
 import XCTest
-@testable import ServerBarCore
+@testable import VigieCore
 
 /// Runs real servers from a throwaway repository with two worktrees.
 final class LauncherTests: XCTestCase {
@@ -14,7 +14,7 @@ final class LauncherTests: XCTestCase {
     }
 
     override func setUpWithError() throws {
-        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("serverbar-\(UUID().uuidString)")
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("vigie-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary.appendingPathComponent("app"), withIntermediateDirectories: true)
         folder = Paths.real(temporary.path)
         let app = folder + "/app"
@@ -59,7 +59,7 @@ final class LauncherTests: XCTestCase {
         _ = try await Launcher.serve(project, worktree: worktrees[0], checkouts: paths)
         let first = try await waitForServer()
         XCTAssertEqual(first.worktree, paths[0])
-        XCTAssertEqual(first.origin, .serverBar)
+        XCTAssertEqual(first.origin, .vigie)
         XCTAssertEqual(first.ports, [port])
 
         _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths)

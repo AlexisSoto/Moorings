@@ -1,5 +1,5 @@
-import ServerBarCore
 import SwiftUI
+import VigieCore
 
 /// Which page of the settings is shown; kept by the app so that the menu can open a given project.
 @MainActor
@@ -80,9 +80,19 @@ struct GeneralForm: View {
     @ObservedObject var model: AppModel
     @ObservedObject var hotKey: HotKey
     @AppStorage(Stored.notifiesKey) private var notifies = true
+    @State private var hasCommand = TerminalCommand.isInstalled
 
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 12) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Brand.name).font(.title2.bold())
+                        Text("Garde un œil sur tes serveurs de dev. Version \(Brand.version)").foregroundStyle(.secondary)
+                    }
+                }
+            }
             Section {
                 Toggle("Ouvrir au démarrage du Mac", isOn: Binding(
                     get: { model.opensAtLogin }, set: { _ in model.toggleOpenAtLogin() }))
@@ -118,6 +128,16 @@ struct GeneralForm: View {
             }
             Section {
                 LabeledContent {
+                    if hasCommand {
+                        Label("Installée", systemImage: "checkmark").foregroundStyle(.secondary)
+                    } else {
+                        Button("Installer", action: installCommand)
+                    }
+                } label: {
+                    Text("Commande terminal")
+                    Text("vigie list, start, stop, logs… dans ~/.local/bin")
+                }
+                LabeledContent {
                     Button("Afficher dans le Finder") { model.revealConfig() }
                 } label: {
                     Text("Fichier de config")
@@ -127,6 +147,11 @@ struct GeneralForm: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Général")
+    }
+
+    private func installCommand() {
+        do { try TerminalCommand.install() } catch { model.configError = error.localizedDescription }
+        hasCommand = TerminalCommand.isInstalled
     }
 
     private func addRoot() {

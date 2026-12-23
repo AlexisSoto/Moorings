@@ -1,5 +1,5 @@
 import XCTest
-@testable import ServerBarCore
+@testable import VigieCore
 
 final class DiscoveryTests: XCTestCase {
     private var folder = ""

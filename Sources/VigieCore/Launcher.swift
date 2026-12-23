@@ -18,7 +18,7 @@ public enum Launcher {
         fileURL(for: worktree, target: target, suffix: ".previous.log")
     }
 
-    /// Written by the server's shell when it exits: the only trace left once ServerBar is no longer its parent.
+    /// Written by the server's shell when it exits: the only trace left once Vigie is no longer its parent.
     static func exitURL(for worktree: String, target: String? = nil) -> URL {
         fileURL(for: worktree, target: target, suffix: ".exit")
     }
@@ -43,7 +43,7 @@ public enum Launcher {
     }
 
     private static func fileURL(for worktree: String, target: String?, suffix: String) -> URL {
-        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/ServerBar")
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Vigie")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let home = NSHomeDirectory() + "/"
         let name = (worktree.hasPrefix(home) ? String(worktree.dropFirst(home.count)) : worktree)
@@ -88,7 +88,7 @@ public enum Launcher {
         return servers.filter { server in
             guard server.ports.isEmpty else { return !needed.isDisjoint(with: server.ports) }
             // Still starting: its ports are not known yet.
-            return !needed.isEmpty && server.origin == .serverBar
+            return !needed.isEmpty && server.origin == .vigie
                 && (target == nil || server.target == nil || server.target == target?.name)
         }
     }
@@ -157,7 +157,7 @@ public enum Launcher {
     }
 
     /// Runs through the user's login shell, the only place nvm and PATH are set up, in its own session so that the
-    /// server outlives ServerBar. The environment starts clean: nothing leaks from whatever launched the app.
+    /// server outlives Vigie. The environment starts clean: nothing leaks from whatever launched the app.
     private static func spawn(_ command: String, in directory: String, log: URL, markers: [String: String]) throws -> Int32 {
         let user = getpwuid(getuid()).pointee
         let shell = String(cString: user.pw_shell)

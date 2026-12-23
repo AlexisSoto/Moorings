@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Origin: Hashable, Sendable {
-    case serverBar
+    case vigie
     /// `active`: the Claude session that launched it is still running.
     case agent(active: Bool)
     case manual
@@ -18,7 +18,7 @@ public struct DevServer: Identifiable, Hashable, Sendable {
     public var publicPorts: Set<Int> = []
     /// Port → app of the monorepo that listens on it.
     public var apps: [Int: String] = [:]
-    /// Set when ServerBar launched a single app of the project.
+    /// Set when Vigie launched a single app of the project.
     public var target: String?
     public var origin: Origin
     /// Left behind by an agent whose session is over, with no other agent working in the same place.
@@ -31,7 +31,7 @@ public struct DevServer: Identifiable, Hashable, Sendable {
 public enum Detector {
     static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
     static let agents: Set<String> = ["claude", "codex", "opencode", "gemini", "crush", "goose", "cursor-agent", "aider"]
-    static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "ServerBar", "serverbar", "ssh-agent"]
+    static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "Vigie", "vigie", "ssh-agent"]
     static let browsers: Set<String> = ["chrome-headless-shell", "chromium", "headless_shell", "firefox", "Playwright"]
 
     static func isAgent(_ proc: Proc) -> Bool {
@@ -59,7 +59,7 @@ public enum Detector {
         var found: [Int32: DevServer] = [:]
         for proc in snapshot.procs.values {
             let checkout = worktree(of: proc)
-            // Without a port, only what ServerBar launched is known to be a server that is starting.
+            // Without a port, only what Vigie launched is known to be a server that is starting.
             let isStarting = proc.ports.isEmpty && checkout != nil && proc.env[ProcessSnapshot.marker] == checkout
             guard !proc.ports.isEmpty || isStarting, !isProtected(proc) else { continue }
             guard checkout != nil || proc.name == "kubectl" || scanRoots.contains(where: { Paths.contains($0, proc.cwd) })
@@ -102,7 +102,7 @@ public enum Detector {
     }
 
     private static func origin(of proc: Proc, in snapshot: ProcessSnapshot) -> Origin {
-        if proc.env[ProcessSnapshot.marker] != nil { return .serverBar }
+        if proc.env[ProcessSnapshot.marker] != nil { return .vigie }
         guard proc.env["CLAUDECODE"] != nil else { return .manual }
         let session = proc.env["CLAUDE_PID"].flatMap { Int32($0) }.flatMap { snapshot.procs[$0] }
         return .agent(active: session.map { isAgent($0) && $0.start <= proc.start } ?? false)

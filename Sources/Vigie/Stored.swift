@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import VigieCore
 
 /// What the app remembers by itself, apart from the config the user edits.
 enum Stored {
@@ -9,7 +10,7 @@ enum Stored {
         set { write(newValue, "lastLaunches") }
     }
 
-    /// Servers launched by ServerBar that run now, or ran when the Mac stopped.
+    /// Servers launched by Vigie that run now, or ran when the Mac stopped.
     static var running: [AppModel.Launch] {
         get { read("running") ?? [] }
         set { if newValue != running { write(newValue, "running") } }
@@ -28,6 +29,13 @@ enum Stored {
         sysctlbyname("kern.bootsessionuuid", &value, &size, nil, 0)
         return String(cString: value)
     }()
+
+    /// Takes over what the app remembered under its former name.
+    static func importLegacy() {
+        guard UserDefaults.standard.object(forKey: "bootSession") == nil,
+              let old = UserDefaults.standard.persistentDomain(forName: Legacy.bundleIdentifier) else { return }
+        for (key, value) in old { UserDefaults.standard.set(value, forKey: key) }
+    }
 
     static let notifiesKey = "notifies"
     static var notifies: Bool { UserDefaults.standard.object(forKey: notifiesKey) as? Bool ?? true }

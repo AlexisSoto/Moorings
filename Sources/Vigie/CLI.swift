@@ -1,21 +1,21 @@
 import AppKit
 import Foundation
-import ServerBarCore
 import SwiftUI
+import VigieCore
 
 /// Same engine as the menu, from a terminal. An app of a monorepo is written `projet:app`; without a project, the
 /// current folder tells which one.
 enum CLI {
     static let usage = """
-    serverbar list [--json]
-    serverbar start [projet][:app] [worktree] [--install] [--force]
-    serverbar restart [projet][:app] [worktree] [--force]
-    serverbar stop [projet][:app] [worktree]
-    serverbar open [projet][:app] [worktree]
-    serverbar logs [projet][:app] [worktree] [-f] [-n lignes]
-    serverbar discover
-    serverbar follow [dossier]
-    serverbar unfollow [projet]
+    vigie list [--json]
+    vigie start [projet][:app] [worktree] [--install] [--force]
+    vigie restart [projet][:app] [worktree] [--force]
+    vigie stop [projet][:app] [worktree]
+    vigie open [projet][:app] [worktree]
+    vigie logs [projet][:app] [worktree] [-f] [-n lignes]
+    vigie discover
+    vigie follow [dossier]
+    vigie unfollow [projet]
 
     Sans projet : celui du dossier courant, et son worktree.
     start ne relance pas un serveur déjà lancé : il affiche son adresse.
@@ -118,7 +118,7 @@ enum CLI {
             var ports: [Int]
             var url: String?
             var app: String?
-            /// serverBar, agent, agentEnded or manual.
+            /// vigie, agent, agentEnded or manual.
             var origin: String
             var startedAt: Date
             var memoryBytes: UInt64
@@ -143,7 +143,7 @@ enum CLI {
         }
         func describe(_ server: DevServer, _ project: Project?) -> Server {
             let origin = switch server.origin {
-            case .serverBar: "serverBar"
+            case .vigie: "vigie"
             case .agent(let active): active ? "agent" : "agentEnded"
             case .manual: "manual"
             }
@@ -153,7 +153,7 @@ enum CLI {
                 url: port.flatMap { port in project.map { $0.url(port: port)?.absoluteString } ?? "http://localhost:\(port)" },
                 app: server.target, origin: origin, startedAt: server.root.start,
                 memoryBytes: Usage.read(snapshot.tree(of: server.root.pid)).memory, folder: server.root.cwd,
-                log: server.origin == .serverBar
+                log: server.origin == .vigie
                     ? server.worktree.map { Launcher.logURL(for: $0, target: server.target).path } : nil)
         }
         let output = Output(
@@ -198,7 +198,7 @@ enum CLI {
             let match = all.flatMap { selection in selection.worktrees.map { (selection, $0) } }
                 .filter { Paths.contains($0.1.path, folder) }.max { $0.1.path.count < $1.1.path.count }
             guard let match else {
-                throw LaunchError(message: "Aucun projet suivi dans ce dossier. « serverbar follow » pour le suivre, ou choisis : \(config.followed.map(\.name).joined(separator: ", "))")
+                throw LaunchError(message: "Aucun projet suivi dans ce dossier. « vigie follow » pour le suivre, ou choisis : \(config.followed.map(\.name).joined(separator: ", "))")
             }
             found = match.0
             found.worktree = match.1
@@ -282,7 +282,7 @@ enum CLI {
         Task { await exited.set(exit.value) }
         while true {
             let server = Detector.servers(in: .current(), worktrees: paths, scanRoots: [])
-                .first { $0.worktree == worktree.path && $0.origin == .serverBar && $0.target == target?.name && !$0.ports.isEmpty }
+                .first { $0.worktree == worktree.path && $0.origin == .vigie && $0.target == target?.name && !$0.ports.isEmpty }
             if let server {
                 print("▶ \(worktree.name) → \(address(server, selection)?.absoluteString ?? "")")
                 return
@@ -308,19 +308,19 @@ enum CLI {
 
     private static func open(_ selection: Selection) throws {
         guard let server = selection.servers.first(where: { !$0.ports.isEmpty }), let url = address(server, selection) else {
-            throw LaunchError(message: "Aucun serveur lancé. « serverbar start » d'abord.")
+            throw LaunchError(message: "Aucun serveur lancé. « vigie start » d'abord.")
         }
         print(url.absoluteString)
         NSWorkspace.shared.open(url)
     }
 
     private static func logs(_ selection: Selection, _ options: Options) throws {
-        let server = selection.servers.first { $0.origin == .serverBar }
+        let server = selection.servers.first { $0.origin == .vigie }
         let worktree = selection.worktree?.path ?? server?.worktree ?? selection.worktrees.first?.path ?? ""
         let log = selection.target.map { Launcher.logURL(for: worktree, target: $0.name) }
             ?? Launcher.latestLog(for: worktree, targets: Discovery.targets(of: selection.project.root))
         guard let log, FileManager.default.fileExists(atPath: log.path) else {
-            throw LaunchError(message: "Aucun log : ServerBar n'a pas lancé ce serveur.")
+            throw LaunchError(message: "Aucun log : Vigie n'a pas lancé ce serveur.")
         }
         guard options.flags.contains("-f") else { return print(Launcher.lastLines(of: log, count: options.lines)) }
         // Replaces this process: ⌃C reaches tail directly.

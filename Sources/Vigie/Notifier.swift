@@ -1,6 +1,6 @@
 import AppKit
-import ServerBarCore
 import UserNotifications
+import VigieCore
 
 /// Tells what happens while the menu is closed: a server that is ready, a server that died.
 @MainActor

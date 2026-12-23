@@ -36,7 +36,7 @@ public struct Proc: Hashable, Sendable {
 
 /// Every process of the current user at one instant, read straight from the kernel (no `ps`/`lsof` spawned).
 public struct ProcessSnapshot: Sendable {
-    /// Set on everything ServerBar launches; survives an app restart, unlike in-memory state.
+    /// Set on everything Vigie launches; survives an app restart, unlike in-memory state.
     public static let marker = "SERVER_BAR_WORKTREE"
     /// Name of the single app that was launched, absent when the whole project was.
     public static let targetMarker = "SERVER_BAR_TARGET"

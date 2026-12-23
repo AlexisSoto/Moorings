@@ -1,5 +1,5 @@
 import XCTest
-@testable import ServerBarCore
+@testable import VigieCore
 
 final class DetectorTests: XCTestCase {
     private let main = "/p/app"
