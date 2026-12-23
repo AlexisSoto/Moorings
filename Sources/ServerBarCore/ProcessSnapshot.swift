@@ -12,10 +12,13 @@ public struct Proc: Hashable, Sendable {
     /// Only the variables listed in `ProcessSnapshot.trackedVariables`; the rest of the environment is never kept.
     public var env: [String: String]
     public var ports: [Int]
+    /// Among `ports`, the ones other machines can reach (not bound to localhost).
+    public var publicPorts: Set<Int>
 
     public init(
         pid: Int32, ppid: Int32, start: Date = .distantPast, path: String, cwd: String,
-        args: [String] = [], env: [String: String] = [:], ports: [Int] = []
+        args: [String] = [], env: [String: String] = [:], ports: [Int] = [],
+        publicPorts: Set<Int> = []
     ) {
         self.pid = pid
         self.ppid = ppid
@@ -25,6 +28,7 @@ public struct Proc: Hashable, Sendable {
         self.args = args
         self.env = env
         self.ports = ports
+        self.publicPorts = publicPorts
     }
 
     public var name: String { (path as NSString).lastPathComponent }
@@ -70,6 +74,7 @@ public struct ProcessSnapshot: Sendable {
         for pid in pids.prefix(max(0, Int(count))) where pid > 0 {
             guard let info = basicInfo(pid), info.pbi_uid == uid, info.pbi_status != UInt32(SZOMB) else { continue }
             let (args, env) = arguments(pid, &argsBuffer)
+            let listening = listeningPorts(pid)
             list.append(Proc(
                 pid: pid,
                 ppid: Int32(info.pbi_ppid),
@@ -78,7 +83,8 @@ public struct ProcessSnapshot: Sendable {
                 cwd: workingDirectory(pid),
                 args: args,
                 env: env,
-                ports: listeningPorts(pid)
+                ports: listening.keys.sorted(),
+                publicPorts: Set(listening.filter(\.value).keys)
             ))
         }
         return ProcessSnapshot(list)
@@ -113,13 +119,14 @@ public struct ProcessSnapshot: Sendable {
         }
     }
 
-    private static func listeningPorts(_ pid: Int32) -> [Int] {
+    /// Port → reachable from other machines.
+    private static func listeningPorts(_ pid: Int32) -> [Int: Bool] {
         let needed = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
-        guard needed > 0 else { return [] }
+        guard needed > 0 else { return [:] }
         let stride = MemoryLayout<proc_fdinfo>.stride
         var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(needed) / stride + 16)
         let used = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, Int32(fds.count * stride))
-        var ports: Set<Int> = []
+        var ports: [Int: Bool] = [:]
         for fd in fds.prefix(max(0, Int(used)) / stride) where fd.proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
             var info = socket_fdinfo()
             let size = Int32(MemoryLayout<socket_fdinfo>.size)
@@ -127,10 +134,19 @@ public struct ProcessSnapshot: Sendable {
                   info.psi.soi_kind == Int32(SOCKINFO_TCP),
                   info.psi.soi_proto.pri_tcp.tcpsi_state == Int32(TSI_S_LISTEN)
             else { continue }
-            let raw = UInt16(truncatingIfNeeded: info.psi.soi_proto.pri_tcp.tcpsi_ini.insi_lport)
-            ports.insert(Int(UInt16(bigEndian: raw)))
+            let socket = info.psi.soi_proto.pri_tcp.tcpsi_ini
+            let port = Int(UInt16(bigEndian: UInt16(truncatingIfNeeded: socket.insi_lport)))
+            ports[port] = ports[port] == true || !isLoopback(socket)
         }
-        return ports.sorted()
+        return ports
+    }
+
+    private static func isLoopback(_ socket: in_sockinfo) -> Bool {
+        // A socket open to both families has both flags, and is only ever a wildcard one.
+        if socket.insi_vflag & UInt8(INI_IPV6) == 0 {
+            return UInt32(bigEndian: socket.insi_laddr.ina_46.i46a_addr4.s_addr) >> 24 == 127
+        }
+        return withUnsafeBytes(of: socket.insi_laddr.ina_6) { $0.dropLast().allSatisfy { $0 == 0 } && $0.last == 1 }
     }
 
     private static func arguments(_ pid: Int32, _ buffer: inout [UInt8]) -> ([String], [String: String]) {

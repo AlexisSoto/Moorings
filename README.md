@@ -4,15 +4,29 @@ App macOS de barre de menus : quels serveurs de dev tournent, depuis quel worktr
 
 ```sh
 ./build.sh            # dist/ServerBar.app
-./build.sh install    # copie dans ~/Applications et (re)lance
+./build.sh install    # copie dans ~/Applications, (re)lance, et installe la commande serverbar dans ~/.local/bin
 xcrun swift test --parallel
 ```
 
+## Menu
+
+- **⌃⌥S** ouvre le menu depuis n'importe où : taper un nom (projet, app, worktree, branche), ↑ ↓ pour choisir, ↩ pour lancer ou ouvrir. Le raccourci se change dans les réglages.
+- **Lancer** relance le dernier choix du projet (worktree et app). La flèche à côté ouvre la liste complète.
+- Clic droit sur un port : copier l'adresse, ou l'adresse sur le réseau local pour tester depuis un téléphone. Celle-ci n'est proposée que si le serveur écoute au-delà de `localhost`.
+- Mémoire de chaque serveur, processeur compris quand il travaille ; en orange quand c'est anormalement élevé.
+- **Logs** dans le menu, avec ceux du lancement précédent.
+- Notification quand un serveur est prêt ou plante pendant que le menu est fermé, avec « Voir les logs » et « Relancer ».
+- Dépendances : si le lockfile a changé depuis la dernière installation, le lancement propose de réinstaller.
+- Serveurs laissés par des agents terminés : un bouton les arrête tous.
+- Après un redémarrage du Mac, le menu propose de relancer les serveurs qui tournaient.
+
 ## Config
 
-Bouton **+** : les dépôts trouvés sous `scanRoots` (deux niveaux), ceux où un agent travaille en premier, puis les derniers utilisés avec Claude Code. Un clic suit ou ne suit plus. Commande, install, ports et fichiers à lier sont déduits du dépôt ; ne plus suivre un projet conserve ses réglages.
+Bouton **+** : les dépôts trouvés sous les dossiers de projets (deux niveaux), ceux où un agent travaille en premier, puis les derniers utilisés avec Claude Code. Un clic suit ou ne suit plus. Commande, install, ports et fichiers à lier sont déduits du dépôt ; ne plus suivre un projet conserve ses réglages.
 
-Pour ajuster : `~/.config/server-bar/config.json`, relue à chaud.
+**Réglages** (roue dentée, ou clic droit sur un projet) : tout s'y modifie et s'enregistre au fil de la frappe. Une valeur invalide est signalée et n'est pas enregistrée.
+
+Le fichier derrière cet écran est `~/.config/server-bar/config.json`, relu à chaud s'il est modifié à la main.
 
 | Champ | Rôle |
 | --- | --- |
@@ -22,7 +36,7 @@ Pour ajuster : `~/.config/server-bar/config.json`, relue à chaud.
 | `ports` | Ports habituels d'un projet à plusieurs serveurs : lancer un worktree remplace ceux de l'autre qui les tiennent. |
 | `url` | Adresse à ouvrir, `{port}` est remplacé. Défaut : `http://localhost:{port}`. |
 | `links` | Fichiers ignorés par git, liés depuis le checkout principal s'ils manquent (`.env`, `certs`). |
-| `install` | Lancé seulement si `node_modules` manque. |
+| `install` | Lancé si `node_modules` manque, ou sur demande si le lockfile a changé. |
 | `hidden` | Projet qui n'est plus suivi. |
 | `scanRoots` | Dossiers où chercher les projets à suivre. Les serveurs trouvés sous ces dossiers apparaissent dans « Autres serveurs ». |
 
@@ -41,12 +55,17 @@ Les dossiers `apps/*` qui ont un script `dev` peuvent être lancés un par un ou
 ## Terminal
 
 ```sh
-ServerBar list
-ServerBar discover                    # projets trouvés, ✓ = suivi
-ServerBar follow <dossier>
-ServerBar unfollow <projet>
-ServerBar start <projet>[:app] [worktree]
-ServerBar stop <projet>[:app] [worktree]    # laisse les serveurs d'un agent actif
+serverbar list [--json]
+serverbar start [projet][:app] [worktree] [--install] [--force]
+serverbar restart [projet][:app] [worktree] [--force]
+serverbar stop [projet][:app] [worktree]     # laisse les serveurs d'un agent actif
+serverbar open [projet][:app] [worktree]
+serverbar logs [projet][:app] [worktree] [-f] [-n lignes]
+serverbar discover                           # projets trouvés, ✓ = suivi
+serverbar follow [dossier]
+serverbar unfollow [projet]
 ```
 
-Le binaire est dans `ServerBar.app/Contents/MacOS/`. Logs : `~/Library/Logs/ServerBar/`.
+Sans projet, la commande vise celui du dossier courant, et son worktree : `serverbar start` suffit depuis un worktree, `serverbar start :play` pour une seule app. `start` ne relance pas un serveur déjà lancé, il affiche son adresse. `--force` remplace aussi le serveur d'un agent encore actif.
+
+Logs : `~/Library/Logs/ServerBar/`.

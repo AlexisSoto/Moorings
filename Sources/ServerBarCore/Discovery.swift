@@ -26,6 +26,15 @@ enum PackageManager: String {
         self = has("pnpm-lock.yaml") ? .pnpm : has("yarn.lock") ? .yarn : has("bun.lock") || has("bun.lockb") ? .bun : .npm
     }
 
+    var lockfiles: [String] {
+        switch self {
+        case .npm: ["package-lock.json"]
+        case .pnpm: ["pnpm-lock.yaml"]
+        case .yarn: ["yarn.lock"]
+        case .bun: ["bun.lock", "bun.lockb"]
+        }
+    }
+
     func install(root: String) -> String {
         guard self == .npm else { return "\(rawValue) install --frozen-lockfile" }
         return FileManager.default.fileExists(atPath: root + "/package-lock.json") ? "npm ci" : "npm install"

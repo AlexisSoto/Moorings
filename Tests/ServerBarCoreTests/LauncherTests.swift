@@ -34,7 +34,12 @@ final class LauncherTests: XCTestCase {
 
     override func tearDown() async throws {
         for server in running() { try await Launcher.stop(server) }
-        for path in paths { try? FileManager.default.removeItem(at: Launcher.logURL(for: path)) }
+        for path in paths {
+            for target in [nil, "web", "docs"] {
+                for file in [Launcher.logURL(for: path, target: target), Launcher.previousLogURL(for: path, target: target),
+                             Launcher.exitURL(for: path, target: target)] { try? FileManager.default.removeItem(at: file) }
+            }
+        }
         try? FileManager.default.removeItem(atPath: folder)
     }
 
@@ -96,9 +101,6 @@ final class LauncherTests: XCTestCase {
         let found = running()
         XCTAssertEqual(found.first { $0.target == "web" }?.worktree, paths[1])
         XCTAssertEqual(found.first { $0.target == "docs" }?.worktree, paths[0])
-        try? FileManager.default.removeItem(at: Launcher.logURL(for: paths[0], target: "web"))
-        try? FileManager.default.removeItem(at: Launcher.logURL(for: paths[0], target: "docs"))
-        try? FileManager.default.removeItem(at: Launcher.logURL(for: paths[1], target: "web"))
     }
 
     func testFailedInstallIsRetried() async throws {
@@ -129,6 +131,64 @@ final class LauncherTests: XCTestCase {
             XCTFail("doit échouer")
         } catch { XCTAssertTrue(error.localizedDescription.contains("ignoré")) }
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths[1] + "/.env"))
+    }
+
+    func testCrashLeavesItsExitCodeAndItsLogSurvivesARelaunch() async throws {
+        var broken = project
+        broken.command = "echo cassé; exit 7"
+        let pid = try await Launcher.serve(broken, worktree: worktrees[0], checkouts: paths)
+        let code = await Launcher.waitForExit(pid)
+        XCTAssertEqual(code, 7)
+        XCTAssertEqual(Launcher.lastExitCode(for: paths[0]), 7)
+        XCTAssertTrue(Launcher.isFailure(7))
+
+        _ = try await Launcher.serve(project, worktree: worktrees[0], checkouts: paths)
+        let server = try await waitForServer()
+        XCTAssertNil(Launcher.lastExitCode(for: paths[0]))
+        XCTAssertTrue(Launcher.lastLines(of: Launcher.previousLogURL(for: paths[0])).contains("cassé"))
+        XCTAssertEqual(server.publicPorts, [])
+        XCTAssertGreaterThan(Usage.read(ProcessSnapshot.current().tree(of: server.root.pid)).memory, 5_000_000)
+
+        try await Launcher.stop(server)
+        XCTAssertFalse(Launcher.isFailure(Launcher.lastExitCode(for: paths[0]) ?? 0))
+    }
+
+    func testStaleDependenciesAreReinstalledOnDemand() async throws {
+        let lockfile = paths[1] + "/package-lock.json"
+        try "{}".write(toFile: lockfile, atomically: true, encoding: .utf8)
+        XCTAssertFalse(Dependencies.areStale(in: paths[1]), "node_modules absent : installé de toute façon")
+        try FileManager.default.createDirectory(atPath: paths[1] + "/node_modules", withIntermediateDirectories: true)
+        XCTAssertFalse(Dependencies.areStale(in: paths[1]))
+        func touch(_ delay: Double) throws {
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(delay)], ofItemAtPath: lockfile)
+        }
+        try touch(60)
+        XCTAssertTrue(Dependencies.areStale(in: paths[1]))
+
+        var project = project
+        project.install = "touch installed"
+        _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths[1] + "/installed"))
+        _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths, reinstall: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: paths[1] + "/installed"))
+        try touch(120)
+        XCTAssertFalse(Dependencies.areStale(in: paths[1]), "même contenu")
+        try "{ }".write(toFile: lockfile, atomically: true, encoding: .utf8)
+        try touch(120)
+        XCTAssertTrue(Dependencies.areStale(in: paths[1]))
+        _ = try await waitForServer()
+    }
+
+    func testUsageCountsProcessorSeconds() {
+        let own = Proc(pid: getpid(), ppid: 1, path: "", cwd: "")
+        func reference() -> Double {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+        }
+        let (before, start) = (Usage.read([own]).cpuTime, reference())
+        while reference() - start < 0.3 {}
+        XCTAssertEqual(Usage.read([own]).cpuTime - before, reference() - start, accuracy: 0.1)
     }
 
     func testSnapshotIsCheap() {

@@ -14,6 +14,13 @@ enum Format {
         now.timeIntervalSince(date) < 60 ? "à l'instant" : "il y a \(uptime(since: date, now: now))"
     }
 
+    /// Decimal units, as Activity Monitor shows them.
+    static func memory(_ bytes: UInt64) -> String {
+        let gigabytes = Double(bytes) / 1e9
+        guard gigabytes >= 1 else { return "\(bytes / 1_000_000) Mo" }
+        return String(format: "%.1f Go", gigabytes).replacingOccurrences(of: ".", with: ",")
+    }
+
     static func origin(_ origin: Origin) -> String {
         switch origin {
         case .serverBar: "ServerBar"

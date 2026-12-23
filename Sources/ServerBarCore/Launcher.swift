@@ -10,21 +10,58 @@ public struct LaunchError: LocalizedError {
 public enum Launcher {
     /// Apps launched on their own have a log each.
     public static func logURL(for worktree: String, target: String? = nil) -> URL {
+        fileURL(for: worktree, target: target, suffix: ".log")
+    }
+
+    /// Log of the launch before the current one: what a crashed server said survives relaunching it.
+    public static func previousLogURL(for worktree: String, target: String? = nil) -> URL {
+        fileURL(for: worktree, target: target, suffix: ".previous.log")
+    }
+
+    /// Written by the server's shell when it exits: the only trace left once ServerBar is no longer its parent.
+    static func exitURL(for worktree: String, target: String? = nil) -> URL {
+        fileURL(for: worktree, target: target, suffix: ".exit")
+    }
+
+    /// Exit code of the last launch; nil while it runs or when it was killed outright.
+    public static func lastExitCode(for worktree: String, target: String? = nil) -> Int32? {
+        (try? String(contentsOf: exitURL(for: worktree, target: target), encoding: .utf8))
+            .flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+
+    /// Whether a server died on its own. Exit by signal is not a failure: someone else (terminal, agent) stopped it.
+    public static func isFailure(_ code: Int32) -> Bool { ![0, 130, 137, 143].contains(code) }
+
+    /// The log written last for this worktree, whichever app it belongs to.
+    public static func latestLog(for worktree: String, targets: [Target]) -> URL? {
+        func date(_ url: URL) -> Date? {
+            (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        }
+        return ([nil] + targets.map(\.name)).map { logURL(for: worktree, target: $0) }
+            .compactMap { url in date(url).map { (url, $0) } }
+            .max { $0.1 < $1.1 }?.0
+    }
+
+    private static func fileURL(for worktree: String, target: String?, suffix: String) -> URL {
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/ServerBar")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let home = NSHomeDirectory() + "/"
         let name = (worktree.hasPrefix(home) ? String(worktree.dropFirst(home.count)) : worktree)
             .split(separator: "/").joined(separator: "_")
-        return folder.appendingPathComponent(name + (target.map { "@" + $0 } ?? "") + ".log")
+        return folder.appendingPathComponent(name + (target.map { "@" + $0 } ?? "") + suffix)
     }
 
     public static func lastLogLines(for worktree: String, target: String? = nil, count: Int = 6) -> String {
         lastLines(of: logURL(for: worktree, target: target), count: count)
     }
 
-    private static func lastLines(of log: URL, count: Int = 6) -> String {
-        guard let data = try? Data(contentsOf: log) else { return "" }
-        return String(decoding: data.suffix(8192), as: UTF8.self)
+    public static func lastLines(of log: URL, count: Int = 6) -> String {
+        guard let file = try? FileHandle(forReadingFrom: log), let end = try? file.seekToEnd() else { return "" }
+        defer { try? file.close() }
+        let length = UInt64(max(8192, count * 400))
+        try? file.seek(toOffset: end > length ? end - length : 0)
+        let data = (try? file.readToEnd()) ?? Data()
+        return String(decoding: data, as: UTF8.self)
             .replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
             .split(whereSeparator: \.isNewline)
             .filter { !$0.allSatisfy(\.isWhitespace) }
@@ -58,23 +95,35 @@ public enum Launcher {
 
     /// Serves `worktree`, replacing the servers in the way only once it is ready to run: a failed install leaves the
     /// current one up.
+    /// - Parameter reinstall: runs `install` even though `node_modules` is there (see `Dependencies.areStale`).
     /// - Returns: pid to pass to `waitForExit`.
     public static func serve(
-        _ project: Project, target: Target? = nil, worktree: Worktree, checkouts: [String]
+        _ project: Project, target: Target? = nil, worktree: Worktree, checkouts: [String], reinstall: Bool = false
     ) async throws -> Int32 {
         let log = logURL(for: worktree.path, target: target?.name)
         let command = target?.command ?? project.command
+        let previous = previousLogURL(for: worktree.path, target: target?.name)
+        if FileManager.default.fileExists(atPath: log.path) {
+            try? FileManager.default.removeItem(at: previous)
+            try? FileManager.default.moveItem(at: log, to: previous)
+        }
         try Data("▶ \(worktree.name) (\(worktree.branch)) — \(command)\n".utf8).write(to: log)
-        try await prepare(project, worktree: worktree, log: log)
+        try await prepare(project, worktree: worktree, log: log, reinstall: reinstall)
 
         let servers = Detector.servers(in: .current(), worktrees: checkouts, scanRoots: [])
         for server in replaced(by: target, of: project, among: servers) { try await stop(server) }
         var markers = [ProcessSnapshot.marker: worktree.path]
         markers[ProcessSnapshot.targetMarker] = target?.name
-        return try spawn(command, in: worktree.path, log: log, markers: markers)
+        let exit = exitURL(for: worktree.path, target: target?.name)
+        try? FileManager.default.removeItem(at: exit)
+        markers[exitVariable] = exit.path
+        return try spawn("trap 'echo $? > \"$\(exitVariable)\"' EXIT\n" + useNvmrc + command, in: worktree.path, log: log, markers: markers)
     }
 
-    private static func prepare(_ project: Project, worktree: Worktree, log: URL) async throws {
+    private static let exitVariable = "SERVER_BAR_EXIT"
+    private static let useNvmrc = "if [ -f .nvmrc ] && type nvm >/dev/null 2>&1; then nvm use >/dev/null; fi\n"
+
+    private static func prepare(_ project: Project, worktree: Worktree, log: URL, reinstall: Bool) async throws {
         let files = FileManager.default
         let main = project.root
         if worktree.path != main {
@@ -94,9 +143,12 @@ public enum Launcher {
         let modules = worktree.path + "/node_modules"
         // Left by a failed install, whose half-filled node_modules would otherwise pass for a complete one.
         let incomplete = modules + "/.serverbar-incomplete"
-        if let install = project.install, !files.fileExists(atPath: modules) || files.fileExists(atPath: incomplete) {
-            let status = await waitForExit(try spawn(install, in: worktree.path, log: log, markers: [:]))
-            if status == 0 { try? files.removeItem(atPath: incomplete) }
+        if let install = project.install, reinstall || !files.fileExists(atPath: modules) || files.fileExists(atPath: incomplete) {
+            let status = await waitForExit(try spawn(useNvmrc + install, in: worktree.path, log: log, markers: [:]))
+            if status == 0 {
+                try? files.removeItem(atPath: incomplete)
+                Dependencies.recordInstall(in: worktree.path)
+            }
             guard status == 0 else {
                 files.createFile(atPath: incomplete, contents: nil)
                 throw LaunchError(message: "« \(install) » a échoué (code \(status)).\n" + lastLines(of: log))
@@ -116,7 +168,6 @@ public enum Launcher {
             "LANG": "fr_FR.UTF-8", "TERM": "dumb", "NO_COLOR": "1"
         ]
         env.merge(markers) { $1 }
-        let useNvmrc = "if [ -f .nvmrc ] && type nvm >/dev/null 2>&1; then nvm use >/dev/null; fi\n"
 
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
@@ -131,7 +182,7 @@ public enum Launcher {
         defer { posix_spawnattr_destroy(&attributes) }
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
 
-        let arguments: [String] = [shell, "-ilc", useNvmrc + command]
+        let arguments: [String] = [shell, "-ilc", command]
         var argv: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) }
         argv.append(nil)
         var envp: [UnsafeMutablePointer<CChar>?] = env.map { strdup("\($0.key)=\($0.value)") }

@@ -14,11 +14,15 @@ public struct DevServer: Identifiable, Hashable, Sendable {
     public var worktree: String?
     /// Empty while starting.
     public var ports: [Int]
+    /// Among `ports`, the ones a phone on the same network can reach.
+    public var publicPorts: Set<Int> = []
     /// Port → app of the monorepo that listens on it.
     public var apps: [Int: String] = [:]
     /// Set when ServerBar launched a single app of the project.
     public var target: String?
     public var origin: Origin
+    /// Left behind by an agent whose session is over, with no other agent working in the same place.
+    public var isOrphan = false
 
     public var id: String { "\(root.pid)-\(root.start.timeIntervalSince1970)" }
     public var needsConfirmation: Bool { origin == .agent(active: true) }
@@ -27,7 +31,7 @@ public struct DevServer: Identifiable, Hashable, Sendable {
 public enum Detector {
     static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
     static let agents: Set<String> = ["claude", "codex", "opencode", "gemini", "crush", "goose", "cursor-agent", "aider"]
-    static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "ServerBar", "ssh-agent"]
+    static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "ServerBar", "serverbar", "ssh-agent"]
     static let browsers: Set<String> = ["chrome-headless-shell", "chromium", "headless_shell", "firefox", "Playwright"]
 
     static func isAgent(_ proc: Proc) -> Bool {
@@ -51,6 +55,7 @@ public enum Detector {
         let byDepth = worktrees.sorted { $0.count > $1.count }
         func worktree(of proc: Proc) -> String? { byDepth.first { Paths.contains($0, proc.cwd) } }
 
+        let agentPlaces = Set(snapshot.procs.values.filter(isAgent).map { worktree(of: $0) ?? $0.cwd })
         var found: [Int32: DevServer] = [:]
         for proc in snapshot.procs.values {
             let checkout = worktree(of: proc)
@@ -69,9 +74,15 @@ public enum Detector {
             var server = found[root.pid]
                 ?? DevServer(root: root, worktree: checkout, ports: [], origin: origin(of: proc, in: snapshot))
             server.ports = Set(server.ports + proc.ports).sorted()
+            server.publicPorts.formUnion(proc.publicPorts)
             server.target = server.target ?? proc.env[ProcessSnapshot.targetMarker]
             if let checkout, proc.cwd != checkout {
                 for port in proc.ports { server.apps[port] = (proc.cwd as NSString).lastPathComponent }
+            }
+            // Without CLAUDE_PID the session cannot be told to be over.
+            if server.origin == .agent(active: false), proc.env["CLAUDE_PID"] != nil {
+                let place = checkout ?? proc.cwd
+                server.isOrphan = !agentPlaces.contains { $0 == place || (checkout == nil && Paths.contains($0, place)) }
             }
             found[root.pid] = server
         }

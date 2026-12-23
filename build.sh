@@ -1,6 +1,7 @@
 #!/bin/zsh
 # ./build.sh            → dist/ServerBar.app
-# ./build.sh install    → also copies it to ~/Applications and (re)launches it. Running servers are not affected.
+# ./build.sh install    → also copies it to ~/Applications, (re)launches it and links the `serverbar` command
+#                         into ~/.local/bin. Running servers are not affected.
 set -euo pipefail
 cd "${0:A:h}"
 
@@ -34,6 +35,14 @@ if [[ "${1:-}" == install ]]; then
   cp -R "$app" "$target"
   open "$target"
   echo "✔ $target"
+  command=~/.local/bin/serverbar
+  mkdir -p ~/.local/bin
+  if [[ -e "$command" && ! -L "$command" ]]; then
+    echo "⚠ $command existe déjà : commande non installée"
+  else
+    ln -sfn "$target/Contents/MacOS/ServerBar" "$command"
+    echo "✔ $command"
+  fi
 else
   echo "✔ $app"
 fi

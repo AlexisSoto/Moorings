@@ -3,28 +3,75 @@ import Foundation
 import ServerBarCore
 import SwiftUI
 
-/// Same engine as the menu, from a terminal. An app of a monorepo is written `projet:app`.
+/// Same engine as the menu, from a terminal. An app of a monorepo is written `projet:app`; without a project, the
+/// current folder tells which one.
 enum CLI {
-    static let commands: Set<String> = ["list", "start", "stop", "discover", "follow", "unfollow", "render"]
+    static let usage = """
+    serverbar list [--json]
+    serverbar start [projet][:app] [worktree] [--install] [--force]
+    serverbar restart [projet][:app] [worktree] [--force]
+    serverbar stop [projet][:app] [worktree]
+    serverbar open [projet][:app] [worktree]
+    serverbar logs [projet][:app] [worktree] [-f] [-n lignes]
+    serverbar discover
+    serverbar follow [dossier]
+    serverbar unfollow [projet]
+
+    Sans projet : celui du dossier courant, et son worktree.
+    start ne relance pas un serveur déjà lancé : il affiche son adresse.
+    --install  réinstalle les dépendances d'abord
+    --force    remplace aussi le serveur d'un agent encore actif
+    """
+
+    struct Options {
+        var names: [String] = []
+        var flags: Set<String> = []
+        var lines = 40
+
+        init(_ args: [String]) throws {
+            var rest = args[...]
+            while let arg = rest.popFirst() {
+                if arg == "-n" {
+                    guard let count = rest.popFirst().flatMap({ Int($0) }), count > 0 else {
+                        throw LaunchError(message: "-n attend un nombre de lignes")
+                    }
+                    lines = count
+                } else if arg.hasPrefix("-") {
+                    guard ["--json", "--install", "--force", "-f"].contains(arg) else {
+                        throw LaunchError(message: "Option inconnue : \(arg)\n\n\(CLI.usage)")
+                    }
+                    flags.insert(arg)
+                } else {
+                    names.append(arg)
+                }
+            }
+        }
+    }
 
     static func run(_ command: String, _ args: [String]) async -> Int32 {
         do {
+            let options = try Options(args)
             var config = try Config.load()
             switch command {
-            case "list": list(config)
-            case "start": try await start(config, args)
-            case "stop": try await stop(config, args)
+            case "list": try list(config, isJSON: options.flags.contains("--json"))
+            case "start": try await start(try find(config, options.names), options.flags)
+            case "restart": try await restart(try find(config, options.names), options.flags)
+            case "stop": try await stop(try find(config, options.names))
+            case "open": try open(try find(config, options.names))
+            case "logs": try logs(try find(config, options.names), options)
             case "discover": discover(config)
             case "follow":
-                let project = try config.follow(args.first ?? ".")
+                let project = try config.follow(options.names.first ?? ".")
                 try config.save()
                 print("+ \(project.name) : \(project.command)")
             case "unfollow":
-                let project = try find(config, args).0
+                let project = try find(config, options.names).project
                 config.unfollow(project.path)
                 try config.save()
                 print("- \(project.name)")
-            default: try await render(to: args.first ?? "menu.png", page: args.count > 1 ? .follow : .servers)
+            case "render": try await render(to: options.names.first ?? "menu.png", Array(options.names.dropFirst()))
+            case "help", "--help", "-h": print(usage)
+            default: throw LaunchError(message: "Commande inconnue : \(command)\n\n\(usage)")
             }
             return 0
         } catch {
@@ -40,17 +87,20 @@ enum CLI {
         }
     }
 
-    private static func list(_ config: Config) {
+    private static func list(_ config: Config, isJSON: Bool) throws {
         let checkouts = config.followed.map { ($0, Git.worktrees(of: $0.root)) }
+        let snapshot = ProcessSnapshot.current()
         let servers = Detector.servers(
-            in: .current(), worktrees: checkouts.flatMap { $0.1.map(\.path) }, scanRoots: config.scanRoots.map(Paths.real))
+            in: snapshot, worktrees: checkouts.flatMap { $0.1.map(\.path) }, scanRoots: config.scanRoots.map(Paths.real))
+        if isJSON { return try printJSON(checkouts, servers, snapshot) }
         for (project, worktrees) in checkouts {
             print(project.name)
             for worktree in worktrees {
                 let running = servers.filter { $0.worktree == worktree.path }
                 let state = running.map { server in
                     let ports = server.ports.isEmpty ? "démarrage" : Format.links(server).map(\.label).joined(separator: " ")
-                    return "\(ports) depuis \(Format.uptime(since: server.root.start)) [\(Format.origin(server.origin))] pid \(server.root.pid)"
+                    let memory = Format.memory(Usage.read(snapshot.tree(of: server.root.pid)).memory)
+                    return "\(ports) depuis \(Format.uptime(since: server.root.start)) \(memory) [\(Format.origin(server.origin))] pid \(server.root.pid)"
                 }
                 print("  \(running.isEmpty ? "○" : "●") \(worktree.name)  (\(worktree.branch))  \(state.joined(separator: ", "))")
             }
@@ -60,34 +110,173 @@ enum CLI {
         }
     }
 
-    private static func find(_ config: Config, _ args: [String]) throws -> (Project, [Worktree], Worktree?) {
-        let name = args.first?.split(separator: ":").first?.lowercased()
-        guard let project = config.followed.first(where: { $0.name.lowercased() == name }) else {
-            throw LaunchError(message: "Projet inconnu. Disponibles : \(config.followed.map(\.name).joined(separator: ", "))")
+    private static func printJSON(
+        _ checkouts: [(Project, [Worktree])], _ servers: [DevServer], _ snapshot: ProcessSnapshot
+    ) throws {
+        struct Server: Encodable {
+            var pid: Int32
+            var ports: [Int]
+            var url: String?
+            var app: String?
+            /// serverBar, agent, agentEnded or manual.
+            var origin: String
+            var startedAt: Date
+            var memoryBytes: UInt64
+            var folder: String
+            var log: String?
         }
-        let worktrees = Git.worktrees(of: project.root)
-        guard args.count > 1 else { return (project, worktrees, nil) }
-        guard let worktree = worktrees.first(where: { $0.name == args[1] }) else {
-            throw LaunchError(message: "Worktree inconnu. Disponibles : \(worktrees.map(\.name).joined(separator: ", "))")
+        struct Checkout: Encodable {
+            var name: String
+            var path: String
+            var branch: String
+            var isMain: Bool
+            var servers: [Server]
         }
-        return (project, worktrees, worktree)
+        struct Entry: Encodable {
+            var name: String
+            var path: String
+            var worktrees: [Checkout]
+        }
+        struct Output: Encodable {
+            var projects: [Entry]
+            var others: [Server]
+        }
+        func describe(_ server: DevServer, _ project: Project?) -> Server {
+            let origin = switch server.origin {
+            case .serverBar: "serverBar"
+            case .agent(let active): active ? "agent" : "agentEnded"
+            case .manual: "manual"
+            }
+            let port = server.ports.isEmpty ? nil : Format.mainPort(server, project)
+            return Server(
+                pid: server.root.pid, ports: server.ports,
+                url: port.flatMap { port in project.map { $0.url(port: port)?.absoluteString } ?? "http://localhost:\(port)" },
+                app: server.target, origin: origin, startedAt: server.root.start,
+                memoryBytes: Usage.read(snapshot.tree(of: server.root.pid)).memory, folder: server.root.cwd,
+                log: server.origin == .serverBar
+                    ? server.worktree.map { Launcher.logURL(for: $0, target: server.target).path } : nil)
+        }
+        let output = Output(
+            projects: checkouts.map { project, worktrees in
+                Entry(name: project.name, path: project.root, worktrees: worktrees.map { worktree in
+                    Checkout(
+                        name: worktree.name, path: worktree.path, branch: worktree.branch, isMain: worktree.isMain,
+                        servers: servers.filter { $0.worktree == worktree.path }.map { describe($0, project) })
+                })
+            },
+            others: servers.filter { $0.worktree == nil }.map { describe($0, nil) })
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        print(String(decoding: try encoder.encode(output), as: UTF8.self))
     }
 
-    private static func target(_ project: Project, _ args: [String]) throws -> Target? {
-        guard let name = args.first?.split(separator: ":").dropFirst().first else { return nil }
-        let targets = Discovery.targets(of: project.root)
-        guard let target = targets.first(where: { $0.name == name }) else {
-            throw LaunchError(message: "App inconnue. Disponibles : \(targets.map(\.name).joined(separator: ", "))")
+    /// What the arguments, or the current folder, point at.
+    private struct Selection {
+        var project: Project
+        var worktrees: [Worktree]
+        /// Nil when only the project was named.
+        var worktree: Worktree?
+        var target: Target?
+
+        var servers: [DevServer] {
+            Detector.servers(in: .current(), worktrees: worktrees.map(\.path), scanRoots: []).filter { server in
+                (worktree == nil || server.worktree == worktree?.path)
+                    && (target == nil || server.target == target?.name || server.apps.values.contains(target!.name))
+            }
         }
-        return target
     }
 
-    private static func start(_ config: Config, _ args: [String]) async throws {
-        let (project, worktrees, chosen) = try find(config, args)
-        guard let worktree = chosen ?? worktrees.first else { return }
-        let target = try target(project, args)
-        let paths = worktrees.map(\.path)
-        let pid = try await Launcher.serve(project, target: target, worktree: worktree, checkouts: paths)
+    private static func find(_ config: Config, _ args: [String]) throws -> Selection {
+        let parts = (args.first ?? "").split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        let name = parts.first ?? ""
+        var found: Selection
+        if name.isEmpty {
+            let folder = Paths.real(FileManager.default.currentDirectoryPath)
+            let all = config.followed.map { Selection(project: $0, worktrees: Git.worktrees(of: $0.root)) }
+            // Agent worktrees live inside the main checkout: the deepest match wins.
+            let match = all.flatMap { selection in selection.worktrees.map { (selection, $0) } }
+                .filter { Paths.contains($0.1.path, folder) }.max { $0.1.path.count < $1.1.path.count }
+            guard let match else {
+                throw LaunchError(message: "Aucun projet suivi dans ce dossier. « serverbar follow » pour le suivre, ou choisis : \(config.followed.map(\.name).joined(separator: ", "))")
+            }
+            found = match.0
+            found.worktree = match.1
+        } else {
+            guard let project = config.followed.first(where: { $0.name.lowercased() == name.lowercased() }) else {
+                throw LaunchError(message: "Projet inconnu. Disponibles : \(config.followed.map(\.name).joined(separator: ", "))")
+            }
+            found = Selection(project: project, worktrees: Git.worktrees(of: project.root))
+        }
+        if args.count > 1 {
+            guard let worktree = found.worktrees.first(where: { $0.name == args[1] }) else {
+                throw LaunchError(message: "Worktree inconnu. Disponibles : \(found.worktrees.map(\.name).joined(separator: ", "))")
+            }
+            found.worktree = worktree
+        }
+        if parts.count > 1 {
+            let targets = Discovery.targets(of: found.project.root)
+            guard let target = targets.first(where: { $0.name == parts[1] }) else {
+                throw LaunchError(message: "App inconnue. Disponibles : \(targets.map(\.name).joined(separator: ", "))")
+            }
+            found.target = target
+        }
+        return found
+    }
+
+    private static func address(_ server: DevServer, _ selection: Selection) -> URL? {
+        let port = selection.target.flatMap { target in server.ports.first { server.apps[$0] == target.name } }
+        return selection.project.url(port: port ?? Format.mainPort(server, selection.project))
+    }
+
+    private static func start(_ selection: Selection, _ flags: Set<String>) async throws {
+        guard let worktree = selection.worktree ?? selection.worktrees.first else { return }
+        var here = selection
+        here.worktree = worktree
+        // Side servers (tests, preview) on other ports do not count as the project being up.
+        let reserved = selection.project.reservedPorts
+        let running = here.servers.first { server in
+            !server.ports.isEmpty && (selection.target != nil
+                || server.target == nil && (reserved.isEmpty || !reserved.isDisjoint(with: server.ports)))
+        }
+        if let running, !flags.contains("--install") {
+            print("● \(worktree.name) déjà lancé → \(address(running, selection)?.absoluteString ?? "")")
+            return
+        }
+        try await launch(here, worktree, flags)
+    }
+
+    private static func restart(_ selection: Selection, _ flags: Set<String>) async throws {
+        let servers = selection.servers
+        guard !servers.isEmpty else { return try await start(selection, flags) }
+        for server in servers {
+            guard let worktree = selection.worktrees.first(where: { $0.path == server.worktree }) else { continue }
+            guard !server.needsConfirmation || flags.contains("--force") else {
+                print("↷ pid \(server.root.pid) laissé : lancé par un agent encore actif (--force pour le remplacer)")
+                continue
+            }
+            var one = selection
+            one.target = selection.target
+                ?? server.target.flatMap { name in Discovery.targets(of: selection.project.root).first { $0.name == name } }
+            try await Launcher.stop(server)
+            try await launch(one, worktree, flags)
+        }
+    }
+
+    private static func launch(_ selection: Selection, _ worktree: Worktree, _ flags: Set<String>) async throws {
+        let (project, target) = (selection.project, selection.target)
+        let paths = selection.worktrees.map(\.path)
+        let replaced = Launcher.replaced(
+            by: target, of: project, among: Detector.servers(in: .current(), worktrees: paths, scanRoots: []))
+        if let server = replaced.first(where: \.needsConfirmation), !flags.contains("--force") {
+            throw LaunchError(message: "Le port est tenu par le serveur d'un agent encore actif (pid \(server.root.pid)). --force pour le remplacer.")
+        }
+        let reinstalls = flags.contains("--install")
+        if !reinstalls, project.install != nil, Dependencies.areStale(in: worktree.path) {
+            FileHandle.standardError.write(Data("⚠ Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)\n".utf8))
+        }
+        let pid = try await Launcher.serve(
+            project, target: target, worktree: worktree, checkouts: paths, reinstall: reinstalls)
         let exit = Task { await Launcher.waitForExit(pid) }
         let exited = ExitFlag()
         Task { await exited.set(exit.value) }
@@ -95,7 +284,7 @@ enum CLI {
             let server = Detector.servers(in: .current(), worktrees: paths, scanRoots: [])
                 .first { $0.worktree == worktree.path && $0.origin == .serverBar && $0.target == target?.name && !$0.ports.isEmpty }
             if let server {
-                print("▶ \(worktree.name) → \(project.url(port: Format.mainPort(server, project))?.absoluteString ?? "")")
+                print("▶ \(worktree.name) → \(address(server, selection)?.absoluteString ?? "")")
                 return
             }
             if let code = await exited.code {
@@ -105,12 +294,8 @@ enum CLI {
         }
     }
 
-    private static func stop(_ config: Config, _ args: [String]) async throws {
-        let (project, worktrees, chosen) = try find(config, args)
-        let target = try target(project, args)
-        let servers = Detector.servers(in: .current(), worktrees: worktrees.map(\.path), scanRoots: [])
-            .filter { (chosen == nil || $0.worktree == chosen?.path) && (target == nil || $0.target == target?.name) }
-        for server in servers {
+    private static func stop(_ selection: Selection) async throws {
+        for server in selection.servers where selection.target == nil || server.target == selection.target?.name {
             // The menu asks first; a command line cannot, so it never touches a live agent's server.
             if server.needsConfirmation {
                 print("↷ pid \(server.root.pid) laissé : lancé par un agent encore actif")
@@ -121,13 +306,54 @@ enum CLI {
         }
     }
 
-    /// Draws the menu into a PNG, to check the interface without clicking on it.
-    @MainActor private static func render(to path: String, page: MenuView.Page) async throws {
+    private static func open(_ selection: Selection) throws {
+        guard let server = selection.servers.first(where: { !$0.ports.isEmpty }), let url = address(server, selection) else {
+            throw LaunchError(message: "Aucun serveur lancé. « serverbar start » d'abord.")
+        }
+        print(url.absoluteString)
+        NSWorkspace.shared.open(url)
+    }
+
+    private static func logs(_ selection: Selection, _ options: Options) throws {
+        let server = selection.servers.first { $0.origin == .serverBar }
+        let worktree = selection.worktree?.path ?? server?.worktree ?? selection.worktrees.first?.path ?? ""
+        let log = selection.target.map { Launcher.logURL(for: worktree, target: $0.name) }
+            ?? Launcher.latestLog(for: worktree, targets: Discovery.targets(of: selection.project.root))
+        guard let log, FileManager.default.fileExists(atPath: log.path) else {
+            throw LaunchError(message: "Aucun log : ServerBar n'a pas lancé ce serveur.")
+        }
+        guard options.flags.contains("-f") else { return print(Launcher.lastLines(of: log, count: options.lines)) }
+        // Replaces this process: ⌃C reaches tail directly.
+        let words: [String] = ["tail", "-n", String(options.lines), "-F", log.path]
+        let argv: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) } + [nil]
+        execv("/usr/bin/tail", argv)
+        throw LaunchError(message: "tail introuvable")
+    }
+
+    /// Draws a page into a PNG, to check the interface without clicking on it:
+    /// `render <png> [follow | search <mots> | settings [projet]]`.
+    @MainActor private static func render(to path: String, _ page: [String]) async throws {
         _ = NSApplication.shared
         let model = AppModel()
+        model.isMenuOpen = true
         await model.refresh(git: true)
-        if page == .follow { await model.loadCandidates() }
-        let view = NSHostingView(rootView: MenuView(model: model, page: page).background(Color(nsColor: .windowBackgroundColor)))
+        var root: AnyView
+        switch page.first {
+        case "follow":
+            await model.loadCandidates()
+            root = AnyView(MenuView(model: model, page: .follow))
+        case "search": root = AnyView(MenuView(model: model, search: page.dropFirst().joined(separator: " ")))
+        case "settings":
+            let project = page.dropFirst().first.flatMap { name in model.config.followed.first { $0.name == name } }
+            root = AnyView(Group {
+                if let project { ProjectForm(model: model, project: project) } else {
+                    GeneralForm(model: model, hotKey: HotKey {})
+                }
+            }.frame(width: 570, height: 1050))
+        default: root = AnyView(MenuView(model: model))
+        }
+        root = AnyView(root.background(Color(nsColor: .windowBackgroundColor)))
+        let view = NSHostingView(rootView: root)
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         for _ in 0..<5 {

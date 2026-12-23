@@ -45,6 +45,19 @@ final class DetectorTests: XCTestCase {
         XCTAssertEqual(found.first?.origin, .agent(active: false))
     }
 
+    func testOnlyServersNobodyWorksNextToAreOrphans() {
+        let env = ["CLAUDECODE": "1", "CLAUDE_PID": "5"]
+        let left = proc(9, 1, "/bin/node", agentTree, env: env, ports: [5173])
+        XCTAssertEqual(servers([left]).map(\.isOrphan), [true])
+        XCTAssertEqual(servers([left, proc(6, 2, "/x/native-binary/claude", main)]).map(\.isOrphan), [true])
+        XCTAssertEqual(servers([left, proc(6, 2, "/x/native-binary/claude", agentTree)]).map(\.isOrphan), [false])
+        XCTAssertEqual(servers([proc(9, 1, "/bin/node", main, env: ["CLAUDECODE": "1"], ports: [5173])]).map(\.isOrphan), [false])
+        XCTAssertEqual(servers([proc(9, 1, "/bin/node", main, ports: [5173])]).map(\.isOrphan), [false])
+        let other = proc(9, 1, "/bin/node", "/p/other/web", env: env, ports: [5173])
+        XCTAssertEqual(servers([other]).map(\.isOrphan), [true])
+        XCTAssertEqual(servers([other, proc(6, 2, "/x/native-binary/claude", "/p/other")]).map(\.isOrphan), [false])
+    }
+
     func testMcpServerSpawnedByAgentIsIgnored() {
         XCTAssertTrue(servers([
             proc(5, 2, "/home/.local/share/claude/versions/2.1.0", main),

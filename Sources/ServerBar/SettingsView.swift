@@ -1,0 +1,305 @@
+import ServerBarCore
+import SwiftUI
+
+/// Which page of the settings is shown; kept by the app so that the menu can open a given project.
+@MainActor
+final class SettingsSelection: ObservableObject {
+    enum Page: Hashable {
+        case general
+        case project(String)
+    }
+
+    @Published var page: Page? = .general
+}
+
+struct SettingsView: View {
+    @ObservedObject var model: AppModel
+    let hotKey: HotKey
+    @ObservedObject var selection: SettingsSelection
+
+    var body: some View {
+        NavigationSplitView {
+            sidebar.navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
+        } detail: {
+            VStack(spacing: 0) {
+                if let error = model.configError {
+                    ErrorBox(text: error, dismiss: { model.configError = nil }).padding([.horizontal, .top], 20)
+                }
+                if case .project(let path) = selection.page, let project = model.config.followed.first(where: { $0.path == path }) {
+                    ProjectForm(model: model, project: project).id(path)
+                } else {
+                    GeneralForm(model: model, hotKey: hotKey)
+                }
+            }
+        }
+    }
+
+    private var sidebar: some View {
+        List(selection: $selection.page) {
+            Label("Général", systemImage: "gearshape").tag(SettingsSelection.Page.general)
+            Section("Projets") {
+                ForEach(model.config.followed) { project in
+                    let isRunning = model.servers(of: project).contains { !$0.ports.isEmpty }
+                    HStack {
+                        Label(project.name, systemImage: "folder").lineLimit(1)
+                        Spacer(minLength: 4)
+                        if isRunning { StatusDot(state: .running) }
+                    }
+                    .tag(SettingsSelection.Page.project(project.path))
+                    .contextMenu { Button("Ne plus suivre") { model.unfollow(project.path) } }
+                }
+                .onMove { model.move(from: $0, to: $1) }
+            }
+            let hidden = model.config.projects.filter { $0.hidden == true }
+            if !hidden.isEmpty {
+                Section("Plus suivis") {
+                    ForEach(hidden) { project in
+                        HStack {
+                            Text(project.name).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 4)
+                            IconButton("plus", "Suivre à nouveau \(project.name)") {
+                                model.follow(project.root)
+                                selection.page = .project(project.path)
+                            }
+                        }
+                        .selectionDisabled()
+                    }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button { model.chooseFolder() } label: { Label("Ajouter un projet…", systemImage: "plus") }
+                .buttonStyle(.borderless)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+        }
+    }
+}
+
+struct GeneralForm: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var hotKey: HotKey
+    @AppStorage(Stored.notifiesKey) private var notifies = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Ouvrir au démarrage du Mac", isOn: Binding(
+                    get: { model.opensAtLogin }, set: { _ in model.toggleOpenAtLogin() }))
+                Toggle(isOn: $notifies) {
+                    Text("Notifications")
+                    Text("Serveur prêt ou planté, quand le menu est fermé.")
+                }
+                LabeledContent {
+                    ShortcutField(hotKey: hotKey)
+                } label: {
+                    Text("Raccourci clavier")
+                    if hotKey.isRefused {
+                        Text("Déjà pris par une autre app.").foregroundStyle(.red)
+                    } else {
+                        Text("Ouvre le menu : tape un nom, puis ↩ pour lancer ou ouvrir.")
+                    }
+                }
+            }
+            Section {
+                ForEach(model.config.scanRoots, id: \.self) { root in
+                    HStack {
+                        Label(root, systemImage: "folder")
+                        Spacer()
+                        IconButton("minus.circle", "Retirer \(root)") {
+                            model.setScanRoots(model.config.scanRoots.filter { $0 != root })
+                        }
+                    }
+                }
+                Button("Ajouter un dossier…", action: addRoot)
+            } header: {
+                Text("Dossiers de projets")
+                Text("Les projets à suivre et les « Autres serveurs » sont cherchés ici.")
+            }
+            Section {
+                LabeledContent {
+                    Button("Afficher dans le Finder") { model.revealConfig() }
+                } label: {
+                    Text("Fichier de config")
+                    Text((Config.fileURL.path as NSString).abbreviatingWithTildeInPath)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Général")
+    }
+
+    private func addRoot() {
+        guard let folder = chooseFile(folders: true, prompt: "Ajouter") else { return }
+        let path = (folder.path as NSString).abbreviatingWithTildeInPath
+        if !model.config.scanRoots.contains(path) { model.setScanRoots(model.config.scanRoots + [path]) }
+    }
+}
+
+/// Saved as it is typed, like the system settings; what is not valid yet stays on screen and out of the config.
+struct ProjectForm: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    @State private var draft: ProjectDraft
+    /// Tells our own changes from an edit of the file.
+    @State private var saved: Project
+    @State private var detected: Project?
+
+    init(model: AppModel, project: Project) {
+        self.model = model
+        self.project = project
+        _draft = State(initialValue: ProjectDraft(project))
+        _saved = State(initialValue: project)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                field("Nom", $draft.name, error: draft.nameError)
+                LabeledContent("Dossier") {
+                    HStack(spacing: 2) {
+                        Text((project.root as NSString).abbreviatingWithTildeInPath)
+                            .textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                        IconButton("folder", "Afficher dans le Finder") {
+                            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: project.root)
+                        }
+                    }
+                }
+            }
+            Section {
+                field("Commande", $draft.command, prompt: detected?.command ?? "npm run dev", error: draft.commandError, isCode: true)
+                field("Installation", $draft.install, prompt: detected?.install ?? "aucune", isCode: true,
+                      note: "Lancée si node_modules manque, ou proposée si le lockfile a changé.")
+            } header: {
+                Text("Lancement")
+            }
+            Section {
+                Toggle(isOn: $draft.isExclusive) {
+                    Text("Un seul worktree à la fois")
+                    Text(draft.isExclusive ? "En lancer un autre bascule sur le même port." : "Les worktrees tournent en parallèle.")
+                }
+                if draft.isExclusive { field("Port", $draft.port, prompt: "5173", error: draft.portError) }
+                field("Ports habituels", $draft.ports, prompt: "aucun", error: draft.portsError,
+                      note: "Pour un projet à plusieurs serveurs. Lancer un worktree reprend ces ports à l'autre.")
+                field("Adresse", $draft.url, prompt: "http://localhost:{port}", error: draft.urlError, isCode: true,
+                      note: "{port} est remplacé par le port du serveur.")
+            } header: {
+                Text("Ports et adresse")
+            }
+            Section {
+                ForEach(draft.links, id: \.self) { link in
+                    let exists = FileManager.default.fileExists(atPath: project.root + "/" + link)
+                    HStack {
+                        Label(link, systemImage: exists ? "link" : "exclamationmark.triangle")
+                            .foregroundStyle(exists ? Color.primary : .orange)
+                            .help(exists ? "" : "Absent du checkout principal")
+                        Spacer()
+                        IconButton("minus.circle", "Retirer \(link)") { draft.links.removeAll { $0 == link } }
+                    }
+                }
+                ForEach((detected?.links ?? []).filter { !draft.links.contains($0) }, id: \.self) { link in
+                    HStack {
+                        Label(link, systemImage: "link").foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Partager") { draft.links.append(link) }.controlSize(.small)
+                    }
+                }
+                Button("Ajouter un fichier…", action: addLink)
+            } header: {
+                Text("Fichiers partagés")
+                Text("Ignorés par git, liés depuis le checkout principal quand un worktree ne les a pas.")
+            }
+            Section {
+                HStack {
+                    Button("Revenir aux réglages détectés") { reset() }.disabled(isDetected)
+                    Spacer()
+                    Button("Ne plus suivre", role: .destructive) { model.unfollow(project.path) }
+                        .help("Les réglages sont conservés")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(project.name)
+        .task { detected = await detect() }
+        .task(id: draft) {
+            // Restarted at each keystroke: saves once typing pauses.
+            do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+            save()
+        }
+        .onDisappear(perform: save)
+        .onChange(of: project) {
+            guard project != saved else { return }
+            saved = project
+            draft = ProjectDraft(project)
+        }
+    }
+
+    private func save() {
+        // Not followed any more: the config has moved on.
+        guard model.config.followed.contains(where: { $0.path == project.path }),
+              let edited = draft.applied(to: saved), edited != saved else { return }
+        saved = edited
+        model.update(edited)
+    }
+
+    private func detect() async -> Project? {
+        let root = project.root
+        return await Task.detached { Discovery.completeProject(at: root) }.value
+    }
+
+    /// Name and address are the user's: nothing in the repository tells them.
+    private var resetDraft: ProjectDraft? {
+        detected.map { detected in
+            var result = ProjectDraft(detected)
+            (result.name, result.url) = (draft.name, draft.url)
+            return result
+        }
+    }
+
+    private var isDetected: Bool { resetDraft == nil || resetDraft == draft }
+
+    private func reset() {
+        if let resetDraft { draft = resetDraft }
+    }
+
+    private func addLink() {
+        guard let file = chooseFile(folders: false, prompt: "Partager", in: project.root) else { return }
+        let path = Paths.real(file.path)
+        guard Paths.contains(project.root, path), path != project.root else {
+            model.configError = "Choisis un fichier du projet : \(project.root)"
+            return
+        }
+        let link = String(path.dropFirst(project.root.count + 1))
+        if !draft.links.contains(link) { draft.links.append(link) }
+    }
+
+    private func field(
+        _ title: String, _ text: Binding<String>, prompt: String = "", error: String? = nil, isCode: Bool = false,
+        note: String? = nil
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent(title) {
+                TextField(title, text: text, prompt: Text(prompt), axis: isCode ? .vertical : .horizontal)
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .font(isCode ? .system(size: 12, design: .monospaced) : .body)
+            }
+            if let error {
+                Text(error).font(.caption).foregroundStyle(.red)
+            } else if let note {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+@MainActor private func chooseFile(folders: Bool, prompt: String, in folder: String? = nil) -> URL? {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = !folders
+    // `.env` files are what this is for.
+    panel.showsHiddenFiles = !folders
+    panel.prompt = prompt
+    if let folder { panel.directoryURL = URL(fileURLWithPath: folder) }
+    return panel.runModal() == .OK ? panel.url : nil
+}

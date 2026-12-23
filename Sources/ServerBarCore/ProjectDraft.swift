@@ -1,0 +1,73 @@
+import Foundation
+
+/// A project as typed in the settings form: free text, checked before it reaches the config.
+public struct ProjectDraft: Hashable, Sendable {
+    public var name: String
+    public var command: String
+    public var install: String
+    /// One worktree at a time, on `port`.
+    public var isExclusive: Bool
+    public var port: String
+    public var ports: String
+    public var url: String
+    public var links: [String]
+
+    public init(_ project: Project) {
+        name = project.name
+        command = project.command
+        install = project.install ?? ""
+        isExclusive = project.port != nil
+        port = project.port.map(String.init) ?? ""
+        ports = (project.ports ?? []).map(String.init).joined(separator: ", ")
+        url = project.url ?? ""
+        links = project.links ?? []
+    }
+
+    public var nameError: String? { name.trimmed.isEmpty ? "Le nom est obligatoire." : nil }
+    public var commandError: String? { command.trimmed.isEmpty ? "La commande est obligatoire." : nil }
+    public var portError: String? {
+        isExclusive && Self.port(port) == nil ? "Un port entre 1 et 65535." : nil
+    }
+    public var portsError: String? {
+        Self.ports(ports) == nil ? "Des ports séparés par des virgules, par exemple 3000, 5173." : nil
+    }
+    public var urlError: String? {
+        guard !url.trimmed.isEmpty else { return nil }
+        let parsed = URL(string: url.trimmed.replacingOccurrences(of: "{port}", with: "3000"))
+        return parsed?.host() != nil && ["http", "https"].contains(parsed?.scheme)
+            ? nil : "Une adresse complète, par exemple https://app.localhost:{port}."
+    }
+    public var isValid: Bool {
+        [nameError, commandError, portError, portsError, urlError].allSatisfy { $0 == nil }
+    }
+
+    /// `project` with the typed settings; nil while one of them is invalid.
+    public func applied(to project: Project) -> Project? {
+        guard isValid else { return nil }
+        var result = project
+        result.name = name.trimmed
+        result.command = command.trimmed
+        result.install = install.trimmed.isEmpty ? nil : install.trimmed
+        result.port = isExclusive ? Self.port(port) : nil
+        let ports = Self.ports(ports) ?? []
+        result.ports = ports.isEmpty ? nil : ports
+        result.url = url.trimmed.isEmpty ? nil : url.trimmed
+        result.links = links.isEmpty ? nil : links
+        return result
+    }
+
+    private static func port(_ text: String) -> Int? {
+        Int(text.trimmed).flatMap { (1...65535).contains($0) ? $0 : nil }
+    }
+
+    /// Nil when something in the list is not a port.
+    private static func ports(_ text: String) -> [Int]? {
+        let parts = text.split { $0 == "," || $0.isWhitespace }
+        let ports = parts.compactMap { port(String($0)) }
+        return ports.count == parts.count ? ports : nil
+    }
+}
+
+private extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
