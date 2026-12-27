@@ -17,6 +17,9 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     public var links: [String]?
     /// Run only when `node_modules` is missing.
     public var install: String?
+    /// Other folders of the same product (a separate back end, a former clone): servers running below them belong to this
+    /// project. One that is a repository brings its own worktrees along.
+    public var folders: [String]?
     /// No longer followed; kept so that following it again restores its settings.
     public var hidden: Bool?
 
@@ -76,6 +79,17 @@ public struct Config: Codable, Hashable, Sendable {
         projects[index].hidden = true
     }
 
+    /// Makes the servers of the repository `folder` belongs to part of `path`'s project, and of no other.
+    public mutating func attach(_ folder: String, to path: String) {
+        let real = Paths.real(folder)
+        let main = Git.worktrees(of: real).first?.path ?? real
+        for index in projects.indices {
+            var folders = (projects[index].folders ?? []).filter { Paths.real($0) != main }
+            if projects[index].path == path { folders.append(main) }
+            projects[index].folders = folders.isEmpty ? nil : folders
+        }
+    }
+
     public var followed: [Project] { projects.filter { $0.hidden != true } }
 
     public static var fileURL: URL {
@@ -97,6 +111,22 @@ public struct Config: Codable, Hashable, Sendable {
         try FileManager.default.createDirectory(
             at: Self.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try encoder.encode(self).write(to: Self.fileURL, options: .atomic)
+    }
+}
+
+/// What Vigie writes down for itself, shared by the app and the command line.
+enum Support {
+    static func url(_ name: String) -> URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Vigie/" + name)
+    }
+
+    static func read<T: Decodable>(_ type: T.Type, from file: URL) -> T? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    static func write<T: Encodable>(_ value: T, to file: URL) {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(value).write(to: file, options: .atomic)
     }
 }
 

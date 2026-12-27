@@ -11,6 +11,7 @@ public struct ProjectDraft: Hashable, Sendable {
     public var ports: String
     public var url: String
     public var links: [String]
+    public var folders: [String]
 
     public init(_ project: Project) {
         name = project.name
@@ -21,6 +22,7 @@ public struct ProjectDraft: Hashable, Sendable {
         ports = (project.ports ?? []).map(String.init).joined(separator: ", ")
         url = project.url ?? ""
         links = project.links ?? []
+        folders = project.folders ?? []
     }
 
     public var nameError: String? { name.trimmed.isEmpty ? "Le nom est obligatoire." : nil }
@@ -53,6 +55,7 @@ public struct ProjectDraft: Hashable, Sendable {
         result.ports = ports.isEmpty ? nil : ports
         result.url = url.trimmed.isEmpty ? nil : url.trimmed
         result.links = links.isEmpty ? nil : links
+        result.folders = folders.isEmpty ? nil : folders
         return result
     }
 

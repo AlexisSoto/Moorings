@@ -40,6 +40,9 @@ enum Stored {
     static let notifiesKey = "notifies"
     static var notifies: Bool { UserDefaults.standard.object(forKey: notifiesKey) as? Bool ?? true }
 
+    static let notifiesAgentsKey = "notifiesAgents"
+    static var notifiesAgents: Bool { UserDefaults.standard.object(forKey: notifiesAgentsKey) as? Bool ?? true }
+
     /// Nil when the user removed it.
     static var shortcut: Shortcut? {
         get { UserDefaults.standard.object(forKey: "shortcut") == nil ? .standard : read("shortcut") }

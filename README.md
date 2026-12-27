@@ -26,15 +26,36 @@ L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
 
 ## Menu
 
+- Le nombre dans la barre de menus compte tous les serveurs lancés, projets suivis ou non. L'infobulle donne le détail.
 - **⌃⌥S** ouvre le menu depuis n'importe où : taper un nom (projet, app, worktree, branche), ↑ ↓ pour choisir, ↩ pour lancer ou ouvrir. Le raccourci se change dans les réglages.
 - **Lancer** relance le dernier choix du projet (worktree et app). La flèche à côté ouvre la liste complète.
 - Clic droit sur un port : copier l'adresse, ou l'adresse sur le réseau local pour tester depuis un téléphone. Celle-ci n'est proposée que si le serveur écoute au-delà de `localhost`.
 - Mémoire de chaque serveur, processeur compris quand il travaille ; en orange quand c'est anormalement élevé.
 - **Logs** dans le menu, avec ceux du lancement précédent.
 - Notification quand un serveur est prêt ou plante pendant que le menu est fermé, avec « Voir les logs » et « Relancer ».
+- Notification quand une session Claude Code rend la main après 30 s de travail ou plus, avec « Y aller ». Une pastille orange reste sur l'icône jusqu'à l'ouverture du menu, qui dit quel agent a fini. Claude Code n'indique pas s'il a terminé ou s'il attend une réponse : les deux cas donnent la même notification.
 - Dépendances : si le lockfile a changé depuis la dernière installation, le lancement propose de réinstaller.
 - Serveurs laissés par des agents terminés : un bouton les arrête tous.
 - Après un redémarrage du Mac, le menu propose de relancer les serveurs qui tournaient.
+- Le **+** d'un serveur hors projet propose de suivre son dossier ou de le rattacher à un projet existant.
+
+## Activité et nettoyage
+
+Dernière ligne d'un projet déplié, ou clic droit sur un projet ou un worktree. Une ligne par worktree ou branche : agents en cours et passés, coût, temps de travail, état des PR et MR.
+
+- **Coût** : les tokens au tarif public de l'API ([Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing)), relectures de cache comprises. C'est une mesure, pas une facture : avec un abonnement, rien de tout ça n'est débité. `> 12 $` : le prix d'une partie des modèles n'est pas connu. Les tarifs sont dans `Sources/VigieCore/Prices.swift`. Le détail des tokens est dans l'infobulle.
+- **Temps** : durée pendant laquelle les agents ont travaillé, sans les longues pauses.
+- Une session est comptée selon le dossier et la branche où elle travaille. Un agent lancé depuis le checkout principal qui modifie un autre worktree est donc compté sur le checkout principal.
+- **PR et MR** : brouillon, ouverte, checks, approbation, conflits, fusionnée, pour le projet et ses dossiers rattachés. Un clic ouvre la page.
+- Un agent « t'attend » s'il a rendu la main depuis moins de 12 h.
+- Coûts, temps et agents viennent des sessions Claude Code et Codex de ce Mac. L'index reste en local, dans `~/Library/Application Support/Vigie/`, et garde l'historique des sessions que ces outils effacent.
+
+Les PR et MR sont lues avec `gh` (GitHub) et `glab` (GitLab), selon le dépôt distant. Il faut que ces outils soient installés et connectés. Avec plusieurs comptes `gh`, Vigie essaie le compte actif puis les autres, et retient celui qui a accès au dépôt, sans jamais changer le compte actif. Aucun jeton n'est écrit sur le disque par Vigie. Ce sont ses seuls appels au réseau, en lecture.
+
+Un worktree est dit **terminé** quand sa branche est fusionnée (squash compris, si sa PR ou MR le dit) ou que sa branche distante a été supprimée. Déplié, il montre ce qui serait perdu ou non. Deux façons de nettoyer :
+
+- **Supprimer** : proposé seulement s'il n'y a rien à perdre, avec confirmation. Seuls les dossiers régénérables (`node_modules`, `dist`…) et les fichiers `.log` ignorés par git partent sans être signalés. La branche et ses commits sont conservés.
+- **Copier pour un agent** : un message prêt à coller, avec la liste, l'état de chaque worktree et les règles à respecter.
 
 ## Config
 
@@ -53,6 +74,7 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | `url` | Adresse à ouvrir, `{port}` est remplacé. Défaut : `http://localhost:{port}`. |
 | `links` | Fichiers ignorés par git, liés depuis le checkout principal s'ils manquent (`.env`, `certs`). |
 | `install` | Lancé si `node_modules` manque, ou sur demande si le lockfile a changé. |
+| `folders` | Autres dossiers du même produit (back dans un dépôt séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet. |
 | `hidden` | Projet qui n'est plus suivi. |
 | `scanRoots` | Dossiers où chercher les projets à suivre. Les serveurs trouvés sous ces dossiers apparaissent dans « Autres serveurs ». |
 
@@ -60,9 +82,11 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 
 Les dossiers `apps/*` qui ont un script `dev` peuvent être lancés un par un ou tous ensemble, chacun depuis le worktree voulu. Lancer `play` depuis un autre worktree n'arrête que le serveur qui tient le port de `play`.
 
+Un serveur lancé depuis n'importe quel sous-dossier du dépôt ou d'un de ses worktrees appartient au projet, même si le worktree a été supprimé depuis. Un dépôt séparé se rattache avec `folders`.
+
 ## Garanties pour les agents
 
-- Aucun `checkout`, `stash` ou autre écriture git. Lectures avec `GIT_OPTIONAL_LOCKS=0` : pas d'`index.lock` posé pendant un commit d'agent.
+- Aucun `checkout`, `stash` ou suppression de branche. Seule écriture git : `git worktree remove`, sans `--force`, sur clic et après confirmation. Lectures avec `GIT_OPTIONAL_LOCKS=0` : pas d'`index.lock` posé pendant un commit d'agent.
 - Un arrêt vise l'arbre exact du serveur (pid + heure de démarrage), jamais un groupe de processus : les agents partagent celui de VS Code.
 - Basculer n'arrête que les serveurs du même projet qui tiennent les ports à reprendre. Les autres serveurs d'agents restent en place.
 - Confirmation demandée si le serveur a été lancé par une session Claude encore active.
@@ -80,8 +104,11 @@ vigie logs [projet][:app] [worktree] [-f] [-n lignes]
 vigie discover                           # projets trouvés, ✓ = suivi
 vigie follow [dossier]
 vigie unfollow [projet]
+vigie activity [projet] [worktree] [--days jours] [--json]
 ```
 
 Sans projet, la commande vise celui du dossier courant, et son worktree : `vigie start` suffit depuis un worktree, `vigie start :play` pour une seule app. `start` ne relance pas un serveur déjà lancé, il affiche son adresse. `--force` remplace aussi le serveur d'un agent encore actif.
+
+`vigie activity` donne tout ce que Vigie sait : agents ouverts, puis coût, tokens, temps, PR et MR de chaque branche. Sans projet : tous, même depuis le dossier de l'un d'eux. `--days 7` se limite aux sept derniers jours. `--json` ajoute les sessions, les modèles, le détail par jour et ce qui empêche de supprimer un worktree, de quoi laisser un agent ou un script faire un bilan.
 
 Logs : `~/Library/Logs/Vigie/`.

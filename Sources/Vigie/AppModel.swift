@@ -37,6 +37,18 @@ final class AppModel: ObservableObject {
     @Published private(set) var config = Config()
     @Published var configError: String?
     @Published private(set) var worktrees: [String: [Worktree]] = [:]
+    /// Project path → what else its servers run from.
+    @Published private(set) var annexes: [String: [Annex]] = [:]
+    /// Project path → what agents did on each feature, read for the activity page.
+    @Published private(set) var features: [String: [Feature]] = [:]
+    /// Worktree path → whether it can be removed, read for the activity page.
+    @Published private(set) var cleanups: [String: Cleanup] = [:]
+    /// Claude Code sessions running now, on any project.
+    @Published private(set) var agents: [LiveSession] = []
+    /// Ids of the ones that finished since the menu was last looked at.
+    @Published private(set) var finished: Set<String> = []
+    /// Project path → why its pull or merge requests are missing or old.
+    @Published private(set) var requestProblems: [String: String] = [:]
     /// Project path → apps that can be launched on their own.
     @Published private(set) var targets: [String: [Target]] = [:]
     @Published private(set) var servers: [DevServer] = []
@@ -58,7 +70,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var isMenuOpen = false {
-        didSet { if isMenuOpen && !oldValue { Task { await refresh(git: true) } } }
+        didSet {
+            if !isMenuOpen { publish([], to: \.finished) }
+            guard isMenuOpen, !oldValue else { return }
+            Task {
+                await refresh(git: true)
+                await loadRequests(of: config.followed, maxAge: 600)
+            }
+        }
     }
     /// Shows the menu, for a question asked while it is closed.
     var openMenu: () -> Void = {}
@@ -80,11 +99,26 @@ final class AppModel: ObservableObject {
     /// Unlike the other messages in `configError`, this one goes away once the file is fixed.
     private var isConfigUnreadable = false
     private var lastGitRefresh = Date.distantPast
+    /// Worktrees seen so far, removed ones included → their project.
+    private var known: [String: String] = [:]
+    private let index = ActivityIndex()
+    private let forge = Forge()
+    /// Repository folder → its pull or merge requests.
+    private var answers: [String: Forge.Answer] = [:]
+    /// Project path → its repository folders.
+    private var repositories: [String: [String]] = [:]
 
     func startPolling() {
         // macOS refuses notifications to a bare binary, as `swift run` starts.
         if Bundle.main.bundleIdentifier != nil { notifier = Notifier(self) }
         if Stored.bootSession != Stored.currentBootSession { restorable = Stored.running }
+        // Agents delete their old transcripts: what they say is noted now and then, not only when someone looks at it.
+        Task.detached(priority: .utility) { [index] in
+            while true {
+                _ = await index.history()
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        }
         Task {
             while true {
                 await refresh(git: isMenuOpen && Date().timeIntervalSince(lastGitRefresh) > 15)
@@ -104,23 +138,34 @@ final class AppModel: ObservableObject {
             publish("Config illisible : \(error.localizedDescription)", to: \.configError)
         }
         let projects = config.followed
-        if git || projects.contains(where: { worktrees[$0.path] == nil }) {
+        let readsGit = git || projects.contains { worktrees[$0.path] == nil }
+        if readsGit {
             lastGitRefresh = Date()
-            publish(await Task.detached { await Self.readWorktrees(projects) }.value, to: \.worktrees)
+            let answers = answers
+            publish(await Task.detached { await Self.readWorktrees(projects, answers) }.value, to: \.worktrees)
+            let checkouts = projects.map { (project: $0, worktrees: worktrees[$0.path] ?? []) }
+            let (annexes, known) = await Task.detached { Annex.all(of: checkouts) }.value
+            publish(annexes, to: \.annexes)
+            self.known = known
             publish(await Task.detached {
                 Dictionary(projects.map { ($0.path, Discovery.targets(of: $0.root)) }) { first, _ in first }
             }.value, to: \.targets)
         }
-        let paths = projects.flatMap { worktrees[$0.path] ?? [] }.map(\.path)
+        let paths = projects.flatMap { (worktrees[$0.path] ?? []).map(\.path) + (annexes[$0.path] ?? []).map(\.path) }
         let roots = config.scanRoots
         let isMeasuring = isMenuOpen
-        let (found, usages) = await Task.detached {
+        let (found, usages, live) = await Task.detached {
             let snapshot = ProcessSnapshot.current()
             let servers = Detector.servers(in: snapshot, worktrees: paths, scanRoots: roots.map(Paths.real))
             let usages = isMeasuring ? servers.map { ($0.id, Usage.read(snapshot.tree(of: $0.root.pid))) } : []
-            return (servers, Dictionary(uniqueKeysWithValues: usages))
+            return (servers, Dictionary(uniqueKeysWithValues: usages), LiveSession.all(in: snapshot))
         }.value
+        noticeAgents(live)
         let previous = servers
+        // A server that just appeared may run from a worktree created since git was last asked.
+        if !readsGit, Date().timeIntervalSince(lastGitRefresh) > 5, !Set(found.map(\.id)).isSubset(of: previous.map(\.id)) {
+            return await refresh(git: true)
+        }
         publish(found, to: \.servers)
         if isMeasuring { measure(usages) }
         noticeReady()
@@ -157,6 +202,45 @@ final class AppModel: ObservableObject {
             guard !isMenuOpen, let (project, worktree) = owner(of: launch.worktree),
                   let url = url(of: server, port: Format.mainPort(server, project), project: project) else { continue }
             notifier?.ready(launch, title: title(project, launch.target), worktree: worktree.name, url: url)
+        }
+    }
+
+    private func noticeAgents(_ live: [LiveSession]) {
+        let done = LiveSession.finished(from: agents, to: live)
+        // Prompted again, or closed: nobody waits any more.
+        let waiting = Set(live.filter { !$0.isWorking }.map(\.id))
+        let answered = finished.subtracting(waiting)
+        publish(live, to: \.agents)
+        publish(finished.intersection(waiting).union(done.map(\.id)), to: \.finished)
+        if !answered.isEmpty { notifier?.withdraw(agents: answered) }
+        guard !isMenuOpen else { return }
+        for agent in done {
+            let time = agent.turn.map { "a travaillé " + Format.duration(Int($0)) }
+            notifier?.finished(agent, title: "« \(Format.title(of: agent)) » a fini", detail: [place(of: agent), time].compactMap { $0 }.joined(separator: " · "))
+        }
+    }
+
+    /// `shop · feat-x`, or the folder when it is in no followed project.
+    func place(of agent: LiveSession) -> String {
+        let cwd = Paths.real(agent.cwd)
+        // Agent worktrees live inside the main checkout: the deepest match wins.
+        let match = config.followed.flatMap { project in (worktrees[project.path] ?? []).map { (project, $0) } }
+            .filter { Paths.contains($0.1.path, cwd) }.max { $0.1.path.count < $1.1.path.count }
+        guard let match else { return (cwd as NSString).lastPathComponent }
+        return match.1.isMain ? match.0.name : "\(match.0.name) · \(match.1.name)"
+    }
+
+    /// Brings back the window an agent runs in: its terminal or its editor is one of its parents.
+    func show(agent id: String) {
+        guard let agent = agents.first(where: { $0.id == id }) else { return openMenu() }
+        finished.remove(id)
+        Task {
+            let parents = await Task.detached { ProcessSnapshot.current().ancestors(of: agent.pid) }.value
+            let app = parents.lazy.compactMap(NSRunningApplication.init(processIdentifier:)).first { $0.activationPolicy == .regular }
+            // An editor has a window per folder: opening the folder picks the right one.
+            if app?.bundleIdentifier == Self.editor { return openInEditor(agent.cwd) }
+            guard let app else { return openMenu() }
+            app.activate()
         }
     }
 
@@ -204,11 +288,11 @@ final class AppModel: ObservableObject {
         Stored.bootSession = Stored.currentBootSession
     }
 
-    nonisolated private static func readWorktrees(_ projects: [Project]) async -> [String: [Worktree]] {
+    nonisolated private static func readWorktrees(_ projects: [Project], _ answers: [String: Forge.Answer]) async -> [String: [Worktree]] {
         await withTaskGroup(of: (String, Worktree).self) { group in
             for project in projects {
                 for worktree in Git.worktrees(of: project.root) {
-                    group.addTask { (project.path, Git.details(worktree)) }
+                    group.addTask { (project.path, Git.details(worktree, requests: answers[project.root]?.requests ?? [])) }
                 }
             }
             var result: [String: [Worktree]] = [:]
@@ -228,6 +312,13 @@ final class AppModel: ObservableObject {
     func servers(of project: Project) -> [DevServer] {
         let paths = Set((worktrees[project.path] ?? []).map(\.path))
         return servers.filter { $0.worktree.map(paths.contains) ?? false }
+    }
+
+    /// Running from a folder attached to `project`, or from one of its worktrees that was deleted.
+    func attachedServers(of project: Project) -> [(annex: Annex, server: DevServer)] {
+        servers.compactMap { server in
+            annexes[project.path]?.first { $0.path == server.worktree }.map { ($0, server) }
+        }
     }
 
     var otherServers: [DevServer] { servers.filter { $0.worktree == nil } }
@@ -502,13 +593,82 @@ final class AppModel: ObservableObject {
             configuration: NSWorkspace.OpenConfiguration())
     }
 
+    private static let editor = "com.microsoft.VSCode"
+
     func openInEditor(_ path: String) {
         let folder = URL(fileURLWithPath: path)
-        if let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.VSCode") {
+        if let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.editor) {
             NSWorkspace.shared.open([folder], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
         } else {
             NSWorkspace.shared.open(folder)
         }
+    }
+
+    // MARK: Activity and cleaning
+
+    /// Asks GitHub and GitLab, unless they answered less than `maxAge` seconds ago.
+    func loadRequests(of projects: [Project], maxAge: TimeInterval) async {
+        let places = projects.map { ($0, annexes[$0.path] ?? []) }
+        let folders = await Task.detached {
+            Dictionary(places.map { ($0.path, Forge.folders(of: $0, annexes: $1)) }) { first, _ in first }
+        }.value
+        repositories.merge(folders) { $1 }
+        let found = answers.merging(await forge.answers(for: folders.values.flatMap { $0 }, maxAge: maxAge)) { $1 }
+        for (project, folders) in folders {
+            let problems = Set(folders.compactMap { found[$0]?.problem }).sorted()
+            publish(problems.isEmpty ? nil : problems.joined(separator: "\n"), to: \.requestProblems[project])
+        }
+        guard found != answers else { return }
+        answers = found
+        await refresh(git: true)
+    }
+
+    func loadActivity(of project: Project) async {
+        let (worktrees, annexes, known) = (worktrees[project.path] ?? [], annexes[project.path] ?? [], known)
+        let others = config.followed.filter { $0.path != project.path }.flatMap { other in
+            (self.worktrees[other.path] ?? []).map(\.path) + (self.annexes[other.path] ?? []).map(\.path)
+        }
+        let (cleanups, live) = await Task.detached {
+            let snapshot = ProcessSnapshot.current()
+            let live = LiveSession.all(in: snapshot)
+            let cleanups = await withTaskGroup(of: Cleanup.self) { group in
+                for worktree in worktrees where !worktree.isMain {
+                    group.addTask { Cleaner.inspect(worktree, main: project.root, snapshot: snapshot, live: live) }
+                }
+                return await group.reduce(into: [String: Cleanup]()) { $0[$1.id] = $1 }
+            }
+            return (cleanups, live)
+        }.value
+        publish(cleanups, to: \.cleanups)
+        let requests = (repositories[project.path] ?? []).flatMap { answers[$0]?.requests ?? [] }
+        let found = await Task.detached { [index] in
+            await index.history().features(
+                of: project, worktrees: worktrees, annexes: annexes, known: known, others: others,
+                live: live, requests: requests)
+        }.value
+        publish(found, to: \.features[project.path])
+    }
+
+    /// Asks, then removes one after the other. Each is inspected again right before.
+    func remove(_ cleanups: [Cleanup], of project: Project) {
+        let names = cleanups.map { "« \($0.worktree.name) »" }.joined(separator: ", ")
+        let isOne = cleanups.count == 1
+        ask(project.path, Confirmation(
+            message: "Supprimer \(isOne ? "le worktree" : "les worktrees") \(names) ? "
+                + "\(isOne ? "Sa branche et ses commits sont conservés" : "Leurs branches et leurs commits sont conservés"). "
+                + "Les fichiers ignorés par git (dépendances, builds, logs) sont effacés.",
+            button: "Supprimer"
+        ) { [self] in
+            Task {
+                for cleanup in cleanups {
+                    await run(cleanup.id, "suppression…") {
+                        try await Task.detached { try Cleaner.remove(cleanup.worktree, main: project.root) }.value
+                    }?.value
+                }
+                await refresh(git: true)
+                await loadActivity(of: project)
+            }
+        })
     }
 
     // MARK: Config
@@ -534,6 +694,11 @@ final class AppModel: ObservableObject {
 
     func follow(_ folder: String) {
         edit { try $0.follow(folder) }
+    }
+
+    /// Makes the servers of `folder`'s repository part of the project.
+    func attach(_ folder: String, to project: Project) {
+        edit { $0.attach(folder, to: project.path) }
     }
 
     /// Its servers keep running and move to "Autres serveurs".

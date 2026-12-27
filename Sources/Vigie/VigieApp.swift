@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private let model = AppModel()
     private let popover = NSPopover()
     private var item: NSStatusItem!
+    /// On the corner of the icon while an agent waits for its user. A view, for the icon to keep the color of the menu bar.
+    private let badge = NSView(frame: NSRect(x: 0, y: 0, width: 7, height: 7))
     private var hotKey: HotKey!
     private var settings: NSWindow?
     private let selection = SettingsSelection()
@@ -34,6 +36,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         item.button?.action = #selector(click)
         item.button?.sendAction(on: .leftMouseDown)
         item.button?.imagePosition = .imageLeading
+        badge.wantsLayer = true
+        badge.layer?.backgroundColor = NSColor.systemOrange.cgColor
+        badge.layer?.cornerRadius = 3.5
+        badge.isHidden = true
+        item.button?.addSubview(badge)
         popover.behavior = .transient
         popover.animates = false
         popover.delegate = self
@@ -54,14 +61,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     private func updateItem() {
         guard let button = item.button else { return }
-        let running = model.servers.filter { $0.worktree != nil && !$0.ports.isEmpty }.count
+        let running = model.servers.filter { !$0.ports.isEmpty }.count
+        let others = model.otherServers.filter { !$0.ports.isEmpty }.count
         let symbol = model.errors.isEmpty ? "server.rack" : "exclamationmark.triangle"
         let title = running > 0 ? " \(running)" : ""
         if button.title != title { button.title = title }
+        button.toolTip = "\(running) serveur\(running > 1 ? "s" : "") lancé\(running > 1 ? "s" : "")"
+            + (others > 0 ? ", dont \(others) hors projets suivis" : "")
+            + (model.finished.isEmpty ? "" : "\n" + Format.finished(model.finished.count))
         if button.image?.name() != symbol {
             let image = NSImage(systemSymbolName: symbol, accessibilityDescription: Brand.name)
             image?.setName(symbol)
             button.image = image
+        }
+        badge.isHidden = model.finished.isEmpty
+        if !badge.isHidden, let cell = button.cell as? NSButtonCell {
+            button.layoutSubtreeIfNeeded()
+            let icon = cell.imageRect(forBounds: button.bounds)
+            badge.setFrameOrigin(NSPoint(x: icon.maxX - 4, y: button.isFlipped ? icon.minY - 2 : icon.maxY - 5))
         }
     }
 

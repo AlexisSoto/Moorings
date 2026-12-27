@@ -86,7 +86,8 @@ final class DetectorTests: XCTestCase {
         let found = servers([
             proc(9, 1, "/bin/node", "/p/other", ports: [4000]),
             proc(10, 1, "/Applications/Code.app/Contents/MacOS/Code", "/p/other", ports: [4001]),
-            proc(11, 1, "/bin/node", "/elsewhere", ports: [4002])
+            proc(11, 1, "/bin/node", "/elsewhere", ports: [4002]),
+            proc(12, 1, "/sdk/platform-tools/adb", "/p/other", ports: [5037])
         ])
         XCTAssertEqual(found.map(\.ports), [[4000]])
         XCTAssertNil(found.first?.worktree)

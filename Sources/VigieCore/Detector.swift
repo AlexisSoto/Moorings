@@ -31,7 +31,8 @@ public struct DevServer: Identifiable, Hashable, Sendable {
 public enum Detector {
     static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
     static let agents: Set<String> = ["claude", "codex", "opencode", "gemini", "crush", "goose", "cursor-agent", "aider"]
-    static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "Vigie", "vigie", "ssh-agent"]
+    /// `adb` stays up for good, from whichever folder first needed it: a tool's daemon, not a dev server.
+    static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "Vigie", "vigie", "ssh-agent", "adb"]
     static let browsers: Set<String> = ["chrome-headless-shell", "chromium", "headless_shell", "firefox", "Playwright"]
 
     static func isAgent(_ proc: Proc) -> Bool {

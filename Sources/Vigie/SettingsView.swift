@@ -80,6 +80,7 @@ struct GeneralForm: View {
     @ObservedObject var model: AppModel
     @ObservedObject var hotKey: HotKey
     @AppStorage(Stored.notifiesKey) private var notifies = true
+    @AppStorage(Stored.notifiesAgentsKey) private var notifiesAgents = true
     @State private var hasCommand = TerminalCommand.isInstalled
 
     var body: some View {
@@ -97,8 +98,12 @@ struct GeneralForm: View {
                 Toggle("Ouvrir au démarrage du Mac", isOn: Binding(
                     get: { model.opensAtLogin }, set: { _ in model.toggleOpenAtLogin() }))
                 Toggle(isOn: $notifies) {
-                    Text("Notifications")
+                    Text("Notifications des serveurs")
                     Text("Serveur prêt ou planté, quand le menu est fermé.")
+                }
+                Toggle(isOn: $notifiesAgents) {
+                    Text("Notifications des agents")
+                    Text("Session Claude Code qui a fini et t'attend, après 30 s de travail ou plus.")
                 }
                 LabeledContent {
                     ShortcutField(hotKey: hotKey)
@@ -235,6 +240,22 @@ struct ProjectForm: View {
                 Text("Ignorés par git, liés depuis le checkout principal quand un worktree ne les a pas.")
             }
             Section {
+                ForEach(draft.folders, id: \.self) { folder in
+                    let exists = FileManager.default.fileExists(atPath: Paths.real(folder))
+                    HStack {
+                        Label((folder as NSString).abbreviatingWithTildeInPath, systemImage: exists ? "folder" : "exclamationmark.triangle")
+                            .foregroundStyle(exists ? Color.primary : .orange)
+                            .help(exists ? "" : "Ce dossier n'existe plus")
+                        Spacer()
+                        IconButton("minus.circle", "Détacher \(folder)") { draft.folders.removeAll { $0 == folder } }
+                    }
+                }
+                Button("Rattacher un dossier…", action: addFolder)
+            } header: {
+                Text("Dossiers rattachés")
+                Text("Autres dépôts du même produit (un back séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet.")
+            }
+            Section {
                 HStack {
                     Button("Revenir aux réglages détectés") { reset() }.disabled(isDetected)
                     Spacer()
@@ -272,11 +293,11 @@ struct ProjectForm: View {
         return await Task.detached { Discovery.completeProject(at: root) }.value
     }
 
-    /// Name and address are the user's: nothing in the repository tells them.
+    /// Name, address and attached folders are the user's: nothing in the repository tells them.
     private var resetDraft: ProjectDraft? {
         detected.map { detected in
             var result = ProjectDraft(detected)
-            (result.name, result.url) = (draft.name, draft.url)
+            (result.name, result.url, result.folders) = (draft.name, draft.url, draft.folders)
             return result
         }
     }
@@ -296,6 +317,13 @@ struct ProjectForm: View {
         }
         let link = String(path.dropFirst(project.root.count + 1))
         if !draft.links.contains(link) { draft.links.append(link) }
+    }
+
+    private func addFolder() {
+        guard let folder = chooseFile(folders: true, prompt: "Rattacher") else { return }
+        // Attaching changes the config by itself, and the form then starts again from it.
+        save()
+        model.attach(folder.path, to: project)
     }
 
     private func field(

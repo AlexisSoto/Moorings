@@ -14,6 +14,77 @@ enum Format {
         now.timeIntervalSince(date) < 60 ? "à l'instant" : "il y a \(uptime(since: date, now: now))"
     }
 
+    /// Time spent working: hours, since a day of work is not 24 of them.
+    static func duration(_ seconds: Int) -> String {
+        let minutes = seconds / 60
+        if minutes >= 6000 { return "\(minutes / 60) h" }
+        if minutes >= 60 { return "\(minutes / 60) h \(String(format: "%02d", minutes % 60))" }
+        return minutes > 0 ? "\(minutes) min" : "< 1 min"
+    }
+
+    static func tokens(_ count: Int) -> String {
+        let (value, unit) = count >= 999_500 ? (Double(count) / 1e6, " M") : (Double(count) / 1e3, " k")
+        guard count >= 1000 else { return "\(count)" }
+        return String(format: value < 10 ? "%.1f" : "%.0f", value).replacingOccurrences(of: ".", with: ",") + unit
+    }
+
+    /// Exact when it matters: cents below ten dollars. A price that leaves some model out is a minimum.
+    static func money(_ cost: Cost) -> String {
+        if cost.dollars == 0, cost.isPartial { return "? $" }
+        let sign = cost.isPartial ? "> " : ""
+        if cost.dollars > 0, cost.dollars < 0.01 { return "< 0,01 $" }
+        let text = String(format: cost.dollars < 10 ? "%.2f" : "%.0f", cost.dollars).replacingOccurrences(of: ".", with: ",")
+        guard cost.dollars >= 999.5 else { return sign + text + "\u{a0}$" }
+        return sign + text.dropLast(3) + "\u{202f}" + text.suffix(3) + "\u{a0}$"
+    }
+
+    static func finished(_ agents: Int) -> String { agents > 1 ? "\(agents) agents ont fini" : "1 agent a fini" }
+
+    static func title(of agent: LiveSession) -> String { agent.title ?? (agent.cwd as NSString).lastPathComponent }
+
+    /// `MR !206 ouverte, CI échouée`.
+    static func state(_ request: ChangeRequest) -> String {
+        let state = switch request.state {
+        case .open: request.isApproved ? "approuvée" : "ouverte"
+        case .draft: "en brouillon"
+        case .merged: "fusionnée"
+        case .closed: "fermée"
+        }
+        guard request.isOpen else { return "\(request.label) \(state)" }
+        return (["\(request.label) \(state)", request.checks.map(checks), request.hasConflicts ? "conflits" : nil] as [String?])
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// Short enough for one line: `3 MR ouvertes, CI échouée` when a feature spans several repositories, with the worst CI.
+    static func states(_ requests: [ChangeRequest]) -> [String] {
+        let open = requests.filter(\.isOpen)
+        guard requests.count > 1 else { return requests.map(state) }
+        guard open.count > 1 else { return open.isEmpty ? ["\(requests.count) \(kind(requests)) closes"] : open.map(state) }
+        let order: [ChangeRequest.Checks] = [.failed, .running, .passed]
+        let worst = order.first { check in open.contains { $0.checks == check } }
+        return [(["\(open.count) \(kind(open)) ouvertes", worst.map(checks), open.contains(where: \.hasConflicts) ? "conflits" : nil] as [String?])
+            .compactMap { $0 }.joined(separator: ", ")]
+    }
+
+    private static func kind(_ requests: [ChangeRequest]) -> String { requests[0].label.hasPrefix("MR") ? "MR" : "PR" }
+
+    private static func checks(_ checks: ChangeRequest.Checks) -> String {
+        switch checks {
+        case .failed: "CI échouée"
+        case .running: "CI en cours"
+        case .passed: "CI ok"
+        }
+    }
+
+    static func count(_ count: Int, _ word: String) -> String { "\(count) \(word)\(count > 1 ? "s" : "")" }
+
+    static func outcome(_ outcome: Worktree.Outcome) -> String {
+        switch outcome {
+        case .merged(let base): "Fusionnée dans \(base)"
+        case .remoteDeleted: "Branche distante supprimée"
+        }
+    }
+
     /// Decimal units, as Activity Monitor shows them.
     static func memory(_ bytes: UInt64) -> String {
         let gigabytes = Double(bytes) / 1e9
@@ -54,6 +125,12 @@ enum Format {
 
     static func lastUse(_ candidate: Candidate, now: Date = Date()) -> String {
         candidate.hasActiveAgent ? "agent actif" : candidate.lastUsed.map { ago($0, now: now) } ?? ""
+    }
+
+    /// `shop-api · api-users`: the attached folder, then the part of it that runs.
+    static func title(of server: DevServer, in annex: Annex) -> String {
+        let name = title(of: server)
+        return name == annex.name ? name : "\(annex.name) · \(name)"
     }
 
     static func title(of server: DevServer) -> String {

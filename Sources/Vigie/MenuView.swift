@@ -2,20 +2,25 @@ import SwiftUI
 import VigieCore
 
 struct MenuView: View {
-    enum Page { case servers, follow }
+    enum Page: Equatable {
+        case servers, follow
+        /// Of a project, by path.
+        case activity(String, worktree: String?)
+    }
 
     @ObservedObject var model: AppModel
     @State var page = Page.servers
     @State var search = ""
     var close: () -> Void = {}
     @State private var selected = 0
-    @State private var contentHeight: CGFloat = 100
     @FocusState private var isSearching: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             if page == .follow {
                 FollowPage(model: model) { page = .servers }
+            } else if case .activity(let path, let worktree) = page, let project = model.config.followed.first(where: { $0.path == path }) {
+                ActivityPage(model: model, project: project, worktree: worktree) { page = .servers }
             } else {
                 header
                 Divider()
@@ -28,22 +33,32 @@ struct MenuView: View {
     private var choices: [AppModel.Choice] { search.allSatisfy(\.isWhitespace) ? [] : model.choices(matching: search) }
 
     private var servers: some View {
-        ScrollView {
+        FittingScroll(maxHeight: 620) {
             VStack(alignment: .leading, spacing: 10) {
                 if let error = model.configError { ErrorBox(text: error, dismiss: { model.configError = nil }) }
                 if search.allSatisfy(\.isWhitespace) { overview } else { results }
             }
             .padding(12)
-            .background(GeometryReader { proxy in
-                Color.clear
-                    .onAppear { contentHeight = proxy.size.height }
-                    .onChange(of: proxy.size.height) { contentHeight = $1 }
-            })
         }
-        .frame(height: min(contentHeight, 620))
     }
 
     @ViewBuilder private var overview: some View {
+        let finished = model.agents.filter { model.finished.contains($0.id) }
+        if let agent = finished.first {
+            Notice(symbol: "checkmark.bubble", text: finished.count > 1
+                ? Format.finished(finished.count) : "« \(Format.title(of: agent)) » a fini") {
+                if finished.count > 1 {
+                    Menu("Voir") {
+                        ForEach(finished) { agent in
+                            Button("\(Format.title(of: agent)) (\(model.place(of: agent)))") { model.show(agent: agent.id) }
+                        }
+                    }
+                } else {
+                    Button("Voir") { model.show(agent: agent.id) }
+                }
+            }
+            .help(finished.map(model.place).joined(separator: "\n"))
+        }
         if !model.restorable.isEmpty {
             let count = model.restorable.count
             Notice(symbol: "arrow.counterclockwise", text: count > 1
@@ -62,7 +77,9 @@ struct MenuView: View {
             .help(names(model.orphans.map { ($0.worktree ?? $0.root.cwd, nil) }))
         }
         if model.config.followed.isEmpty { emptyState }
-        ForEach(model.config.followed) { ProjectSection(model: model, project: $0) }
+        ForEach(model.config.followed) { project in
+            ProjectSection(model: model, project: project) { page = .activity(project.path, worktree: $0) }
+        }
         if !model.otherServers.isEmpty {
             if !model.config.followed.isEmpty { Divider() }
             OtherServersSection(model: model)
@@ -248,11 +265,14 @@ struct CandidateRow: View {
 struct ProjectSection: View {
     @ObservedObject var model: AppModel
     let project: Project
+    /// Opens the activity page, on a worktree or on none.
+    let showActivity: (String?) -> Void
     @AppStorage private var isExpanded: Bool
 
-    init(model: AppModel, project: Project) {
+    init(model: AppModel, project: Project, showActivity: @escaping (String?) -> Void) {
         self.model = model
         self.project = project
+        self.showActivity = showActivity
         _isExpanded = AppStorage(wrappedValue: false, "open:\(project.path)")
     }
 
@@ -299,12 +319,35 @@ struct ProjectSection: View {
             ForEach(visible) { worktree in
                 WorktreeRow(
                     model: model, project: project, worktree: worktree,
-                    servers: servers.filter { $0.worktree == worktree.path }, isProjectExpanded: isExpanded)
+                    servers: servers.filter { $0.worktree == worktree.path }, isProjectExpanded: isExpanded,
+                    showActivity: { showActivity(worktree.path) })
             }
+            ForEach(model.attachedServers(of: project), id: \.server.id) { annex, server in
+                LooseServerRow(
+                    model: model, server: server, title: Format.title(of: server, in: annex),
+                    note: annex.isDeleted ? "worktree supprimé" : nil, section: project.path)
+            }
+            if isExpanded { activityLink(worktrees) }
         }
     }
 
+    private func activityLink(_ worktrees: [Worktree]) -> some View {
+        let finished = worktrees.filter { $0.outcome != nil }.count
+        return Button { showActivity(nil) } label: {
+            HStack(spacing: 4) {
+                Text("Activité et nettoyage" + (finished > 0 ? " · " + Format.count(finished, "terminé") : ""))
+                Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
+            }
+            .font(.system(size: 11)).foregroundStyle(.secondary)
+            .padding(.leading, 24).padding(.vertical, 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Temps et coût des agents par feature, PR et MR, worktrees à supprimer")
+    }
+
     @ViewBuilder private var projectActions: some View {
+        Button("Activité et nettoyage") { showActivity(nil) }
         Button("Ouvrir dans l'éditeur") { model.openInEditor(project.root) }
         Button("Réglages du projet…") { model.openSettings(project.path) }
         Divider()
@@ -384,6 +427,7 @@ struct WorktreeRow: View {
     let servers: [DevServer]
     /// Collapsed, the project's own button launches; a failed worktree keeps one to retry.
     let isProjectExpanded: Bool
+    let showActivity: () -> Void
     @State private var isHovered = false
 
     var body: some View {
@@ -416,6 +460,11 @@ struct WorktreeRow: View {
         .onHover { isHovered = $0 }
         .help(worktree.path)
         .contextMenu {
+            Button(worktree.isMain ? "Activité" : "Activité et nettoyage", action: showActivity)
+            if let request = worktree.request, let url = URL(string: request.url) {
+                Button("Ouvrir la \(Format.state(request))") { NSWorkspace.shared.open(url) }
+            }
+            Divider()
             Button("Ouvrir dans l'éditeur") { model.openInEditor(worktree.path) }
             Button("Afficher dans le Finder") {
                 NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: worktree.path)
@@ -433,6 +482,7 @@ struct WorktreeRow: View {
         var parts = [worktree.branch]
         if let date = worktree.lastActivity { parts.append(Format.ago(date, now: model.now)) }
         if worktree.changes > 0 { parts.append("\(worktree.changes) modif\(worktree.changes > 1 ? "s" : "")") }
+        if worktree.outcome != nil { parts.append("terminé") }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
@@ -497,30 +547,67 @@ struct OtherServersSection: View {
                 ConfirmationBox(confirmation: confirmation) { model.confirmations[""] = nil }
             }
             ForEach(model.otherServers) { server in
-                HStack(spacing: 6) {
-                    StatusDot(state: .running)
-                    Text(Format.title(of: server)).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
-                        .help("\(server.root.cwd)\n\(server.root.args.joined(separator: " "))")
-                    PortButtons(server: server, links: Format.links(server)) { model.url(of: server, port: $0, project: nil) }
-                    Text(Format.uptime(since: server.root.start, now: model.now))
-                        .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
-                    LoadLabel(load: model.loads[server.id])
-                    Spacer(minLength: 4)
-                    if model.busy[server.id] != nil {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        if server.root.name != "kubectl" {
-                            IconButton("plus", "Suivre ce projet") { model.follow(server.root.cwd) }
-                        }
-                        IconButton("stop.fill", "Arrêter") { model.stop(server, section: "") }
-                    }
-                }
-                .padding(.horizontal, 8)
-                if let error = model.errors[server.id] {
-                    ErrorBox(text: error, dismiss: { model.errors[server.id] = nil })
-                }
+                LooseServerRow(model: model, server: server, title: Format.title(of: server), canAdopt: server.root.name != "kubectl", section: "")
             }
         }
+    }
+}
+
+/// A server without a worktree to launch or restart it from.
+struct LooseServerRow: View {
+    @ObservedObject var model: AppModel
+    let server: DevServer
+    let title: String
+    var note: String?
+    /// Offers to follow its project, or to make it part of a followed one.
+    var canAdopt = false
+    let section: String
+
+    var body: some View {
+        let key = server.worktree ?? server.id
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                StatusDot(state: server.ports.isEmpty ? .starting : .running)
+                Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                    .help("\(server.root.cwd)\n\(server.root.args.joined(separator: " "))")
+                PortButtons(server: server, links: Format.links(server).map { Format.Link(port: $0.port, label: ":\($0.port)") }) {
+                    model.url(of: server, port: $0, project: nil)
+                }
+                Text(Format.uptime(since: server.root.start, now: model.now))
+                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
+                if let note { Text(note).font(.system(size: 11)).foregroundStyle(.orange).fixedSize() }
+                LoadLabel(load: model.loads[server.id])
+                Spacer(minLength: 4)
+                if model.busy[key] != nil {
+                    ProgressView().controlSize(.small)
+                } else {
+                    if canAdopt { adoptMenu }
+                    IconButton("stop.fill", "Arrêter") { model.stop(server, section: section) }
+                }
+            }
+            .padding(.horizontal, 8)
+            if let error = model.errors[key] { ErrorBox(text: error, dismiss: { model.errors[key] = nil }) }
+        }
+    }
+
+    private var adoptMenu: some View {
+        Menu {
+            Button("Suivre ce projet") { model.follow(server.root.cwd) }
+            if !model.config.followed.isEmpty {
+                Menu("Rattacher à") {
+                    ForEach(model.config.followed) { project in
+                        Button(project.name) { model.attach(server.root.cwd, to: project) }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "plus")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Suivre ce projet, ou le rattacher à un autre")
+        .accessibilityLabel("Suivre ou rattacher")
     }
 }
 
@@ -541,9 +628,10 @@ struct StatusDot: View {
 
 struct AgentBadge: View {
     let isActive: Bool
+    var text: String?
 
     var body: some View {
-        Text(isActive ? "agent actif" : "agent terminé")
+        Text(text ?? (isActive ? "agent actif" : "agent terminé"))
             .font(.system(size: 10, weight: .medium)).fixedSize()
             .padding(.horizontal, 5).padding(.vertical, 1)
             .background(Capsule().fill((isActive ? Color.orange : Color.secondary).opacity(0.18)))

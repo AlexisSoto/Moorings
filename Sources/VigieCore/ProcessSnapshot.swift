@@ -63,6 +63,17 @@ public struct ProcessSnapshot: Sendable {
         return result
     }
 
+    /// Its parent, the parent of that one, and so on.
+    public func ancestors(of pid: Int32) -> [Int32] {
+        var found: [Int32] = []
+        var current = pid
+        while let parent = procs[current]?.ppid, parent > 1, !found.contains(parent) {
+            found.append(parent)
+            current = parent
+        }
+        return found
+    }
+
     public func isAlive(_ proc: Proc) -> Bool { procs[proc.pid]?.start == proc.start }
 
     public static func current() -> ProcessSnapshot {

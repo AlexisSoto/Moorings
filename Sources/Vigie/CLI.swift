@@ -13,11 +13,14 @@ enum CLI {
     vigie stop [projet][:app] [worktree]
     vigie open [projet][:app] [worktree]
     vigie logs [projet][:app] [worktree] [-f] [-n lignes]
+    vigie activity [projet] [worktree] [--days jours] [--json]
     vigie discover
     vigie follow [dossier]
     vigie unfollow [projet]
 
     Sans projet : celui du dossier courant, et son worktree.
+    activity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de
+    l'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.
     start ne relance pas un serveur déjà lancé : il affiche son adresse.
     --install  réinstalle les dépendances d'abord
     --force    remplace aussi le serveur d'un agent encore actif
@@ -27,6 +30,7 @@ enum CLI {
         var names: [String] = []
         var flags: Set<String> = []
         var lines = 40
+        var days: Int?
 
         init(_ args: [String]) throws {
             var rest = args[...]
@@ -36,6 +40,11 @@ enum CLI {
                         throw LaunchError(message: "-n attend un nombre de lignes")
                     }
                     lines = count
+                } else if arg == "--days" {
+                    guard let count = rest.popFirst().flatMap({ Int($0) }), count > 0 else {
+                        throw LaunchError(message: "--days attend un nombre de jours")
+                    }
+                    days = count
                 } else if arg.hasPrefix("-") {
                     guard ["--json", "--install", "--force", "-f"].contains(arg) else {
                         throw LaunchError(message: "Option inconnue : \(arg)\n\n\(CLI.usage)")
@@ -59,6 +68,7 @@ enum CLI {
             case "stop": try await stop(try find(config, options.names))
             case "open": try open(try find(config, options.names))
             case "logs": try logs(try find(config, options.names), options)
+            case "activity": try await activity(config, options)
             case "discover": discover(config)
             case "follow":
                 let project = try config.follow(options.names.first ?? ".")
@@ -88,11 +98,13 @@ enum CLI {
     }
 
     private static func list(_ config: Config, isJSON: Bool) throws {
-        let checkouts = config.followed.map { ($0, Git.worktrees(of: $0.root)) }
+        let checkouts = config.followed.map { (project: $0, worktrees: Git.worktrees(of: $0.root)) }
+        let (annexes, _) = Annex.all(of: checkouts)
         let snapshot = ProcessSnapshot.current()
         let servers = Detector.servers(
-            in: snapshot, worktrees: checkouts.flatMap { $0.1.map(\.path) }, scanRoots: config.scanRoots.map(Paths.real))
-        if isJSON { return try printJSON(checkouts, servers, snapshot) }
+            in: snapshot, worktrees: checkouts.flatMap { $0.worktrees.map(\.path) } + annexes.values.joined().map(\.path),
+            scanRoots: config.scanRoots.map(Paths.real))
+        if isJSON { return try printJSON(checkouts, annexes, servers, snapshot) }
         for (project, worktrees) in checkouts {
             print(project.name)
             for worktree in worktrees {
@@ -104,6 +116,11 @@ enum CLI {
                 }
                 print("  \(running.isEmpty ? "○" : "●") \(worktree.name)  (\(worktree.branch))  \(state.joined(separator: ", "))")
             }
+            for annex in annexes[project.path] ?? [] {
+                for server in servers where server.worktree == annex.path {
+                    print("  ● \(Format.title(of: server, in: annex))  (\(annex.isDeleted ? "worktree supprimé" : "rattaché"))  \(server.ports)  pid \(server.root.pid)")
+                }
+            }
         }
         for server in servers where server.worktree == nil {
             print("autre  ● \(Format.title(of: server))  \(server.ports)  \(server.root.cwd)  pid \(server.root.pid)")
@@ -111,7 +128,7 @@ enum CLI {
     }
 
     private static func printJSON(
-        _ checkouts: [(Project, [Worktree])], _ servers: [DevServer], _ snapshot: ProcessSnapshot
+        _ checkouts: [(project: Project, worktrees: [Worktree])], _ annexes: [String: [Annex]], _ servers: [DevServer], _ snapshot: ProcessSnapshot
     ) throws {
         struct Server: Encodable {
             var pid: Int32
@@ -136,6 +153,8 @@ enum CLI {
             var name: String
             var path: String
             var worktrees: [Checkout]
+            /// Running from an attached folder or a deleted worktree.
+            var attached: [Server]
         }
         struct Output: Encodable {
             var projects: [Entry]
@@ -162,9 +181,15 @@ enum CLI {
                     Checkout(
                         name: worktree.name, path: worktree.path, branch: worktree.branch, isMain: worktree.isMain,
                         servers: servers.filter { $0.worktree == worktree.path }.map { describe($0, project) })
-                })
+                }, attached: servers.filter { server in
+                    annexes[project.path]?.contains { $0.path == server.worktree } ?? false
+                }.map { describe($0, nil) })
             },
             others: servers.filter { $0.worktree == nil }.map { describe($0, nil) })
+        try printJSON(output)
+    }
+
+    static func printJSON(_ output: some Encodable) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
@@ -331,7 +356,7 @@ enum CLI {
     }
 
     /// Draws a page into a PNG, to check the interface without clicking on it:
-    /// `render <png> [follow | search <mots> | settings [projet]]`.
+    /// `render <png> [follow | search <mots> | activity <projet> [worktree] | settings [projet]]`.
     @MainActor private static func render(to path: String, _ page: [String]) async throws {
         _ = NSApplication.shared
         let model = AppModel()
@@ -342,6 +367,12 @@ enum CLI {
         case "follow":
             await model.loadCandidates()
             root = AnyView(MenuView(model: model, page: .follow))
+        case "activity":
+            guard let project = model.config.followed.first(where: { $0.name == page.dropFirst().first }) else { return }
+            await model.loadRequests(of: [project], maxAge: 0)
+            await model.loadActivity(of: project)
+            let worktree = model.worktrees[project.path]?.first { $0.name == page.dropFirst(2).first }
+            root = AnyView(MenuView(model: model, page: .activity(project.path, worktree: worktree?.path)))
         case "search": root = AnyView(MenuView(model: model, search: page.dropFirst().joined(separator: " ")))
         case "settings":
             let project = page.dropFirst().first.flatMap { name in model.config.followed.first { $0.name == name } }

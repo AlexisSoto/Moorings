@@ -2,7 +2,7 @@ import AppKit
 import UserNotifications
 import VigieCore
 
-/// Tells what happens while the menu is closed: a server that is ready, a server that died.
+/// Tells what happens while the menu is closed: a server that is ready, a server that died, an agent that finished.
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private unowned let model: AppModel
@@ -22,7 +22,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                     UNNotificationAction(identifier: "log", title: "Voir les logs"),
                     UNNotificationAction(identifier: "relaunch", title: "Relancer")
                 ],
-                intentIdentifiers: [])
+                intentIdentifiers: []),
+            UNNotificationCategory(
+                identifier: "agent", actions: [UNNotificationAction(identifier: "show", title: "Y aller")], intentIdentifiers: [])
         ])
     }
 
@@ -31,6 +33,29 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         guard Stored.notifies else { return }
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
+
+    func finished(_ agent: LiveSession, title: String, detail: String) {
+        guard Stored.notifiesAgents else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = detail
+        content.sound = .default
+        content.categoryIdentifier = "agent"
+        content.userInfo = ["agent": agent.id]
+        let request = UNNotificationRequest(identifier: Self.id(agent.id), content: content, trigger: nil)
+        Task {
+            // The first agent to finish is as good a reason to ask as the first launch.
+            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+            try? await center.add(request)
+        }
+    }
+
+    /// Their user is back at them.
+    func withdraw(agents: Set<String>) {
+        center.removeDeliveredNotifications(withIdentifiers: agents.map(Self.id))
+    }
+
+    private static func id(_ agent: String) -> String { "agent@" + agent }
 
     func ready(_ launch: AppModel.Launch, title: String, worktree: String, url: URL) {
         send("ready", launch, title: "\(title) est prêt", body: "\(worktree) sur \(url.absoluteString)", url: url)
@@ -67,6 +92,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         let info = response.notification.request.content.userInfo
+        if let agent = info["agent"] as? String {
+            if response.actionIdentifier != UNNotificationDismissActionIdentifier { await model.show(agent: agent) }
+            return
+        }
         guard let worktree = info["worktree"] as? String else { return }
         let launch = AppModel.Launch(worktree: worktree, target: info["target"] as? String)
         let url = (info["url"] as? String).flatMap(URL.init(string:))
