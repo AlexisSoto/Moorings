@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # When the repository becomes public.
+  public:
 
 permissions:
   contents: read
@@ -13,7 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Minutes on macOS are free for public repositories only.
   test:
+    if: ${{ !github.event.repository.private }}
     # Its default Xcode is 26, which the icon needs.
     runs-on: macos-26
     timeout-minutes: 20
@@ -26,6 +30,7 @@ jobs:
       - run: xcrun swift test --parallel
 
   build:
+    if: ${{ !github.event.repository.private }}
     runs-on: macos-26
     timeout-minutes: 20
     steps:
