@@ -13,6 +13,7 @@ enum CLI {
     vigie stop [projet][:app] [worktree]
     vigie open [projet][:app] [worktree]
     vigie logs [projet][:app] [worktree] [-f] [-n lignes]
+    vigie new [projet][:app] <branche> [--from base] [--start]
     vigie activity [projet] [worktree] [--days jours] [--json]
     vigie discover
     vigie follow [dossier]
@@ -22,6 +23,9 @@ enum CLI {
     activity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de
     l'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.
     start ne relance pas un serveur déjà lancé : il affiche son adresse.
+    new crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.
+    --from     d'où part la nouvelle branche ; sinon develop, main ou master
+    --start    lance aussi le serveur
     --install  réinstalle les dépendances d'abord
     --force    remplace aussi le serveur d'un agent encore actif
     """
@@ -31,6 +35,7 @@ enum CLI {
         var flags: Set<String> = []
         var lines = 40
         var days: Int?
+        var base: String?
 
         init(_ args: [String]) throws {
             var rest = args[...]
@@ -45,8 +50,11 @@ enum CLI {
                         throw LaunchError(message: "--days attend un nombre de jours")
                     }
                     days = count
+                } else if arg == "--from" {
+                    guard let name = rest.popFirst() else { throw LaunchError(message: "--from attend une branche") }
+                    base = name
                 } else if arg.hasPrefix("-") {
-                    guard ["--json", "--install", "--force", "-f"].contains(arg) else {
+                    guard ["--json", "--install", "--force", "--start", "-f"].contains(arg) else {
                         throw LaunchError(message: "Option inconnue : \(arg)\n\n\(CLI.usage)")
                     }
                     flags.insert(arg)
@@ -68,6 +76,7 @@ enum CLI {
             case "stop": try await stop(try find(config, options.names))
             case "open": try open(try find(config, options.names))
             case "logs": try logs(try find(config, options.names), options)
+            case "new": try await create(config, options)
             case "activity": try await activity(config, options)
             case "discover": discover(config)
             case "follow":
@@ -265,6 +274,21 @@ enum CLI {
         try await launch(here, worktree, flags)
     }
 
+    private static func create(_ config: Config, _ options: Options) async throws {
+        guard let branch = options.names.last, options.names.count <= 2 else {
+            throw LaunchError(message: "vigie new [projet][:app] <branche> [--from base] [--start]")
+        }
+        var selection = try find(config, Array(options.names.dropLast()))
+        let worktree = try await Creator.create(branch, from: options.base, in: selection.project.root)
+        // Alone on the output, for `cd "$(vigie new …)"`.
+        print(worktree.path)
+        try Launcher.link(selection.project, into: worktree)
+        guard options.flags.contains("--start") else { return }
+        selection.worktrees.append(worktree)
+        selection.worktree = worktree
+        try await launch(selection, worktree, options.flags)
+    }
+
     private static func restart(_ selection: Selection, _ flags: Set<String>) async throws {
         let servers = selection.servers
         guard !servers.isEmpty else { return try await start(selection, flags) }
@@ -355,7 +379,7 @@ enum CLI {
     }
 
     /// Draws a page into a PNG, to check the interface without clicking on it:
-    /// `render <png> [quota [Claude|ChatGPT] | agents [nombre] | follow | search <mots> | activity <projet> [worktree] | settings [projet]]`.
+    /// `render <png> [quota [Claude|ChatGPT] | agents [nombre] | follow | new <projet> [branche] | search <mots> | activity <projet> [worktree] | settings [projet]]`.
     @MainActor private static func render(to path: String, _ page: [String]) async throws {
         _ = NSApplication.shared
         let model = AppModel()
@@ -376,6 +400,10 @@ enum CLI {
         case "follow":
             await model.loadCandidates()
             root = AnyView(MenuView(model: model, page: .follow))
+        case "new":
+            guard let project = model.config.followed.first(where: { $0.name == page.dropFirst().first }) else { return }
+            await model.loadBranches(of: project)
+            root = AnyView(MenuView(model: model, page: .newWorktree(project.path), search: page.dropFirst(2).joined(separator: " ")))
         case "activity":
             guard let project = model.config.followed.first(where: { $0.name == page.dropFirst().first }) else { return }
             await model.loadRequests(of: [project], maxAge: 0)

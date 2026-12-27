@@ -6,6 +6,8 @@ struct MenuView: View {
         case servers, follow
         /// Of a project, by path.
         case activity(String, worktree: String?)
+        /// Of a project, by path.
+        case newWorktree(String)
     }
 
     @ObservedObject var model: AppModel
@@ -25,6 +27,8 @@ struct MenuView: View {
                 FollowPage(model: model) { page = .servers }
             } else if case .activity(let path, let worktree) = page, let project = model.config.followed.first(where: { $0.path == path }) {
                 ActivityPage(model: model, project: project, worktree: worktree) { page = .servers }
+            } else if case .newWorktree(let path) = page, let project = model.config.followed.first(where: { $0.path == path }) {
+                NewWorktreePage(model: model, project: project, text: search) { page = .servers }
             } else {
                 header
                 Divider()
@@ -69,7 +73,9 @@ struct MenuView: View {
         }
         if model.config.followed.isEmpty { emptyState }
         ForEach(model.config.followed) { project in
-            ProjectSection(model: model, project: project) { page = .activity(project.path, worktree: $0) }
+            ProjectSection(
+                model: model, project: project, showActivity: { page = .activity(project.path, worktree: $0) },
+                addWorktree: { page = .newWorktree(project.path) })
         }
         if !model.otherServers.isEmpty { OtherServersSection(model: model) }
     }
@@ -254,13 +260,15 @@ struct ProjectSection: View {
     let project: Project
     /// Opens the activity page, on a worktree or on none.
     let showActivity: (String?) -> Void
+    let addWorktree: () -> Void
     @AppStorage private var isExpanded: Bool
     @State private var isHovered = false
 
-    init(model: AppModel, project: Project, showActivity: @escaping (String?) -> Void) {
+    init(model: AppModel, project: Project, showActivity: @escaping (String?) -> Void, addWorktree: @escaping () -> Void) {
         self.model = model
         self.project = project
         self.showActivity = showActivity
+        self.addWorktree = addWorktree
         _isExpanded = AppStorage(wrappedValue: false, "open:\(project.path)")
     }
 
@@ -319,7 +327,11 @@ struct ProjectSection: View {
                                 }
                             }
                         }
-                        activityLink(worktrees)
+                        HStack {
+                            activityLink(worktrees)
+                            Spacer()
+                            if model.isRepository(project) { newWorktreeLink }
+                        }
                     }
                 }
                 .padding(.leading, Metrics.indent)
@@ -378,6 +390,7 @@ struct ProjectSection: View {
                 Button("Activité et nettoyage") { showActivity(nil) }
                 Button("Ouvrir dans l'éditeur") { model.openInEditor(project.root) }
             }
+            if model.isRepository(project) { Button("Nouveau worktree…", action: addWorktree) }
             Divider()
             Button("Réglages du projet…") { model.openSettings(project.path) }
             Button("Monter") { model.move(project, by: -1) }.disabled(!model.canMove(project, by: -1))
@@ -392,6 +405,19 @@ struct ProjectSection: View {
         if servers.contains(where: { !$0.ports.isEmpty }) { return .running }
         if !servers.isEmpty || active.contains(where: { model.busy[$0.path] != nil }) { return .starting }
         return active.isEmpty ? .stopped : .failed
+    }
+
+    private var newWorktreeLink: some View {
+        Button(action: addWorktree) {
+            HStack(spacing: 4) {
+                Image(systemName: "plus").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
+                Text("Nouveau worktree")
+            }
+            .font(.rowDetail).foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Sur une nouvelle branche ou une existante, avec les fichiers partagés")
     }
 
     private func activityLink(_ worktrees: [Worktree]) -> some View {

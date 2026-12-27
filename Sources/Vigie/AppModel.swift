@@ -56,6 +56,8 @@ final class AppModel: ObservableObject {
     /// Project path → apps that can be launched on their own.
     @Published private(set) var targets: [String: [Target]] = [:]
     @Published private(set) var servers: [DevServer] = []
+    /// By project path, read when a worktree is about to be added.
+    @Published private(set) var branches: [String: BranchList] = [:]
     /// Repositories offered by the follow page.
     @Published private(set) var candidates: [Candidate] = []
     /// Worktree or server id → what is being done to it.
@@ -475,6 +477,40 @@ final class AppModel: ObservableObject {
 
     func isRunning(_ target: Target?, in worktree: Worktree, of project: Project) -> Bool {
         servers.contains { $0.worktree == worktree.path && $0.runs(target, of: project, among: targets[project.path] ?? []) }
+    }
+
+    /// False for a plain folder, whose only "worktree" is itself.
+    func isRepository(_ project: Project) -> Bool { worktrees[project.path]?.first.map { !$0.branch.isEmpty } ?? false }
+
+    func lastTarget(of project: Project) -> Target? {
+        lastLaunches[project.path]?.target.flatMap { name in targets[project.path]?.first { $0.name == name } }
+    }
+
+    // MARK: New worktrees
+
+    /// In `busy` and `errors`, until there is a worktree to tell it about.
+    static func creationKey(_ project: Project) -> String { "new:" + project.path }
+
+    func loadBranches(of project: Project) async {
+        let root = project.root
+        branches[project.path] = await Task.detached { Creator.branches(of: root) }.value
+    }
+
+    /// - Returns: false when there is no worktree, and `errors` tells why.
+    func createWorktree(_ branch: String, of project: Project, starts: Bool, opensEditor: Bool) async -> Bool {
+        var created: Worktree?
+        await run(Self.creationKey(project), "création…") { [self] in
+            let worktree = try await Creator.create(branch, in: project.root)
+            created = worktree
+            await refresh(git: true)
+            do { try Launcher.link(project, into: worktree) } catch {
+                errors[worktree.path] = error.localizedDescription
+                return
+            }
+            if opensEditor { openInEditor(worktree.path) }
+            if starts { serve(worktree, target: lastTarget(of: project), of: project) }
+        }?.value
+        return created != nil
     }
 
     // MARK: Actions

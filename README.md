@@ -31,6 +31,7 @@ L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
 - Un projet lancé tient sur deux lignes : le worktree servi, depuis quand, et ses ports, à cliquer pour ouvrir le navigateur. Un projet arrêté tient sur une.
 - **▶** relance le dernier choix du projet (worktree et app), ou ouvre la liste la première fois ; **■** arrête. Un clic sur le nom du worktree ouvre la liste pour en changer.
 - Le nom du projet le déplie : mémoire, **Logs** (ceux du lancement précédent compris), éditeur, autres worktrees. **⇆** bascule sur un autre worktree à la place de celui qui tourne.
+- **Nouveau worktree** (projet déplié, ou clic droit) : taper le nom d'une branche. Si elle n'existe pas, elle est créée depuis `develop`, `main` ou `master` ; sinon le worktree la reprend, distante comprise. Les fichiers partagés sont liés, puis, au choix, le serveur est lancé et l'éditeur ouvert. Le dossier va avec les autres worktrees du projet, ou dans `<dépôt>-worktrees`, à côté du checkout principal.
 - Le checkout principal est affiché sous le nom de sa branche. La recherche et la commande `vigie` le connaissent aussi sous le nom `main`.
 - Clic droit sur un port : copier l'adresse, ou l'adresse sur le réseau local pour tester depuis un téléphone. Celle-ci n'est proposée que si le serveur écoute au-delà de `localhost`.
 - Mémoire et processeur anormalement élevés : affichés en orange, même projet replié.
@@ -99,7 +100,7 @@ Un serveur lancé depuis n'importe quel sous-dossier du dépôt ou d'un de ses w
 
 ## Garanties pour les agents
 
-- Aucun `checkout`, `stash` ou suppression de branche. Seule écriture git : `git worktree remove`, sans `--force`, sur clic et après confirmation. Lectures avec `GIT_OPTIONAL_LOCKS=0` : pas d'`index.lock` posé pendant un commit d'agent.
+- Aucun `checkout`, `stash` ou suppression de branche. Deux écritures git, sans `--force` et seulement à ta demande : `git worktree add`, avec la nouvelle branche si elle n'existe pas, et `git worktree remove`, après confirmation. Aucun `fetch`. Lectures avec `GIT_OPTIONAL_LOCKS=0` : pas d'`index.lock` posé pendant un commit d'agent.
 - Un arrêt vise l'arbre exact du serveur (pid + heure de démarrage), jamais un groupe de processus : les agents partagent celui de VS Code.
 - Basculer n'arrête que les serveurs du même projet qui tiennent les ports à reprendre. Les autres serveurs d'agents restent en place.
 - Confirmation demandée si le serveur a été lancé par une session Claude encore active.
@@ -114,6 +115,7 @@ vigie restart [projet][:app] [worktree] [--force]
 vigie stop [projet][:app] [worktree]     # laisse les serveurs d'un agent actif
 vigie open [projet][:app] [worktree]
 vigie logs [projet][:app] [worktree] [-f] [-n lignes]
+vigie new [projet][:app] <branche> [--from base] [--start]
 vigie discover                           # projets trouvés, ✓ = suivi
 vigie follow [dossier]
 vigie unfollow [projet]
@@ -121,6 +123,8 @@ vigie activity [projet] [worktree] [--days jours] [--json]
 ```
 
 Sans projet, la commande vise celui du dossier courant, et son worktree : `vigie start` suffit depuis un worktree, `vigie start :play` pour une seule app. `start` ne relance pas un serveur déjà lancé, il affiche son adresse. `--force` remplace aussi le serveur d'un agent encore actif.
+
+`vigie new` crée un worktree comme le menu et affiche son dossier : `cd "$(vigie new feat/panier)"`. Avec `--start`, il lance aussi le serveur.
 
 `vigie activity` donne tout ce que Vigie sait : agents ouverts, puis coût, tokens, temps, PR et MR de chaque branche. Sans projet : tous, même depuis le dossier de l'un d'eux. `--days 7` se limite aux sept derniers jours. `--json` ajoute les sessions, les modèles, le détail par jour et ce qui empêche de supprimer un worktree, de quoi laisser un agent ou un script faire un bilan.
 
