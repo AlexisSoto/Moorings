@@ -44,7 +44,7 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
         }
 
         var target: Target {
-            Target(name: name, command: command, ports: port.map { [$0] } ?? [], isWorker: port == nil)
+            Target(name: name, command: command, ports: port.map { [$0] } ?? [], isWorker: port == nil, isCommand: true)
         }
     }
 

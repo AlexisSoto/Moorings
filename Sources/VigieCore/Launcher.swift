@@ -157,6 +157,7 @@ public enum Launcher {
         var markers = [ProcessSnapshot.marker: worktree.path]
         markers[ProcessSnapshot.targetMarker] = target?.name
         if target?.isWorker == true { markers[ProcessSnapshot.workerMarker] = "1" }
+        if target?.isCommand == true, let port = target?.ports.first { markers[ProcessSnapshot.portMarker] = String(port) }
         let exit = exitURL(for: worktree.path, target: target?.name)
         try? FileManager.default.removeItem(at: exit)
         markers[exitVariable] = exit.path
@@ -257,7 +258,9 @@ public enum Launcher {
         guard snapshot.isAlive(server.root) else { return }
         let targets = snapshot.tree(of: server.root.pid).filter { !Detector.isProtected($0) }
         send(SIGTERM, to: targets)
-        if await waitUntilGone(targets, seconds: 5) { return }
+        // Killed before its containers have stopped, compose would leave them running.
+        let isCompose = targets.contains { ["docker", "docker-compose", "podman", "podman-compose"].contains($0.name) }
+        if await waitUntilGone(targets, seconds: isCompose ? 15 : 5) { return }
         send(SIGKILL, to: targets)
         guard await waitUntilGone(targets, seconds: 2) else {
             throw LaunchError(message: tr("Le serveur (pid \(String(server.root.pid))) refuse de s'arrêter."))

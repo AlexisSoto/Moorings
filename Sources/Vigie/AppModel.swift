@@ -58,6 +58,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var targets: [String: [Target]] = [:]
     /// Project path → what its `.vigie.json` proposes, waiting for an answer.
     @Published private(set) var proposals: [String: SharedSettings] = [:]
+    /// Of Docker Compose, wherever they were started from.
+    @Published private(set) var containers: [Container] = []
     @Published private(set) var servers: [DevServer] = []
     /// By project path, read when a worktree is about to be added.
     @Published private(set) var branches: [String: BranchList] = [:]
@@ -199,6 +201,8 @@ final class AppModel: ObservableObject {
         noticeCrashes(since: previous)
         remember()
         if Date().timeIntervalSince(now) > 20 { now = Date() }
+        // Last: Docker can be slow to answer, and nothing else depends on it.
+        if readsGit, isMenuOpen { publish(await Docker.containers(), to: \.containers) }
     }
 
     /// Assigning a @Published property redraws the whole menu even when nothing changed.
@@ -427,6 +431,28 @@ final class AppModel: ObservableObject {
         servers.compactMap { server in
             annexes[project.path]?.first { $0.path == server.worktree }.map { ($0, server) }
         }
+    }
+
+    /// Started from one of its checkouts or attached folders. The ones a command of the project runs are shown as that command.
+    func containers(of project: Project) -> [(place: String, container: Container)] {
+        let checkouts = (worktrees[project.path] ?? []).map { (path: $0.path, name: Format.place($0)) }
+            + (annexes[project.path] ?? []).map { (path: $0.path, name: ($0.path as NSString).lastPathComponent) }
+        let here = servers.filter { server in checkouts.contains { $0.path == server.worktree } }
+        return containers.filter { !$0.isBehind(here) }.compactMap { container in
+            Paths.deepest(checkouts, holding: container.folder, folder: \.path).map { ($0.name, container) }
+        }
+    }
+
+    func askToStop(_ container: Container, of project: Project) {
+        ask(project.path, Confirmation(
+            message: tr("Arrêter le conteneur \(container.name) ? Ses données sont conservées. Vigie ne sait pas le relancer : docker compose up, depuis \(container.folder)."),
+            button: tr("Arrêter")
+        ) { [self] in
+            run(container.id, tr("arrêt…")) { [self] in
+                try await Docker.stop(container)
+                containers.removeAll { $0.id == container.id }
+            }
+        })
     }
 
     var otherServers: [DevServer] { servers.filter { $0.worktree == nil } }

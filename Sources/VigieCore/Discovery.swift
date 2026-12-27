@@ -8,6 +8,8 @@ public struct Target: Hashable, Sendable, Identifiable {
     public var ports: [Int]
     /// Not expected to listen.
     public var isWorker = false
+    /// Comes from the settings, not from the repository.
+    var isCommand = false
     public var id: String { name }
 }
 

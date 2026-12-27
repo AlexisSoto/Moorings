@@ -125,6 +125,16 @@ final class DetectorTests: XCTestCase {
         XCTAssertTrue(servers([proc(9, 1, "/bin/node", agentTree)]).isEmpty)
     }
 
+    func testDockerListensForTheCommandThatRunsIt() {
+        let engine = proc(3, 1, "/Applications/Docker.app/Contents/MacOS/com.docker.backend", "/", ports: [5432, 6379])
+        let env = [ProcessSnapshot.marker: main, ProcessSnapshot.targetMarker: "db", ProcessSnapshot.portMarker: "5432"]
+        let compose = [proc(9, 1, "/Applications/Docker.app/Contents/Resources/bin/docker", main, env: env)]
+        XCTAssertEqual(servers(compose).map(\.isUp), [false])
+        XCTAssertEqual(servers(compose + [engine]).map(\.ports), [[5432]])
+        // The port is another server's: this one is still waiting for it.
+        XCTAssertEqual(servers(compose + [proc(20, 1, "/bin/postgres", agentTree, ports: [5432])]).map(\.isUp).filter { !$0 }.count, 1)
+    }
+
     func testCommandsFollowTheProjectTheyWereLaunchedWith() throws {
         func launched(_ pid: Int32, _ worktree: String, _ target: String?, ports: [Int] = []) -> Proc {
             var env = [ProcessSnapshot.marker: worktree]

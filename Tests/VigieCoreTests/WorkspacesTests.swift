@@ -49,7 +49,7 @@ final class WorkspacesTests: XCTestCase {
         XCTAssertEqual(Discovery.targets(of: project), [Target(name: "front", command: "npm run dev -w 'front'", ports: [4000])])
         project.commands = [.init(name: "worker", command: "npm run jobs"), .init(name: "front", command: "npm run mine", port: 4001)]
         XCTAssertEqual(Discovery.targets(of: project), [
-            Target(name: "worker", command: "npm run jobs", ports: [], isWorker: true), Target(name: "front", command: "npm run mine", ports: [4001])
+            Target(name: "worker", command: "npm run jobs", ports: [], isWorker: true, isCommand: true), Target(name: "front", command: "npm run mine", ports: [4001], isCommand: true)
         ])
     }
 }

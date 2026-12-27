@@ -42,7 +42,9 @@ public struct ProcessSnapshot: Sendable {
     public static let targetMarker = "SERVER_BAR_TARGET"
     /// Set on what is not expected to listen: without a port, it is running, not starting.
     static let workerMarker = "SERVER_BAR_WORKER"
-    static let trackedVariables: Set<String> = [marker, targetMarker, workerMarker, "CLAUDECODE", "CLAUDE_PID"]
+    /// The port a command of its own is expected on.
+    static let portMarker = "SERVER_BAR_PORT"
+    static let trackedVariables: Set<String> = [marker, targetMarker, workerMarker, portMarker, "CLAUDECODE", "CLAUDE_PID"]
 
     public let procs: [Int32: Proc]
     private let children: [Int32: [Int32]]

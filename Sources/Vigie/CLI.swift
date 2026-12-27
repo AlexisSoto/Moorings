@@ -78,7 +78,7 @@ enum CLI {
             let options = try Options(args)
             var config = try Config.load()
             switch command {
-            case "list": try list(config, isJSON: options.flags.contains("--json"))
+            case "list": try await list(config, isJSON: options.flags.contains("--json"))
             case "start": try await start(try find(config, options.names), options.flags)
             case "restart": try await restart(try find(config, options.names), options.flags)
             case "stop": try await stop(try find(config, options.names))
@@ -133,14 +133,21 @@ enum CLI {
         }
     }
 
-    private static func list(_ config: Config, isJSON: Bool) throws {
+    private static func list(_ config: Config, isJSON: Bool) async throws {
         let checkouts = config.followed.map { (project: $0, worktrees: Git.worktrees(of: $0.root)) }
         let (annexes, _) = Annex.all(of: checkouts)
         let snapshot = ProcessSnapshot.current()
         let servers = Detector.servers(
             in: snapshot, worktrees: checkouts.flatMap { $0.worktrees.map(\.path) } + annexes.values.joined().map(\.path),
             scanRoots: config.scanRoots.map(Paths.real))
-        if isJSON { return try printJSON(checkouts, annexes, servers, snapshot) }
+        // By project path; the deepest folder wins, as for servers.
+        let owners = checkouts.flatMap { checkout in
+            (checkout.worktrees.map(\.path) + (annexes[checkout.project.path] ?? []).map(\.path)).map { ($0, checkout.project.path) }
+        }
+        let containers = Dictionary(grouping: checkouts.isEmpty ? [] : await Docker.containers(ProcessInfo.processInfo.environment)) {
+            Paths.deepest(owners, holding: $0.folder, folder: \.0)?.1 ?? ""
+        }
+        if isJSON { return try printJSON(checkouts, annexes, servers, containers, snapshot) }
         for (project, worktrees) in checkouts {
             print(project.name)
             for worktree in worktrees {
@@ -158,6 +165,9 @@ enum CLI {
                     print("  ● \(Format.title(of: server, in: annex))  (\(annex.isDeleted ? tr("worktree supprimé") : tr("rattaché")))  \(server.ports)  pid \(server.root.pid)")
                 }
             }
+            for container in containers[project.path] ?? [] where !container.isBehind(servers.filter { $0.worktree != nil }) {
+                print("  ● \(container.name)  (\(tr("conteneur")))  \(container.ports)  \(container.folder)")
+            }
         }
         for server in servers where server.worktree == nil {
             print("\(tr("autre"))  ● \(Format.title(of: server))  \(server.ports)  \(server.root.cwd)  pid \(server.root.pid)")
@@ -165,7 +175,8 @@ enum CLI {
     }
 
     private static func printJSON(
-        _ checkouts: [(project: Project, worktrees: [Worktree])], _ annexes: [String: [Annex]], _ servers: [DevServer], _ snapshot: ProcessSnapshot
+        _ checkouts: [(project: Project, worktrees: [Worktree])], _ annexes: [String: [Annex]], _ servers: [DevServer],
+        _ containers: [String: [Container]], _ snapshot: ProcessSnapshot
     ) throws {
         struct Server: Encodable {
             var pid: Int32
@@ -192,6 +203,14 @@ enum CLI {
             var worktrees: [Checkout]
             /// Running from an attached folder or a deleted worktree.
             var attached: [Server]
+            var containers: [Service]
+        }
+        /// A container of Docker Compose.
+        struct Service: Encodable {
+            var name: String
+            var id: String
+            var ports: [Int]
+            var folder: String
         }
         struct Output: Encodable {
             var projects: [Entry]
@@ -220,7 +239,9 @@ enum CLI {
                         servers: servers.filter { $0.worktree == worktree.path }.map { describe($0, project) })
                 }, attached: servers.filter { server in
                     annexes[project.path]?.contains { $0.path == server.worktree } ?? false
-                }.map { describe($0, nil) })
+                }.map { describe($0, nil) }, containers: (containers[project.path] ?? []).map {
+                    Service(name: $0.name, id: $0.id, ports: $0.ports, folder: $0.folder)
+                })
             },
             others: servers.filter { $0.worktree == nil }.map { describe($0, nil) })
         try printJSON(output)
@@ -434,7 +455,7 @@ enum CLI {
     }
 
     /// Draws a page into a PNG, to check the interface without clicking on it:
-    /// `render <png> [quota [Claude|ChatGPT] | agents [nombre] | follow | new <projet> [branche] | search <mots> | activity <projet> [worktree] | settings [projet]]`.
+    /// `render <png> [quota [Claude|ChatGPT] | agents [nombre] | follow | open | new <projet> [branche] | search <mots> | activity <projet> [worktree] | settings [projet]]`.
     @MainActor private static func render(to path: String, _ page: [String]) async throws {
         _ = NSApplication.shared
         let model = AppModel()
@@ -465,6 +486,9 @@ enum CLI {
             await model.loadActivity(of: project)
             let worktree = model.worktrees[project.path]?.first { $0.name == page.dropFirst(2).first }
             root = AnyView(MenuView(model: model, page: .activity(project.path, worktree: worktree?.path)))
+        case "open":
+            for project in model.config.followed { UserDefaults.standard.register(defaults: ["open:" + project.path: true]) }
+            root = AnyView(MenuView(model: model))
         case "search": root = AnyView(MenuView(model: model, search: page.dropFirst().joined(separator: " ")))
         case "settings":
             let project = page.dropFirst().first.flatMap { name in model.config.followed.first { $0.name == name } }

@@ -150,6 +150,12 @@ Un worker, une base de données, un second serveur : **Réglages → Autres comm
 - `together` : lancée et arrêtée avec le projet, et déplacée avec lui quand on bascule. Si son port est déjà tenu par un serveur du projet, celui-ci est gardé.
 - Une commande qui porte le nom d'une app du monorepo la remplace.
 
+## Conteneurs
+
+Un projet déplié montre aussi les conteneurs lancés par Docker Compose depuis un de ses worktrees ou dossiers rattachés, avec leurs ports : ceux de Docker Desktop, OrbStack ou de tout moteur local derrière la commande `docker`. Un clic les arrête, après confirmation ; leurs données restent. Un conteneur lancé à la main (`docker run`) n'indique pas son projet et n'apparaît pas.
+
+Pour qu'un conteneur suive le projet, en faire une de ses [commandes](#plusieurs-commandes) (`docker compose up db`, sans `-d`) avec son port. L'arrêter laisse à Compose le temps d'arrêter ses conteneurs.
+
 ## Réglages communs
 
 Un dépôt peut dire lui-même comment on y travaille, dans un `.vigie.json` commité à sa racine :

@@ -328,6 +328,14 @@ struct ProjectSection: View {
                             note: annex.isDeleted ? tr("worktree supprimé") : nil, section: project.path)
                     }
                     if isExpanded {
+                        let containers = model.containers(of: project)
+                        if !containers.isEmpty {
+                            VStack(spacing: 0) {
+                                ForEach(containers, id: \.container.id) { place, container in
+                                    ContainerRow(model: model, project: project, container: container, place: worktrees.count > 1 ? place : nil)
+                                }
+                            }
+                        }
                         if !rest.isEmpty {
                             if !active.isEmpty || !attached.isEmpty { Divider() }
                             VStack(spacing: 0) {
@@ -857,6 +865,40 @@ struct LooseServerRow: View {
             .modifier(PlainMenu())
             .help("Suivre ce projet, ou le rattacher à un autre")
             .accessibilityLabel("Suivre ou rattacher")
+    }
+}
+
+/// A container is only shown and stopped: how to start it is known to its compose file.
+struct ContainerRow: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let container: Container
+    let place: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "shippingbox").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(container.name).font(.system(size: 13)).lineLimit(1)
+                Text(verbatim: ([place] + container.ports.prefix(4).map { ":\($0)" }).compactMap { $0 }.joined(separator: " · "))
+                    .font(.rowDetail).foregroundStyle(.secondary).lineLimit(1)
+                Spacer(minLength: 0)
+                if let label = model.busy[container.id] {
+                    BusyLabel(text: label)
+                } else {
+                    IconButton("stop.fill", "Arrêter") { model.askToStop(container, of: project) }
+                }
+            }
+            .help(container.folder)
+            .contextMenu {
+                ForEach(container.ports, id: \.self) { port in
+                    Button("Ouvrir :\(String(port))") {
+                        if let url = URL(string: "http://localhost:\(port)") { NSWorkspace.shared.open(url) }
+                    }
+                }
+            }
+            if let error = model.errors[container.id] { ErrorBox(text: error, dismiss: { model.errors[container.id] = nil }) }
+        }
     }
 }
 

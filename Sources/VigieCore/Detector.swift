@@ -43,6 +43,10 @@ public enum Detector {
     static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "Vigie", "vigie", "ssh-agent", "adb"]
     static let browsers: Set<String> = ["chrome-headless-shell", "chromium", "headless_shell", "firefox", "Playwright"]
 
+    /// Commands that live in an app bundle: Homebrew and python.org run every script through a Python.app, and `docker`
+    /// links into Docker.app.
+    static let bundledTools: Set<String> = ["Python", "docker", "docker-compose"]
+
     static func isAgent(_ proc: Proc) -> Bool {
         if agents.contains(proc.name) || proc.path.contains("/claude/versions/") { return true }
         guard ["node", "bun", "Python", "python3"].contains(proc.name), proc.args.count > 1 else { return false }
@@ -52,8 +56,7 @@ public enum Detector {
     /// Never part of a dev server: agents, terminals, editors, browsers.
     static func isProtected(_ proc: Proc) -> Bool {
         if isAgent(proc) || hosts.contains(proc.name) || browsers.contains(proc.name) { return true }
-        // Homebrew and python.org run every script through a Python.app bundle.
-        return proc.path.contains(".app/Contents/") && proc.name != "Python"
+        return proc.path.contains(".app/Contents/") && !bundledTools.contains(proc.name)
     }
 
     /// - Parameters:
@@ -95,6 +98,14 @@ public enum Detector {
                 server.isOrphan = !agentPlaces.contains { $0 == place || (checkout == nil && Paths.contains($0, place)) }
             }
             found[root.pid] = server
+        }
+        // `docker compose up db` does not listen: Docker does, in its place.
+        for (pid, server) in found where server.ports.isEmpty {
+            guard let port = snapshot.tree(of: pid).lazy.compactMap({ $0.env[ProcessSnapshot.portMarker] }).first.flatMap({ Int($0) }),
+                  let holder = snapshot.procs.values.first(where: { $0.ports.contains(port) }),
+                  !found.values.contains(where: { $0.ports.contains(port) }) else { continue }
+            found[pid]?.ports = [port]
+            found[pid]?.publicPorts = holder.publicPorts.intersection([port])
         }
         return found.values.sorted { ($0.root.start, $0.root.pid) < ($1.root.start, $1.root.pid) }
     }
