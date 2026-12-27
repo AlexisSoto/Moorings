@@ -70,10 +70,10 @@ final class DetectorTests: XCTestCase {
 
     func testCustomAddressIsTheMainServers() {
         var project = Project(name: "app", path: main, command: "", port: 3000, url: "https://app.test:{port}/admin")
-        XCTAssertEqual(project.url(port: 3000)?.absoluteString, "https://app.test:3000/admin")
-        XCTAssertEqual(project.url(port: 3001)?.absoluteString, "http://localhost:3001")
+        XCTAssertEqual(project.url(port: 3000, in: main)?.absoluteString, "https://app.test:3000/admin")
+        XCTAssertEqual(project.url(port: 3001, in: main)?.absoluteString, "http://localhost:3001")
         project.port = nil
-        XCTAssertEqual(project.url(port: 3001)?.absoluteString, "https://app.test:3001/admin")
+        XCTAssertEqual(project.url(port: 3001, in: main)?.absoluteString, "https://app.test:3001/admin")
     }
 
     func testObstacleIsTheServerOfAnotherActiveAgent() throws {
@@ -131,6 +131,8 @@ final class DetectorTests: XCTestCase {
         let compose = [proc(9, 1, "/Applications/Docker.app/Contents/Resources/bin/docker", main, env: env)]
         XCTAssertEqual(servers(compose).map(\.isUp), [false])
         XCTAssertEqual(servers(compose + [engine]).map(\.ports), [[5432]])
+        // Any other command listens by itself: something else holds its port.
+        XCTAssertEqual(servers([proc(9, 1, "/bin/node", main, env: env), engine]).map(\.isUp), [false])
         // The port is another server's: this one is still waiting for it.
         XCTAssertEqual(servers(compose + [proc(20, 1, "/bin/postgres", agentTree, ports: [5432])]).map(\.isUp).filter { !$0 }.count, 1)
     }
@@ -158,6 +160,13 @@ final class DetectorTests: XCTestCase {
         let worker = try XCTUnwrap(found.first { $0.root.pid == 11 })
         XCTAssertEqual(pids(Launcher.withCompanions([worker], of: project, among: found)), [11])
         XCTAssertFalse(worker.runs(nil, of: project, among: []))
+        // The project still runs there, from a second terminal: its commands stay.
+        let two = servers([
+            launched(10, main, nil, ports: [5173]), launched(11, main, "worker"), proc(15, 1, "/bin/node", main, ports: [5173])
+        ])
+        XCTAssertEqual(pids(Launcher.withCompanions(two.filter { $0.root.pid == 10 }, of: project, among: two)), [10])
+        // Launched again, a worker replaces itself, there only.
+        XCTAssertEqual(pids(Launcher.replaced(by: project.companions[0], of: project, in: main, among: found)), [11])
         // A worker runs in each worktree, what holds a port once.
         XCTAssertEqual(Launcher.missing(of: project, in: main, among: []).map(\.name), ["worker", "db"])
         XCTAssertEqual(Launcher.missing(of: project, in: "/p/other", among: found).map(\.name), ["worker"])
@@ -180,7 +189,10 @@ final class DetectorTests: XCTestCase {
         XCTAssertTrue((20_000..<30_000).contains(port))
         XCTAssertEqual(there, project.running(in: "/p/Feat_cart").running(in: "/p/Feat_cart"))
         XCTAssertEqual(there.command, "vite --port \(port)")
-        XCTAssertEqual(there.url(port: port)?.absoluteString, "http://feat-cart.localhost:\(port)")
+        func url(_ port: Int) -> String? { project.url(port: port, in: "/p/Feat_cart")?.absoluteString }
+        XCTAssertEqual(url(port), "http://feat-cart.localhost:\(port)")
+        XCTAssertEqual(url(5173), "http://feat-cart.localhost:5173", "launched by hand, on the usual port")
+        XCTAssertEqual(url(9000), "http://localhost:9000")
         XCTAssertEqual(project.running(in: main).command, "vite --port 5173")
 
         let own = try XCTUnwrap(project.running(in: agentTree).port)

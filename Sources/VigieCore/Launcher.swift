@@ -70,7 +70,7 @@ public enum Launcher {
     /// Explains why a server exited. The port is only looked at now: two servers can share a number when one listens on
     /// 127.0.0.1 and the other on ::1, so a holder is a clue, not a reason to refuse launching.
     public static func failure(code: Int32, _ project: Project, target: Target?, worktree: String) -> String {
-        let needed = target.map { Set($0.ports) } ?? Set([project.running(in: worktree).port].compactMap { $0 })
+        let needed = target.map { Set($0.ports) } ?? Set([project.port(in: worktree)].compactMap { $0 })
         let holders = ProcessSnapshot.current().procs.values.filter { !needed.isDisjoint(with: $0.ports) }.map {
             tr("Port \($0.ports.filter(needed.contains).map(String.init).joined(separator: ", ")) déjà pris par « \(($0.cwd as NSString).lastPathComponent) » (\($0.name), pid \(String($0.pid))).")
         }
@@ -91,8 +91,10 @@ public enum Launcher {
         let needed = target.map { Set($0.ports) } ?? checkout.map { project.running(in: $0).reservedPorts }
             ?? (hasOwnPort ? Set(project.ports ?? []) : project.reservedPorts)
         // The project itself has no reason to take the port of a command of its own.
-        let isCommand = project.commands?.contains { $0.name == target?.name } ?? false
+        let isCommand = target?.isCommand == true
         let found = servers.filter { server in
+            // The same thing in the same place: a worker has no port to be told by.
+            if checkout != nil, server.origin == .vigie, server.worktree == checkout, server.target == target?.name { return true }
             guard !server.isUp else { return !needed.isDisjoint(with: server.ports) }
             // Still starting: its ports are not known yet.
             return !needed.isEmpty && server.origin == .vigie && (!hasOwnPort || server.worktree == checkout)
@@ -104,10 +106,13 @@ public enum Launcher {
     /// `stopped`, and the commands launched along with the project in the worktrees it stops running from.
     public static func withCompanions(_ stopped: [DevServer], of project: Project, among servers: [DevServer]) -> [DevServer] {
         let names = Set(project.companions.map(\.name))
+        let (leaving, staying) = (Set(stopped.map(\.id)), servers.filter { $0.runs(nil, of: project, among: []) })
         let left = Set(stopped.filter { $0.runs(nil, of: project, among: []) }.compactMap(\.worktree))
+            // Another one still runs the project there.
+            .subtracting(staying.filter { !leaving.contains($0.id) }.compactMap(\.worktree))
         return stopped + servers.filter { server in
             guard server.origin == .vigie, let worktree = server.worktree, let name = server.target else { return false }
-            return left.contains(worktree) && names.contains(name) && !stopped.contains { $0.id == server.id }
+            return left.contains(worktree) && names.contains(name) && !leaving.contains(server.id)
         }
     }
 
@@ -159,7 +164,7 @@ public enum Launcher {
 
         if replaces {
             let servers = Detector.servers(in: .current(), worktrees: checkouts, scanRoots: [])
-            for server in replaced(by: target, of: project, in: worktree.path, among: servers) { try await stop(server) }
+            try await stop(replaced(by: target, of: project, in: worktree.path, among: servers))
         }
         var markers = [ProcessSnapshot.marker: worktree.path]
         markers[ProcessSnapshot.targetMarker] = target?.name
@@ -260,6 +265,17 @@ public enum Launcher {
 
     // MARK: Stop
 
+    /// All at once: each may take its time. The first failure is thrown once all have been asked.
+    public static func stop(_ servers: [DevServer]) async throws {
+        let failure = await withTaskGroup(of: Error?.self) { group in
+            for server in servers {
+                group.addTask { do { try await stop(server); return nil } catch { return error } }
+            }
+            return await group.reduce(nil) { $0 ?? $1 }
+        }
+        if let failure { throw failure }
+    }
+
     /// Stops exactly this server's process tree. Never signals a process group: agents share theirs with the editor.
     public static func stop(_ server: DevServer) async throws {
         let snapshot = ProcessSnapshot.current()
@@ -267,8 +283,8 @@ public enum Launcher {
         let targets = snapshot.tree(of: server.root.pid).filter { !Detector.isProtected($0) }
         send(SIGTERM, to: targets)
         // Killed before its containers have stopped, compose would leave them running.
-        let isCompose = targets.contains { ["docker", "docker-compose", "podman", "podman-compose"].contains($0.name) }
-        if await waitUntilGone(targets, seconds: isCompose ? 15 : 5) { return }
+        let runsContainers = targets.contains(where: Detector.isContainerClient)
+        if await waitUntilGone(targets, seconds: runsContainers ? 15 : 5) { return }
         send(SIGKILL, to: targets)
         guard await waitUntilGone(targets, seconds: 2) else {
             throw LaunchError(message: tr("Le serveur (pid \(String(server.root.pid))) refuse de s'arrêter."))

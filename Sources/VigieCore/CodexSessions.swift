@@ -77,16 +77,18 @@ enum CodexSessions {
         return session
     }
 
+    private static let turnKinds = ["task_started", "task_complete", "turn_aborted"]
+
     /// The last line that starts or ends a turn.
     private static func lastTurn(in data: Data) -> (kind: String, date: Date, payload: [String: Any])? {
-        let marks = ["task_started", "task_complete", "turn_aborted"].map { Data("\"\($0)\"".utf8) }
+        let marks = turnKinds.map { Data("\"\($0)\"".utf8) }
         for line in data.split(separator: UInt8(ascii: "\n")).reversed() {
             // Lines can be long: their start is enough to leave most of them out.
             let start = line.prefix(200)
             guard marks.contains(where: { start.range(of: $0) != nil }),
                   let json = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any], json["type"] as? String == "event_msg",
                   let payload = json["payload"] as? [String: Any], let kind = payload["type"] as? String,
-                  ["task_started", "task_complete", "turn_aborted"].contains(kind),
+                  turnKinds.contains(kind),
                   let date = Transcript.date(json["timestamp"]) else { continue }
             return (kind, Date(timeIntervalSince1970: Double(date)), payload)
         }

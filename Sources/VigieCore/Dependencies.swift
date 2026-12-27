@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Tells whether what `Project.install` installs is there and still matches its lockfile, which a pull or a branch update
@@ -131,6 +130,6 @@ public enum Dependencies {
     }
 
     private static func hash(_ file: String) -> String? {
-        FileManager.default.contents(atPath: file).map { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() }
+        FileManager.default.contents(atPath: file).map(Support.sha256)
     }
 }

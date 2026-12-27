@@ -121,6 +121,7 @@ final class AppModel: ObservableObject {
     private var quotaReadings: [Quota.Service: Date] = [:]
     /// What `cleanups` describes, and since when.
     private var inspection: (worktrees: [Worktree.ID], date: Date)?
+    private var containerReading: Task<[Container], Never>?
     private let index = ActivityIndex()
     private let forge = Forge()
     /// Repository folder → its pull or merge requests.
@@ -201,8 +202,15 @@ final class AppModel: ObservableObject {
         noticeCrashes(since: previous)
         remember()
         if Date().timeIntervalSince(now) > 20 { now = Date() }
-        // Last: Docker can be slow to answer, and nothing else depends on it.
-        if readsGit, isMenuOpen { publish(await Docker.containers(), to: \.containers) }
+        // On its own: Docker can be slow to answer, and nothing else depends on it.
+        if readsGit, isMenuOpen { Task { await loadContainers() } }
+    }
+
+    func loadContainers() async {
+        let reading = containerReading ?? Task { await Docker.containers() }
+        containerReading = reading
+        publish(await reading.value, to: \.containers)
+        containerReading = nil
     }
 
     /// Assigning a @Published property redraws the whole menu even when nothing changed.
@@ -437,10 +445,9 @@ final class AppModel: ObservableObject {
     func containers(of project: Project) -> [(place: String, container: Container)] {
         let checkouts = (worktrees[project.path] ?? []).map { (path: $0.path, name: Format.place($0)) }
             + (annexes[project.path] ?? []).map { (path: $0.path, name: ($0.path as NSString).lastPathComponent) }
-        let here = servers.filter { server in checkouts.contains { $0.path == server.worktree } }
-        return containers.filter { !$0.isBehind(here) }.compactMap { container in
-            Paths.deepest(checkouts, holding: container.folder, folder: \.path).map { ($0.name, container) }
-        }
+        let folders = worktrees.values.joined().map(\.path) + annexes.values.joined().map(\.path)
+        let found = Container.byFolder(containers, folders: folders, besides: servers)
+        return checkouts.flatMap { checkout in (found[checkout.path] ?? []).map { (checkout.name, $0) } }
     }
 
     func askToStop(_ container: Container, of project: Project) {
@@ -595,7 +602,8 @@ final class AppModel: ObservableObject {
         restorable = []
         Task {
             for launch in launches {
-                guard let choice = choice(launch) else { continue }
+                // A command launched with its project is already back.
+                guard let choice = choice(launch), !isRunning(choice.target, in: choice.worktree, of: choice.project) else { continue }
                 await start(choice.target, choice.worktree, of: choice.project, stopping: [], tr("préparation…"))?.value
             }
         }
@@ -609,19 +617,20 @@ final class AppModel: ObservableObject {
     func stopOrphans() {
         for (key, servers) in Dictionary(grouping: orphans, by: { $0.worktree ?? $0.id }) {
             run(key, tr("arrêt…")) {
-                try await self.expectingExit(of: servers) { for server in servers { try await Launcher.stop(server) } }
+                try await self.expectingExit(of: servers) { try await Launcher.stop(servers) }
             }
         }
     }
 
     func restart(_ server: DevServer, _ worktree: Worktree, of project: Project) {
         let target = target(of: server, project)
-        let others = replaced(by: target, of: project, in: worktree).filter { $0.id != server.id }
-        launch(target, worktree, of: project, stopping: [server] + others, first: server, button: tr("Redémarrer"), tr("redémarrage…"))
+        let first = Launcher.withCompanions([server], of: project, among: servers)
+        let others = replaced(by: target, of: project, in: worktree).filter { !first.contains($0) }
+        launch(target, worktree, of: project, stopping: first + others, first: first, button: tr("Redémarrer"), tr("redémarrage…"))
     }
 
     private func launch(
-        _ target: Target?, _ worktree: Worktree, of project: Project, stopping: [DevServer], first: DevServer? = nil,
+        _ target: Target?, _ worktree: Worktree, of project: Project, stopping: [DevServer], first: [DevServer] = [],
         button: String, _ label: String
     ) {
         confirmIfNeeded(stopping, section: project.path, button: button) { [self] in
@@ -629,7 +638,7 @@ final class AppModel: ObservableObject {
                 self.start(target, worktree, of: project, stopping: stopping, first: first, reinstall: reinstall, label)
             }
             guard Dependencies.areStale(project, in: worktree.path) else { return go(false) }
-            let isUsed = servers.contains { $0.worktree == worktree.path && $0.id != first?.id }
+            let isUsed = servers.contains { $0.worktree == worktree.path && !first.contains($0) }
             ask(project.path, Confirmation(
                 message: tr("Les dépendances de « \(Format.place(worktree)) » ont changé depuis la dernière installation.")
                     + (isUsed ? " " + tr("Un serveur y tourne : réinstaller peut le perturber.") : ""),
@@ -638,9 +647,10 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// - Parameter first: among `stopping`, the ones to stop before anything else; the others leave once it is ready to run.
     @discardableResult
     private func start(
-        _ target: Target?, _ worktree: Worktree, of project: Project, stopping: [DevServer], first: DevServer? = nil,
+        _ target: Target?, _ worktree: Worktree, of project: Project, stopping: [DevServer], first: [DevServer] = [],
         reinstall: Bool = false, _ label: String
     ) -> Task<Void, Never>? {
         notifier?.requestPermission()
@@ -649,7 +659,7 @@ final class AppModel: ObservableObject {
         return run(worktree.path, reinstall ? tr("installation…") : label) {
             let paths = (self.worktrees[project.path] ?? []).map(\.path)
             let pid = try await self.expectingExit(of: stopping) {
-                if let first { try await Launcher.stop(first) }
+                try await Launcher.stop(first)
                 return try await Launcher.serve(
                     project, target: target, worktree: worktree, checkouts: paths, reinstall: reinstall)
             }
@@ -670,7 +680,7 @@ final class AppModel: ObservableObject {
         let stopping = project.map { Launcher.withCompanions([server], of: $0, among: servers) } ?? [server]
         confirmIfNeeded(stopping, section: section, button: tr("Arrêter")) { [self] in
             run(server.worktree ?? server.id, tr("arrêt…")) {
-                try await self.expectingExit(of: stopping) { for server in stopping { try await Launcher.stop(server) } }
+                try await self.expectingExit(of: stopping) { try await Launcher.stop(stopping) }
             }
         }
     }
@@ -736,7 +746,7 @@ final class AppModel: ObservableObject {
     }
 
     func url(of server: DevServer, port: Int, project: Project?) -> URL? {
-        project?.running(in: server.worktree ?? "").url(port: port) ?? URL(string: "http://localhost:\(port)")
+        server.url(port: port, of: project)
     }
 
     func open(_ server: DevServer, port: Int, project: Project?) {
@@ -883,9 +893,14 @@ final class AppModel: ObservableObject {
             : tr("Son \(SharedSettings.fileName) propose cette commande. Lis-la avant d'accepter : elle est lancée à la racine de chaque worktree.")
         alert.addButton(withTitle: tr("Suivre"))
         alert.addButton(withTitle: tr("Annuler"))
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        // On as many lines as it takes: what the repository proposes has to be seen whole.
+        let field = NSTextField(wrappingLabelWithString: proposed ?? "")
+        (field.isEditable, field.isBezeled, field.drawsBackground) = (true, true, true)
+        field.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        field.lineBreakMode = .byCharWrapping
         field.placeholderString = "go run ."
-        field.stringValue = proposed ?? ""
+        let size = field.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: 420, height: 10_000))
+        field.frame = NSRect(x: 0, y: 0, width: 420, height: max(24, size?.height ?? 0))
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
         NSApp.activate(ignoringOtherApps: true)

@@ -9,9 +9,17 @@ public struct Container: Identifiable, Hashable, Sendable {
     /// The ones published on this Mac.
     public var ports: [Int]
 
-    /// Run by a command of the project (`docker compose up db`), which already shows it.
-    public func isBehind(_ servers: [DevServer]) -> Bool {
-        !ports.isEmpty && Set(servers.flatMap(\.ports)).isSuperset(of: ports)
+    /// `folders` (the checkouts and attached folders of every project) → what was started from each or below; the deepest
+    /// wins, as for servers. Left out: what a command of a project runs (`docker compose up db`), which already shows it.
+    public static func byFolder(
+        _ containers: [Container], folders: [String], besides servers: [DevServer]
+    ) -> [String: [Container]] {
+        let places = Set(folders)
+        let shown = Set(servers.filter { $0.worktree.map(places.contains) ?? false }.flatMap(\.ports))
+        return containers.filter { $0.ports.isEmpty || !shown.isSuperset(of: $0.ports) }.reduce(into: [:]) { found, container in
+            guard let folder = Paths.deepest(folders, holding: container.folder, folder: { $0 }) else { return }
+            found[folder, default: []].append(container)
+        }
     }
 }
 

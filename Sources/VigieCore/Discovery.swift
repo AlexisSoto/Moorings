@@ -6,10 +6,10 @@ public struct Target: Hashable, Sendable, Identifiable {
     public var command: String
     /// Ports written in the app's own configuration.
     public var ports: [Int]
-    /// Not expected to listen.
-    public var isWorker = false
     /// Comes from the settings, not from the repository.
     var isCommand = false
+    /// Not expected to listen.
+    public var isWorker: Bool { isCommand && ports.isEmpty }
     public var id: String { name }
 }
 
@@ -21,12 +21,17 @@ extension DevServer {
         return targets.first { $0.name == name }
     }
 
+    /// Its address on `port`. Outside of any project, nothing says more than the port.
+    public func url(port: Int, of project: Project?) -> URL? {
+        project?.url(port: port, in: worktree ?? root.cwd) ?? URL(string: "http://localhost:\(port)")
+    }
+
     /// Whether it is `target` (nil: the whole project) that it runs. Side servers (tests, preview) on other ports do not count.
     public func runs(_ target: Target?, of project: Project, among targets: [Target]) -> Bool {
         if let target { return self.target == target.name || apps.values.contains(target.name) }
         guard self.target == nil, self.target(among: targets) == nil else { return false }
-        // Launched as the project, on a port its tool chose in spite of the one it was given.
-        if project.hasPortPerWorktree, origin == .vigie { return true }
+        // Launched as the project, even on a port its tool chose in spite of the one it was given.
+        if origin == .vigie { return true }
         let reserved = project.reservedPorts.union(worktree.map(project.mainPorts) ?? [])
         return ports.isEmpty || reserved.isEmpty || !reserved.isDisjoint(with: ports)
     }
@@ -88,9 +93,7 @@ public enum Discovery {
         var hasWorkspaces: Bool
 
         init?(folder: String) {
-            guard let data = FileManager.default.contents(atPath: folder + "/package.json"),
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            else { return nil }
+            guard let json = Support.json(folder + "/package.json") else { return nil }
             name = json["name"] as? String ?? (folder as NSString).lastPathComponent
             scripts = json["scripts"] as? [String: String] ?? [:]
             hasWorkspaces = json["workspaces"] != nil

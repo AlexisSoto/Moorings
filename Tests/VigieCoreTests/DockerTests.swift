@@ -19,9 +19,16 @@ final class DockerTests: XCTestCase {
 
     func testAContainerItsCommandShowsIsNotShownTwice() {
         let container = Container(id: "a", name: "db", folder: "/p/app", ports: [5432])
-        let command = DevServer(root: Proc(pid: 9, ppid: 1, path: "/bin/docker", cwd: "/p/app"), ports: [5432], origin: .vigie)
-        XCTAssertTrue(container.isBehind([command]))
-        XCTAssertFalse(container.isBehind([]))
-        XCTAssertFalse(Container(id: "b", name: "w", folder: "/p/app", ports: []).isBehind([command]))
+        var command = DevServer(root: Proc(pid: 9, ppid: 1, path: "/bin/docker", cwd: "/p/app"), ports: [5432], origin: .vigie)
+        command.worktree = "/p/app"
+        func names(_ containers: [Container], _ servers: [DevServer]) -> [String: [String]] {
+            Container.byFolder(containers, folders: ["/p/app", "/p/app/back"], besides: servers).mapValues { $0.map(\.name) }
+        }
+        XCTAssertEqual(names([container], [command]), [:])
+        XCTAssertEqual(names([container], []), ["/p/app": ["db"]])
+        XCTAssertEqual(names([Container(id: "b", name: "w", folder: "/p/app", ports: [])], [command]), ["/p/app": ["w"]])
+        // The deepest folder wins; one of no project is nobody's.
+        XCTAssertEqual(names([Container(id: "c", name: "api", folder: "/p/app/back/infra", ports: []),
+                              Container(id: "d", name: "x", folder: "/p/other", ports: [])], []), ["/p/app/back": ["api"]])
     }
 }

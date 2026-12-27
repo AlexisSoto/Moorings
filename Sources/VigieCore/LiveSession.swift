@@ -3,7 +3,7 @@ import Foundation
 /// A conversation with an agent running now.
 public struct LiveSession: Identifiable, Hashable, Sendable {
     /// What keeps an agent from going on without its user.
-    public enum Need: String, Sendable { case permission, answer }
+    public enum Need: String, Encodable, Sendable { case permission, answer }
 
     public var id: String
     public var cwd: String
@@ -23,7 +23,14 @@ public struct LiveSession: Identifiable, Hashable, Sendable {
     public var promptedAt: Date?
 
     public static func all(in snapshot: ProcessSnapshot) -> [LiveSession] {
-        (claude(in: snapshot) + CodexSessions.all(in: snapshot)).sorted { $0.id < $1.id }
+        distinct(claude(in: snapshot) + CodexSessions.all(in: snapshot))
+    }
+
+    /// Sorted. Of a conversation resumed in two places, the one that moved last.
+    static func distinct(_ sessions: [LiveSession]) -> [LiveSession] {
+        Dictionary(grouping: sessions, by: \.id).values
+            .compactMap { $0.max { ($0.since ?? .distantPast, $0.pid) < ($1.since ?? .distantPast, $1.pid) } }
+            .sorted { $0.id < $1.id }
     }
 
     private static func claude(in snapshot: ProcessSnapshot) -> [LiveSession] {

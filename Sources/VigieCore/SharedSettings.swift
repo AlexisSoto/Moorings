@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// What a repository says in its `.vigie.json` of how to work on it, for everyone who clones it.
@@ -30,12 +29,15 @@ public struct SharedSettings: Codable, Hashable, Sendable {
         (links, commands) = (project.links, project.commands)
     }
 
+    private static let maxSize = 32_768
+
     /// Nil without a file. One that cannot be used throws what is wrong with it.
-    public static func read(in checkout: String) throws -> SharedSettings? {
+    /// - Parameter project: the one it is for, whose own settings may complete it.
+    public static func read(in checkout: String, for project: Project? = nil) throws -> SharedSettings? {
         let path = checkout + "/" + fileName
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }
         // The repository wrote it: a link to a device would be read for ever.
-        guard attributes[.type] as? FileAttributeType == .typeRegular, (attributes[.size] as? Int ?? .max) <= 32_768,
+        guard attributes[.type] as? FileAttributeType == .typeRegular, (attributes[.size] as? Int ?? .max) <= maxSize,
               let data = FileManager.default.contents(atPath: path) else {
             throw LaunchError(message: tr("\(fileName) n'est pas un fichier lisible."))
         }
@@ -45,23 +47,19 @@ public struct SharedSettings: Codable, Hashable, Sendable {
         do { settings = try decoder.decode(SharedSettings.self, from: data) } catch {
             throw LaunchError(message: tr("\(fileName) n'a pas le format attendu."))
         }
-        if let problem = settings.problem { throw LaunchError(message: tr("\(fileName) : \(problem)")) }
+        if let problem = settings.problem(for: project) { throw LaunchError(message: tr("\(fileName) : \(problem)")) }
         return settings
     }
 
     /// What the repository of `project` proposes that its user has neither answered nor set already.
     public static func proposal(for project: Project) throws -> SharedSettings? {
-        guard let settings = try read(in: project.root), settings.fingerprint != project.shared,
+        guard let settings = try read(in: project.root, for: project), settings.fingerprint != project.shared,
               !settings.changes(to: project).isEmpty else { return nil }
         return settings
     }
 
     /// `project` with these settings. What the file does not mention stays, commands of another name included.
-    public func accepted(by project: Project) -> Project {
-        var result = applied(to: project)
-        result.shared = fingerprint
-        return result
-    }
+    public func accepted(by project: Project) -> Project { ignored(by: applied(to: project)) }
 
     public func ignored(by project: Project) -> Project {
         var result = project
@@ -92,20 +90,22 @@ public struct SharedSettings: Codable, Hashable, Sendable {
             }
     }
 
-    /// Replaces the file of `checkout`.
+    /// Replaces the file of `checkout`, with one that can be read back.
     public func write(in checkout: String) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try (encoder.encode(self) + Data("\n".utf8))
-            .write(to: URL(fileURLWithPath: checkout + "/" + Self.fileName), options: .atomic)
+        let data = try encoder.encode(self) + Data("\n".utf8)
+        if let problem = problem(for: nil) ?? (data.count > Self.maxSize ? Self.unreadable : nil) {
+            throw LaunchError(message: tr("\(Self.fileName) : \(problem)"))
+        }
+        try data.write(to: URL(fileURLWithPath: checkout + "/" + Self.fileName), options: .atomic)
     }
 
     /// Of what it says: comments and layout do not count.
     var fingerprint: String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let data = (try? encoder.encode(self)) ?? Data()
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return Support.sha256((try? encoder.encode(self)) ?? Data())
     }
 
     private func merged(into project: Project) -> Project {
@@ -131,16 +131,20 @@ public struct SharedSettings: Codable, Hashable, Sendable {
         return ProjectDraft(merged).applied(to: merged) ?? merged
     }
 
-    private var problem: String? {
+    private static var unreadable: String {
+        tr("un texte est trop long, ou contient des retours à la ligne ou des caractères invisibles.")
+    }
+
+    private func problem(for project: Project?) -> String? {
         let texts = [command, subfolder, install, url].compactMap { $0 } + (links ?? [])
             + (commands ?? []).flatMap { [$0.name, $0.command] }
         // What is accepted has to be what was seen.
         if texts.contains(where: { $0.count > 1000 || $0.unicodeScalars.contains(where: Self.isHidden) }) {
-            return tr("un texte est trop long, ou contient des retours à la ligne ou des caractères invisibles.")
+            return Self.unreadable
         }
         if let link = links?.first(where: { !Paths.staysInside($0) }) { return tr("« \(link) » n'est pas un fichier du dépôt.") }
         if commands?.contains(where: { $0.name.isEmpty }) == true { return tr("une commande n'a pas de nom.") }
-        return ProjectDraft(merged(into: Project(name: "-", path: "/", command: "-"))).problem
+        return ProjectDraft(merged(into: project ?? Project(name: "-", path: "/", command: "-"))).problem
     }
 
     /// Line breaks, and what reorders or hides the text around it.

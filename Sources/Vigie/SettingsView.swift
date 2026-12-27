@@ -87,7 +87,7 @@ struct GeneralForm: View {
     @AppStorage(Stored.editorKey) private var editor = ""
     @State private var editors: [(id: String, url: URL)] = []
     @State private var hasCommand = TerminalCommand.isInstalled
-    @State private var hasSkill = AgentSkill.isInstalled()
+    @State private var hasSkill = false
 
     var body: some View {
         Form {
@@ -192,7 +192,10 @@ struct GeneralForm: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Général")
-        .task { editors = Stored.installedEditors }
+        .task {
+            editors = Stored.installedEditors
+            hasSkill = AgentSkill.isInstalled()
+        }
     }
 
     private func installCommand() {
@@ -399,7 +402,7 @@ struct ProjectForm: View {
     private func readShared() {
         sharesFile = FileManager.default.fileExists(atPath: project.root + "/" + SharedSettings.fileName)
         do {
-            _ = try SharedSettings.read(in: project.root)
+            _ = try SharedSettings.read(in: project.root, for: project)
             sharingProblem = nil
         } catch {
             sharingProblem = error.localizedDescription

@@ -14,7 +14,7 @@ extension CLI {
             /// working, or waiting for its user.
             var state: String
             /// permission or answer, when it stopped before the end of its work.
-            var need: String?
+            var need: LiveSession.Need?
             var since: Date?
             var promptedAt: Date?
             /// Nil when it is on no followed project, or has not written anything yet.
@@ -171,7 +171,7 @@ extension CLI {
         let agents = live.map { agent in
             Report.Agent(
                 session: agent.id, agent: agent.agent, title: Format.title(of: agent), folder: agent.cwd, pid: agent.pid,
-                state: agent.isWorking ? "working" : "waiting", need: agent.need?.rawValue, since: agent.since, promptedAt: agent.promptedAt,
+                state: agent.isWorking ? "working" : "waiting", need: agent.need, since: agent.since, promptedAt: agent.promptedAt,
                 project: places[agent.id]?.project, feature: places[agent.id]?.feature)
         }
         if options.flags.contains("--json") {
@@ -234,7 +234,7 @@ extension CLI {
         print(tr("Agents ouverts"))
         for agent in agents {
             let place = agent.project.map { $0 + (agent.feature.map { " · " + $0 } ?? "") } ?? (agent.folder as NSString).lastPathComponent
-            let state = agent.state == "working" ? tr("travaille") : Format.waiting(for: agent.need.flatMap(LiveSession.Need.init))
+            let state = agent.state == "working" ? tr("travaille") : Format.waiting(for: agent.need)
             print("  \(agent.state == "working" ? "●" : "○") \(agent.title)  (\(place))  \(state)\(agent.since.map { " " + tr("depuis \(Format.uptime(since: $0))") } ?? "")")
         }
     }

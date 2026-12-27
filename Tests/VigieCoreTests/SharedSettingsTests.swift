@@ -65,6 +65,24 @@ final class SharedSettingsTests: XCTestCase {
         XCTAssertThrowsError(try SharedSettings.read(in: folder))
     }
 
+    func testTheProjectCompletesTheFile() throws {
+        try write(#"{"command":"vite --port {port}"}"#)
+        XCTAssertThrowsError(try SharedSettings.read(in: folder), "no port to put there")
+        var mine = project
+        mine.port = 3000
+        XCTAssertEqual(try SharedSettings.proposal(for: mine)?.accepted(by: mine).command, "vite --port {port}")
+    }
+
+    func testWhatCouldNotBeReadIsNotWritten() throws {
+        var mine = project
+        mine.command = String(repeating: "x", count: 1001)
+        XCTAssertThrowsError(try SharedSettings(mine).write(in: folder))
+        mine.command = "npm run dev"
+        mine.links = (0..<100).map { "\($0)" + String(repeating: "x", count: 900) }
+        XCTAssertThrowsError(try SharedSettings(mine).write(in: folder))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder + "/.vigie.json"))
+    }
+
     func testWrittenSettingsAreNotProposedBack() throws {
         var mine = project
         (mine.port, mine.links, mine.folders) = (3000, [".env"], ["/Users/moi/back"])

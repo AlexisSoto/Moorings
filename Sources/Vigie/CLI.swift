@@ -134,19 +134,19 @@ enum CLI {
     }
 
     private static func list(_ config: Config, isJSON: Bool) async throws {
+        async let running = config.followed.isEmpty ? [] : Docker.containers(ProcessInfo.processInfo.environment)
         let checkouts = config.followed.map { (project: $0, worktrees: Git.worktrees(of: $0.root)) }
         let (annexes, _) = Annex.all(of: checkouts)
         let snapshot = ProcessSnapshot.current()
         let servers = Detector.servers(
             in: snapshot, worktrees: checkouts.flatMap { $0.worktrees.map(\.path) } + annexes.values.joined().map(\.path),
             scanRoots: config.scanRoots.map(Paths.real))
-        // By project path; the deepest folder wins, as for servers.
-        let owners = checkouts.flatMap { checkout in
-            (checkout.worktrees.map(\.path) + (annexes[checkout.project.path] ?? []).map(\.path)).map { ($0, checkout.project.path) }
-        }
-        let containers = Dictionary(grouping: checkouts.isEmpty ? [] : await Docker.containers(ProcessInfo.processInfo.environment)) {
-            Paths.deepest(owners, holding: $0.folder, folder: \.0)?.1 ?? ""
-        }
+        // By project path.
+        let folders = Dictionary(checkouts.map { project, worktrees in
+            (project.path, worktrees.map(\.path) + (annexes[project.path] ?? []).map(\.path))
+        }) { first, _ in first }
+        let places = Container.byFolder(await running, folders: folders.values.flatMap { $0 }, besides: servers)
+        let containers = folders.mapValues { $0.flatMap { places[$0] ?? [] } }
         if isJSON { return try printJSON(checkouts, annexes, servers, containers, snapshot) }
         for (project, worktrees) in checkouts {
             print(project.name)
@@ -165,7 +165,7 @@ enum CLI {
                     print("  ● \(Format.title(of: server, in: annex))  (\(annex.isDeleted ? tr("worktree supprimé") : tr("rattaché")))  \(server.ports)  pid \(server.root.pid)")
                 }
             }
-            for container in containers[project.path] ?? [] where !container.isBehind(servers.filter { $0.worktree != nil }) {
+            for container in containers[project.path] ?? [] {
                 print("  ● \(container.name)  (\(tr("conteneur")))  \(container.ports)  \(container.folder)")
             }
         }
@@ -225,7 +225,7 @@ enum CLI {
             let port = server.ports.isEmpty ? nil : Format.mainPort(server, project)
             return Server(
                 pid: server.root.pid, ports: server.ports,
-                url: port.flatMap { port in project.map { $0.running(in: server.worktree ?? "").url(port: port)?.absoluteString } ?? "http://localhost:\(port)" },
+                url: port.flatMap { server.url(port: $0, of: project)?.absoluteString },
                 app: server.target, origin: origin, startedAt: server.root.start,
                 memoryBytes: Usage.read(snapshot.tree(of: server.root.pid)).memory, folder: server.root.cwd,
                 log: server.origin == .vigie
@@ -307,7 +307,7 @@ enum CLI {
 
     private static func address(_ server: DevServer, _ selection: Selection) -> URL? {
         let port = selection.target.flatMap { target in server.ports.first { server.apps[$0] == target.name } }
-        return selection.project.running(in: server.worktree ?? "").url(port: port ?? Format.mainPort(server, selection.project))
+        return server.url(port: port ?? Format.mainPort(server, selection.project), of: selection.project)
     }
 
     /// Where to find it: its address, or what runs when it has none.
@@ -324,7 +324,7 @@ enum CLI {
         let running = here.servers.first { $0.isUp && $0.runs(selection.target, of: selection.project, among: targets) }
         if let running, !flags.contains("--install") {
             print("● " + tr("\(worktree.name) déjà lancé") + " → " + place(running, selection))
-            return
+            return try await launchCompanions(selection, worktree) { print($0) }
         }
         try await launch(here, worktree, flags)
     }
@@ -376,15 +376,20 @@ enum CLI {
         _ selection: Selection, _ worktree: Worktree, _ flags: Set<String>, tell: (String) -> Void = { print($0) }
     ) async throws {
         let project = selection.project
-        let paths = selection.worktrees.map(\.path)
         try checkObstacles(selection, worktree, flags)
         let reinstalls = flags.contains("--install")
         if !reinstalls, Dependencies.areStale(project, in: worktree.path) {
             note("⚠ " + tr("Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)"))
         }
         try await launch(selection, worktree, reinstall: reinstalls, replaces: true, tell)
+        try await launchCompanions(selection, worktree, tell)
+    }
+
+    /// Those that do not run yet.
+    private static func launchCompanions(_ selection: Selection, _ worktree: Worktree, _ tell: (String) -> Void) async throws {
         guard selection.target == nil else { return }
-        for companion in Launcher.companions(of: project, in: worktree, checkouts: paths) {
+        let paths = selection.worktrees.map(\.path)
+        for companion in Launcher.companions(of: selection.project, in: worktree, checkouts: paths) {
             var one = selection
             one.target = companion
             try await launch(one, worktree, reinstall: false, replaces: false, tell)
@@ -433,7 +438,10 @@ enum CLI {
     }
 
     private static func open(_ selection: Selection) throws {
-        guard let server = selection.servers.first(where: { !$0.ports.isEmpty }), let url = address(server, selection) else {
+        let servers = selection.servers.filter { !$0.ports.isEmpty }
+        // Rather than a database launched along with it.
+        let asked = servers.first { $0.runs(selection.target, of: selection.project, among: Discovery.targets(of: selection.project)) }
+        guard let server = asked ?? servers.first, let url = address(server, selection) else {
             throw LaunchError(message: tr("Aucun serveur lancé. « vigie start » d'abord."))
         }
         print(url.absoluteString)
@@ -463,6 +471,7 @@ enum CLI {
         let model = AppModel()
         model.isMenuOpen = true
         await model.refresh(git: true)
+        await model.loadContainers()
         // Opening the menu has them read: each ends with figures or a problem.
         while Stored.quotaServices.contains(where: { model.quota(of: $0) == nil && model.quotaProblems[$0] == nil }) {
             try await Task.sleep(for: .milliseconds(100))

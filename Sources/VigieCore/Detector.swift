@@ -53,6 +53,11 @@ public enum Detector {
         return agents.contains((proc.args[1] as NSString).lastPathComponent)
     }
 
+    /// Runs containers: what they listen on is held by their engine, elsewhere.
+    static func isContainerClient(_ proc: Proc) -> Bool {
+        ["docker", "docker-compose", "podman", "podman-compose"].contains(proc.name)
+    }
+
     /// Never part of a dev server: agents, terminals, editors, browsers.
     static func isProtected(_ proc: Proc) -> Bool {
         if isAgent(proc) || hosts.contains(proc.name) || browsers.contains(proc.name) { return true }
@@ -101,7 +106,10 @@ public enum Detector {
         }
         // `docker compose up db` does not listen: Docker does, in its place.
         for (pid, server) in found where server.ports.isEmpty {
-            guard let port = snapshot.tree(of: pid).lazy.compactMap({ $0.env[ProcessSnapshot.portMarker] }).first.flatMap({ Int($0) }),
+            let tree = snapshot.tree(of: pid)
+            // Any other command listens by itself: whoever holds its port meanwhile is in its way.
+            guard tree.contains(where: isContainerClient),
+                  let port = tree.lazy.compactMap({ $0.env[ProcessSnapshot.portMarker] }).first.flatMap({ Int($0) }),
                   let holder = snapshot.procs.values.first(where: { $0.ports.contains(port) }),
                   !found.values.contains(where: { $0.ports.contains(port) }) else { continue }
             found[pid]?.ports = [port]

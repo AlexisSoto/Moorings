@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public struct Project: Codable, Identifiable, Hashable, Sendable {
@@ -46,7 +47,7 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
         }
 
         var target: Target {
-            Target(name: name, command: command, ports: port.map { [$0] } ?? [], isWorker: port == nil, isCommand: true)
+            Target(name: name, command: command, ports: port.map { [$0] } ?? [], isCommand: true)
         }
     }
 
@@ -75,17 +76,19 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
 
     public var hasPortPerWorktree: Bool { parallel == true && port != nil }
 
-    /// The project as `checkout` runs it: on its port, with `{port}` in the command and `{worktree}` in the address replaced.
-    public func running(in checkout: String) -> Project {
+    /// The fixed port, as `checkout` gets it.
+    func port(in checkout: String) -> Int? { hasPortPerWorktree && checkout != root ? Self.port(of: checkout) : port }
+
+    /// The project as `checkout` launches it: on its port, which replaces `{port}` in the command.
+    func running(in checkout: String) -> Project {
         var result = self
-        if hasPortPerWorktree, checkout != root { result.port = Self.port(of: checkout) }
+        result.port = port(in: checkout)
         if let port = result.port { result.command = command.replacingOccurrences(of: "{port}", with: String(port)) }
-        result.url = url?.replacingOccurrences(of: "{worktree}", with: Self.hostName(of: checkout))
         return result
     }
 
     /// Those its main server may hold in `checkout`: an agent launching it by hand gets the usual one.
-    public func mainPorts(in checkout: String) -> Set<Int> { Set([port, running(in: checkout).port].compactMap { $0 }) }
+    public func mainPorts(in checkout: String) -> Set<Int> { Set([port, port(in: checkout)].compactMap { $0 }) }
 
     /// Drawn from the path, so that a worktree keeps its address (bookmarks, cookies) with nothing to record. Two of them
     /// getting the same one, about once in 10,000, are served in turn. Below the ports the system hands out.
@@ -103,9 +106,11 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// The custom address is the main server's: a test server on another port has no reason to answer there.
-    public func url(port: Int) -> URL? {
-        let custom = self.port == nil || self.port == port ? url : nil
-        return URL(string: (custom ?? "http://localhost:{port}").replacingOccurrences(of: "{port}", with: String(port)))
+    func url(port: Int, in checkout: String) -> URL? {
+        let custom = self.port == nil || mainPorts(in: checkout).contains(port) ? url : nil
+        return URL(string: (custom ?? "http://localhost:{port}")
+            .replacingOccurrences(of: "{worktree}", with: Self.hostName(of: checkout))
+            .replacingOccurrences(of: "{port}", with: String(port)))
     }
 }
 
@@ -166,7 +171,7 @@ public struct Config: Codable, Hashable, Sendable {
     public mutating func followShared(_ folder: String, command: String? = nil) throws -> Project {
         let real = Paths.real(folder)
         let main = Git.worktrees(of: real).first?.path ?? real
-        guard let settings = try SharedSettings.read(in: main) else {
+        guard let settings = try SharedSettings.read(in: main, for: projects.first { $0.root == main }) else {
             throw LaunchError(message: tr("Pas de \(SharedSettings.fileName) dans \(main)."))
         }
         var project = settings.accepted(by: try follow(folder, command: command ?? settings.command))
@@ -235,6 +240,8 @@ enum Support {
         FileManager.default.contents(atPath: path)
             .flatMap { try? JSONSerialization.jsonObject(with: $0, options: .json5Allowed) } as? [String: Any]
     }
+
+    static func sha256(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
     static func write<T: Encodable>(_ value: T, to file: URL) {
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

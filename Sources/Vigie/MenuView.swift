@@ -729,7 +729,7 @@ struct ServerControls: View {
                 PortButtons(server: server, links: links) { model.url(of: server, port: $0, project: project) }
                     .fixedSize().padding(.trailing, 4)
             }
-            if project.port == nil || !project.mainPorts(in: worktree.path).isDisjoint(with: server.ports) || model.target(of: server, project) != nil {
+            if project.port == nil || server.runs(nil, of: project, among: model.targets[project.path] ?? []) || model.target(of: server, project) != nil {
                 IconButton("arrow.clockwise", "Redémarrer") { model.restart(server, worktree, of: project) }
             }
             IconButton("stop.fill", "Arrêter") { model.stop(server, section: project.path) }

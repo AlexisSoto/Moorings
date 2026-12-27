@@ -6,8 +6,7 @@ final class CodexSessionsTests: XCTestCase {
     private var root = ""
 
     override func setUpWithError() throws {
-        root = NSTemporaryDirectory() + "codex-" + UUID().uuidString
-        try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+        root = try TestFolder.make()
     }
 
     override func tearDown() { try? FileManager.default.removeItem(atPath: root) }
