@@ -16,7 +16,7 @@ enum CLI {
     vigie new [projet][:app] <branche> [--from base] [--start]
     vigie activity [projet] [worktree] [--days jours] [--json]
     vigie discover
-    vigie follow [dossier] [--command commande]
+    vigie follow [dossier] [--command commande] [--shared]
     vigie unfollow [projet]
 
     Sans projet : celui du dossier courant, et son worktree.
@@ -25,6 +25,7 @@ enum CLI {
     start ne relance pas un serveur déjà lancé : il affiche son adresse.
     new crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.
     follow déduit la commande du dépôt ; --command la donne, ou la remplace.
+    --shared   accepte les réglages que le dépôt propose dans .vigie.json ; sans elle, follow les affiche
     --from     d'où part la nouvelle branche ; sinon develop, main ou master
     --start    lance aussi le serveur
     --install  réinstalle les dépendances d'abord
@@ -61,7 +62,7 @@ enum CLI {
                     }
                     command = text
                 } else if arg.hasPrefix("-") {
-                    guard ["--json", "--install", "--force", "--start", "-f"].contains(arg) else {
+                    guard ["--json", "--install", "--force", "--start", "--shared", "-f"].contains(arg) else {
                         throw LaunchError(message: tr("Option inconnue : \(arg)") + "\n\n" + CLI.usage)
                     }
                     flags.insert(arg)
@@ -87,9 +88,13 @@ enum CLI {
             case "activity": try await activity(config, options)
             case "discover": discover(config)
             case "follow":
-                let project = try config.follow(options.names.first ?? ".", command: options.command)
+                let folder = options.names.first ?? "."
+                let project = options.flags.contains("--shared")
+                    ? try config.followShared(folder, command: options.command)
+                    : try config.follow(folder, command: options.command)
                 try config.save()
                 print(tr("+ \(project.name) : \(project.command)") + (project.subfolder.map { " " + tr("(dans \($0))") } ?? ""))
+                tellProposal(for: project)
             case "unfollow":
                 let project = try find(config, options.names).project
                 config.unfollow(project.path)
@@ -103,7 +108,21 @@ enum CLI {
         } catch {
             let hint = error is UnknownCommand ? " " + tr("Donne la commande : vigie follow <dossier> --command \"…\"") : ""
             note("✖ \(error.localizedDescription)\(hint)")
+            if let unknown = error as? UnknownCommand {
+                tellProposal(for: Project(name: unknown.name, path: unknown.folder, command: ""))
+            }
             return 1
+        }
+    }
+
+    /// What the repository proposes is used only when asked for, once it has been seen.
+    private static func tellProposal(for project: Project) {
+        do {
+            guard let settings = try SharedSettings.proposal(for: project) else { return }
+            note(tr("\(SharedSettings.fileName), dans le dépôt, propose ces réglages. Pour les accepter : vigie follow <dossier> --shared"))
+            for change in settings.changes(to: project) { note("  " + tr("\(change.label) : \(change.value)")) }
+        } catch {
+            note(error.localizedDescription)
         }
     }
 

@@ -204,6 +204,9 @@ struct ProjectForm: View {
     /// Tells our own changes from an edit of the file.
     @State private var saved: Project
     @State private var detected: Project?
+    @State private var sharesFile = false
+    /// Why its `.vigie.json` is not proposed.
+    @State private var sharingProblem: String?
 
     init(model: AppModel, project: Project) {
         self.model = model
@@ -310,6 +313,19 @@ struct ProjectForm: View {
             }
             Section {
                 HStack {
+                    if let sharingProblem {
+                        Text(sharingProblem).font(.caption).foregroundStyle(.red)
+                    }
+                    Spacer()
+                    Button(sharesFile ? "Remplacer \(SharedSettings.fileName)…" : "Créer \(SharedSettings.fileName)…", action: share)
+                        .disabled(!draft.isValid)
+                }
+            } header: {
+                Text("Réglages communs")
+                Text("Un fichier du dépôt, à commiter : Vigie propose ces réglages à qui suit le projet, sans rien lancer avant son accord.")
+            }
+            Section {
+                HStack {
                     Button("Revenir aux réglages détectés") { reset() }.disabled(isDetected)
                     Spacer()
                     Button("Ne plus suivre", role: .destructive) { model.unfollow(project.path) }
@@ -320,6 +336,7 @@ struct ProjectForm: View {
         .formStyle(.grouped)
         .navigationTitle(project.name)
         .task(id: project.subfolder) { detected = await detect() }
+        .task(id: project.shared) { readShared() }
         .task(id: draft) {
             // Restarted at each keystroke: saves once typing pauses.
             do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
@@ -359,6 +376,29 @@ struct ProjectForm: View {
 
     private func reset() {
         if let resetDraft { draft = resetDraft }
+    }
+
+    private func readShared() {
+        sharesFile = FileManager.default.fileExists(atPath: project.root + "/" + SharedSettings.fileName)
+        do {
+            _ = try SharedSettings.read(in: project.root)
+            sharingProblem = nil
+        } catch {
+            sharingProblem = error.localizedDescription
+        }
+    }
+
+    private func share() {
+        let alert = NSAlert()
+        alert.messageText = sharesFile
+            ? tr("Remplacer \(SharedSettings.fileName) ?") : tr("Créer \(SharedSettings.fileName) ?")
+        alert.informativeText = tr("Il est écrit dans \(project.root), avec les commandes, les ports, l'adresse et les noms des fichiers partagés de ce projet. Relis-le avant de le commiter : il sera visible de tous ceux qui ont accès au dépôt.")
+        alert.addButton(withTitle: sharesFile ? tr("Remplacer") : tr("Créer"))
+        alert.addButton(withTitle: tr("Annuler"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        save()
+        model.share(saved)
+        readShared()
     }
 
     private func addLink() {

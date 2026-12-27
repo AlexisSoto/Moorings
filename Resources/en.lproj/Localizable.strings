@@ -31,6 +31,7 @@
 "%@ au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement%@\n%@ tokens : %@ lus, %@ écrits\nPlus %@ relus depuis le cache, environ dix fois moins chers\nTemps de travail des agents : %@, pauses de plus de 10 min exclues" = "%@ at public API prices: a measure, not your bill if you have a subscription%@\n%@ tokens: %@ read, %@ written\nPlus %@ read again from the cache, about ten times cheaper\nAgents' working time: %@, without breaks of more than 10 min";
 
 /* AppModel */
+"Son %@ propose cette commande. Lis-la avant d'accepter : elle est lancée à la racine de chaque worktree." = "Its %@ proposes this command. Read it before accepting: it is run at the root of each worktree.";
 "Config illisible : %@" = "Unreadable config: %@";
 "« %@ » a fini" = "“%@” is done";
 "« %@ » attend ta permission" = "“%@” needs your permission";
@@ -63,7 +64,8 @@
 "Ouverture au login : %@" = "Open at login: %@";
 
 /* CLI */
-"vigie list [--json]\nvigie start [projet][:app] [worktree] [--install] [--force]\nvigie restart [projet][:app] [worktree] [--force]\nvigie stop [projet][:app] [worktree]\nvigie open [projet][:app] [worktree]\nvigie logs [projet][:app] [worktree] [-f] [-n lignes]\nvigie new [projet][:app] <branche> [--from base] [--start]\nvigie activity [projet] [worktree] [--days jours] [--json]\nvigie discover\nvigie follow [dossier] [--command commande]\nvigie unfollow [projet]\n\nSans projet : celui du dossier courant, et son worktree.\nactivity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de\nl'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.\nstart ne relance pas un serveur déjà lancé : il affiche son adresse.\nnew crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.\nfollow déduit la commande du dépôt ; --command la donne, ou la remplace.\n--from     d'où part la nouvelle branche ; sinon develop, main ou master\n--start    lance aussi le serveur\n--install  réinstalle les dépendances d'abord\n--force    remplace aussi le serveur d'un agent encore actif" = "vigie list [--json]\nvigie start [project][:app] [worktree] [--install] [--force]\nvigie restart [project][:app] [worktree] [--force]\nvigie stop [project][:app] [worktree]\nvigie open [project][:app] [worktree]\nvigie logs [project][:app] [worktree] [-f] [-n lines]\nvigie new [project][:app] <branch> [--from base] [--start]\nvigie activity [project] [worktree] [--days days] [--json]\nvigie discover\nvigie follow [folder] [--command command]\nvigie unfollow [project]\n\nWithout a project: the one of the current folder, and its worktree.\nactivity, without a project: all of them. What agents did per feature (sessions, time, tokens, cost at API\nprices), PRs and MRs with their CI, worktrees to clean up, running agents. --days 7: the last 7 days only.\nstart does not relaunch a server that is already running: it prints its address.\nnew creates a worktree on a branch, new or existing, with the shared files, and prints its folder.\nfollow works out the command from the repository; --command gives it, or replaces it.\n--from     where the new branch starts from; otherwise develop, main or master\n--start    also starts the server\n--install  reinstalls the dependencies first\n--force    also replaces the server of an agent that is still active";
+"%@, dans le dépôt, propose ces réglages. Pour les accepter : vigie follow <dossier> --shared" = "%@, in the repository, proposes these settings. To accept them: vigie follow <folder> --shared";
+"vigie list [--json]\nvigie start [projet][:app] [worktree] [--install] [--force]\nvigie restart [projet][:app] [worktree] [--force]\nvigie stop [projet][:app] [worktree]\nvigie open [projet][:app] [worktree]\nvigie logs [projet][:app] [worktree] [-f] [-n lignes]\nvigie new [projet][:app] <branche> [--from base] [--start]\nvigie activity [projet] [worktree] [--days jours] [--json]\nvigie discover\nvigie follow [dossier] [--command commande] [--shared]\nvigie unfollow [projet]\n\nSans projet : celui du dossier courant, et son worktree.\nactivity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de\nl'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.\nstart ne relance pas un serveur déjà lancé : il affiche son adresse.\nnew crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.\nfollow déduit la commande du dépôt ; --command la donne, ou la remplace.\n--shared   accepte les réglages que le dépôt propose dans .vigie.json ; sans elle, follow les affiche\n--from     d'où part la nouvelle branche ; sinon develop, main ou master\n--start    lance aussi le serveur\n--install  réinstalle les dépendances d'abord\n--force    remplace aussi le serveur d'un agent encore actif" = "vigie list [--json]\nvigie start [project][:app] [worktree] [--install] [--force]\nvigie restart [project][:app] [worktree] [--force]\nvigie stop [project][:app] [worktree]\nvigie open [project][:app] [worktree]\nvigie logs [project][:app] [worktree] [-f] [-n lines]\nvigie new [project][:app] <branch> [--from base] [--start]\nvigie activity [project] [worktree] [--days days] [--json]\nvigie discover\nvigie follow [folder] [--command command] [--shared]\nvigie unfollow [project]\n\nWithout a project: the one of the current folder, and its worktree.\nactivity, without a project: all of them. What agents did per feature (sessions, time, tokens, cost at API\nprices), PRs and MRs with their CI, worktrees to clean up, running agents. --days 7: the last 7 days only.\nstart does not relaunch a server that is already running: it prints its address.\nnew creates a worktree on a branch, new or existing, with the shared files, and prints its folder.\nfollow works out the command from the repository; --command gives it, or replaces it.\n--shared   accepts the settings the repository proposes in .vigie.json; without it, follow prints them\n--from     where the new branch starts from; otherwise develop, main or master\n--start    also starts the server\n--install  reinstalls the dependencies first\n--force    also replaces the server of an agent that is still active";
 "-n attend un nombre de lignes" = "-n expects a number of lines";
 "--days attend un nombre de jours" = "--days expects a number of days";
 "--from attend une branche" = "--from expects a branch";
@@ -119,6 +121,7 @@
 "à régler : %@" = "to sort out: %@";
 
 /* Config */
+"Pas de %@ dans %@." = "No %@ in %@.";
 "Rien dans « %@ » ne dit comment le lancer." = "Nothing in “%@” tells how to start it.";
 "« %@ » est déjà suivi, lancé dans %@. Pour lancer %@ à la place, change le sous-dossier dans ses réglages." = "“%@” is already followed, started in %@. To start %@ instead, change the subfolder in its settings.";
 "« %@ » n'est pas un dossier lisible." = "“%@” is not a readable folder.";
@@ -198,6 +201,9 @@
 "« %@ » manque dans %@ et n'y est pas ignoré par git : lien non créé pour qu'un agent ne le commite pas. Mets la branche à jour ou ajoute-le à .git/info/exclude." = "“%@” is missing from %@ and git does not ignore it there: not linked, so that no agent commits it. Update the branch or add it to .git/info/exclude.";
 
 /* MenuView */
+"%@, dans le dépôt, propose ces réglages. Une commande acceptée pourra être lancée sur ce Mac." = "%@, in the repository, proposes these settings. A command you accept can then be run on this Mac.";
+"Ignorer" = "Ignore";
+"Utiliser" = "Use";
 "1 serveur tournait avant le redémarrage du Mac" = "1 server was running before the Mac restarted";
 "%lld serveurs tournaient avant le redémarrage du Mac" = "%lld servers were running before the Mac restarted";
 "1 serveur laissé par un agent terminé" = "1 server left by an agent that is done";
@@ -320,6 +326,15 @@
 "travaille" = "working";
 
 /* SettingsView */
+"Créer" = "Create";
+"Remplacer" = "Replace";
+"Réglages communs" = "Shared settings";
+"Un fichier du dépôt, à commiter : Vigie propose ces réglages à qui suit le projet, sans rien lancer avant son accord." = "A file of the repository, to be committed: Vigie proposes these settings to whoever follows the project, and runs nothing before they agree.";
+"Remplacer %@…" = "Replace %@…";
+"Créer %@…" = "Create %@…";
+"Remplacer %@ ?" = "Replace %@?";
+"Créer %@ ?" = "Create %@?";
+"Il est écrit dans %@, avec les commandes, les ports, l'adresse et les noms des fichiers partagés de ce projet. Relis-le avant de le commiter : il sera visible de tous ceux qui ont accès au dépôt." = "It is written in %@, with the commands, ports, address and shared file names of this project. Read it before committing it: everyone with access to the repository will see it.";
 "Général" = "General";
 "Projets" = "Projects";
 "Plus suivis" = "No longer followed";
@@ -396,6 +411,16 @@
 "Supprimer le raccourci" = "Delete the shortcut";
 "Tape le raccourci…" = "Type the shortcut…";
 "Aucun" = "None";
+
+/* SharedSettings */
+"%@ n'est pas un fichier lisible." = "%@ is not a readable file.";
+"%@ n'a pas le format attendu." = "%@ does not have the expected format.";
+"un texte est trop long, ou contient des retours à la ligne ou des caractères invisibles." = "a text is too long, or contains line breaks or invisible characters.";
+"« %@ » n'est pas un fichier du dépôt." = "“%@” is not a file of the repository.";
+"une commande n'a pas de nom." = "a command has no name.";
+"Commande « %@ »" = "Command “%@”";
+"avec le projet" = "with the project";
+"port %@" = "port %@";
 
 /* Stored */
 "Moyenne des deux" = "Average of both";

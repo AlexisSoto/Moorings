@@ -24,6 +24,8 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     public var folders: [String]?
     /// What else it takes to work on it (a worker, a database), each launched on its own or along with `command`.
     public var commands: [Command]?
+    /// Which `.vigie.json` its user accepted or ignored (see `SharedSettings`).
+    public var shared: String?
     /// No longer followed; kept so that following it again restores its settings.
     public var hidden: Bool?
 
@@ -128,6 +130,25 @@ public struct Config: Codable, Hashable, Sendable {
         return project
     }
 
+    /// Same, with what the `.vigie.json` of the repository proposes. To be called only when the user asked for it.
+    @discardableResult
+    public mutating func followShared(_ folder: String, command: String? = nil) throws -> Project {
+        let real = Paths.real(folder)
+        let main = Git.worktrees(of: real).first?.path ?? real
+        guard let settings = try SharedSettings.read(in: main) else {
+            throw LaunchError(message: tr("Pas de \(SharedSettings.fileName) dans \(main)."))
+        }
+        var project = settings.accepted(by: try follow(folder, command: command ?? settings.command))
+        project.command = command ?? project.command
+        replace(project)
+        return project
+    }
+
+    public mutating func replace(_ project: Project) {
+        guard let index = projects.firstIndex(where: { $0.path == project.path }) else { return }
+        projects[index] = project
+    }
+
     public mutating func unfollow(_ path: String) {
         guard let index = projects.firstIndex(where: { $0.root == Paths.real(path) }) else { return }
         projects[index].hidden = true
@@ -206,6 +227,11 @@ public enum Paths {
     /// Among `items`, the one whose folder holds `path`. Agent worktrees live inside the main checkout: the deepest wins.
     public static func deepest<Item>(_ items: [Item], holding path: String, folder: (Item) -> String) -> Item? {
         items.filter { contains(folder($0), path) }.max { folder($0).count < folder($1).count }
+    }
+
+    /// Whether `path`, relative to a checkout, stays below it.
+    static func staysInside(_ path: String) -> Bool {
+        !path.isEmpty && !path.hasPrefix("/") && !path.hasPrefix("~") && !path.split(separator: "/").contains("..")
     }
 
     /// `folder` and the ones above it, up to `top`.

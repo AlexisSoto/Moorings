@@ -51,8 +51,8 @@ public struct ProjectDraft: Hashable, Sendable {
     public var nameError: String? { name.trimmed.isEmpty ? tr("Le nom est obligatoire.") : nil }
     public var subfolderError: String? {
         // It has to exist in every worktree.
-        subfolder.trimmed.hasPrefix("/") || subfolder.trimmed.hasPrefix("~") || subfolder.split(separator: "/").contains("..")
-            ? tr("Un dossier du dépôt, par exemple apps/web.") : nil
+        subfolder.trimmed.isEmpty || Paths.staysInside(subfolder.trimmed)
+            ? nil : tr("Un dossier du dépôt, par exemple apps/web.")
     }
     public var commandError: String? { command.trimmed.isEmpty ? tr("La commande est obligatoire.") : nil }
     public var portError: String? {
@@ -78,9 +78,11 @@ public struct ProjectDraft: Hashable, Sendable {
         if command.command.trimmed.isEmpty { return tr("La commande est obligatoire.") }
         return command.port.trimmed.isEmpty || Self.port(command.port) != nil ? nil : tr("Un port entre 1 et 65535.")
     }
-    public var isValid: Bool {
-        ([nameError, subfolderError, commandError, portError, portsError, urlError] + commands.map(error)).allSatisfy { $0 == nil }
+    /// The first thing wrong with it.
+    var problem: String? {
+        ([nameError, subfolderError, commandError, portError, portsError, urlError] + commands.map(error)).compactMap { $0 }.first
     }
+    public var isValid: Bool { problem == nil }
 
     /// `project` with the typed settings; nil while one of them is invalid.
     public func applied(to project: Project) -> Project? {

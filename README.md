@@ -104,6 +104,7 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | `links` | Fichiers ignorés par git, liés depuis le checkout principal s'ils manquent (`.env`, `certs`). |
 | `install` | Lancé une fois par worktree (si `node_modules`, `vendor`, `.venv`… manque), puis sur demande si le lockfile a changé. |
 | `commands` | Autres commandes du projet, lancées une par une ou avec lui (voir [Plusieurs commandes](#plusieurs-commandes)). |
+| `shared` | Version de `.vigie.json` déjà acceptée ou ignorée, écrit par Vigie (voir [Réglages communs](#réglages-communs)). |
 | `folders` | Autres dossiers du même produit (back dans un dépôt séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet. |
 | `hidden` | Projet qui n'est plus suivi. |
 | `scanRoots` | Dossiers où chercher les projets à suivre. Les serveurs trouvés sous ces dossiers apparaissent dans « Autres serveurs ». |
@@ -149,12 +150,33 @@ Un worker, une base de données, un second serveur : **Réglages → Autres comm
 - `together` : lancée et arrêtée avec le projet, et déplacée avec lui quand on bascule. Si son port est déjà tenu par un serveur du projet, celui-ci est gardé.
 - Une commande qui porte le nom d'une app du monorepo la remplace.
 
+## Réglages communs
+
+Un dépôt peut dire lui-même comment on y travaille, dans un `.vigie.json` commité à sa racine :
+
+```json
+{
+  "command": "pnpm dev",
+  "install": "pnpm install",
+  "port": 5173,
+  "links": [".env"],
+  "commands": [{ "name": "worker", "command": "pnpm worker", "together": true }]
+}
+```
+
+- Champs possibles, tous facultatifs : `command`, `subfolder`, `install`, `port`, `ports`, `url`, `links` et `commands`, avec le même sens que dans la config. **Réglages → Réglages communs** l'écrit à partir des tiens ; à toi de le relire et de le commiter.
+- Ce n'est qu'une proposition. Vigie montre dans le menu tout ce qui changerait, commandes en entier, et n'utilise rien avant **Utiliser**. **Ignorer** garde tes réglages. Si le fichier change, la question est reposée.
+- Ce que le fichier ne mentionne pas reste comme tu l'as réglé.
+- Un fichier est refusé si un chemin sort du dépôt, ou si un texte contient un retour à la ligne ou un caractère invisible. La raison est affichée dans les réglages du projet.
+- Dans un terminal, `vigie follow` affiche la proposition et `vigie follow --shared` l'accepte.
+
 ## Garanties pour les agents
 
 - Aucun `checkout`, `stash` ou suppression de branche. Deux écritures git, sans `--force` et seulement à ta demande : `git worktree add`, avec la nouvelle branche si elle n'existe pas, et `git worktree remove`, après confirmation. Aucun `fetch`. Lectures avec `GIT_OPTIONAL_LOCKS=0` : pas d'`index.lock` posé pendant un commit d'agent.
 - Un arrêt vise l'arbre exact du serveur (pid + heure de démarrage), jamais un groupe de processus : les agents partagent celui de VS Code.
 - Basculer n'arrête que les serveurs du même projet qui tiennent les ports à reprendre. Les autres serveurs d'agents restent en place.
 - Confirmation demandée si le serveur a été lancé par une session Claude encore active.
+- Aucune commande d'un `.vigie.json` n'est lancée avant que tu l'aies acceptée.
 - Un lien (`.env`…) n'est jamais créé si git ne l'ignore pas dans ce worktree.
 
 ## Terminal
@@ -168,7 +190,7 @@ vigie open [projet][:app] [worktree]
 vigie logs [projet][:app] [worktree] [-f] [-n lignes]
 vigie new [projet][:app] <branche> [--from base] [--start]
 vigie discover                           # projets trouvés, ✓ = suivi
-vigie follow [dossier] [--command commande]
+vigie follow [dossier] [--command commande] [--shared]
 vigie unfollow [projet]
 vigie activity [projet] [worktree] [--days jours] [--json]
 ```

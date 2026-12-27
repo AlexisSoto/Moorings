@@ -293,6 +293,7 @@ struct ProjectSection: View {
         // An empty stack would still take its spacing.
         let creation = AppModel.creationKey(project)
         let hasMore = isExpanded || model.errors[creation] != nil || !attached.isEmpty || model.confirmations[project.path] != nil
+            || model.proposals[project.path] != nil
             || (solo == nil ? !active.isEmpty : model.errors[solo!.path] != nil || server.map { Format.links($0).count > 1 } ?? false)
 
         VStack(alignment: .leading, spacing: 8) {
@@ -301,6 +302,9 @@ struct ProjectSection: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let confirmation = model.confirmations[project.path] {
                         ConfirmationBox(confirmation: confirmation) { model.confirmations[project.path] = nil }
+                    }
+                    if let settings = model.proposals[project.path] {
+                        ProposalBox(changes: settings.changes(to: project)) { model.answer(settings, of: project, accepts: $0) }
                     }
                     // Of a worktree that could not be created, once its page is closed.
                     if let error = model.errors[creation] { ErrorBox(text: error, dismiss: { model.errors[creation] = nil }) }
@@ -1283,6 +1287,35 @@ struct ConfirmationBox: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .tinted(.orange, 0.14)
+    }
+}
+
+/// What a repository proposes, in full: accepting it lets Vigie run these commands.
+struct ProposalBox: View {
+    let changes: [SharedSettings.Change]
+    let answer: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(SharedSettings.fileName), dans le dépôt, propose ces réglages. Une commande acceptée pourra être lancée sur ce Mac.")
+                .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+            ForEach(changes, id: \.self) { change in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(change.label).font(.rowDetail).foregroundStyle(.secondary)
+                    Text(change.value).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("Ignorer") { answer(false) }
+                Button("Utiliser") { answer(true) }
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .tinted(.accentColor, 0.1)
     }
 }
 

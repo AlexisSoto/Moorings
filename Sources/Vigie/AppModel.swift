@@ -56,6 +56,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var requestProblems: [String: String] = [:]
     /// Project path → apps that can be launched on their own.
     @Published private(set) var targets: [String: [Target]] = [:]
+    /// Project path → what its `.vigie.json` proposes, waiting for an answer.
+    @Published private(set) var proposals: [String: SharedSettings] = [:]
     @Published private(set) var servers: [DevServer] = []
     /// By project path, read when a worktree is about to be added.
     @Published private(set) var branches: [String: BranchList] = [:]
@@ -166,9 +168,15 @@ final class AppModel: ObservableObject {
             let (annexes, known) = await Task.detached { Annex.all(of: checkouts) }.value
             publish(annexes, to: \.annexes)
             self.known = known
-            publish(await Task.detached {
-                Dictionary(projects.map { ($0.path, Discovery.targets(of: $0)) }) { first, _ in first }
-            }.value, to: \.targets)
+            let (targets, proposals) = await Task.detached {
+                (Dictionary(projects.map { ($0.path, Discovery.targets(of: $0)) }) { first, _ in first },
+                 // One that cannot be used is told in the settings of the project.
+                 Dictionary(projects.compactMap { project in
+                     (try? SharedSettings.proposal(for: project)).map { (project.path, $0) }
+                 }) { first, _ in first })
+            }.value
+            publish(targets, to: \.targets)
+            publish(proposals, to: \.proposals)
         }
         let paths = projects.flatMap { (worktrees[$0.path] ?? []).map(\.path) + (annexes[$0.path] ?? []).map(\.path) }
         let roots = config.scanRoots
@@ -840,13 +848,17 @@ final class AppModel: ObservableObject {
     }
 
     private func askCommand(_ unknown: UnknownCommand) -> String? {
+        let proposed = (try? SharedSettings.read(in: unknown.folder))?.command
         let alert = NSAlert()
         alert.messageText = tr("Comment lancer « \(unknown.name) » ?")
-        alert.informativeText = tr("Rien dans le dépôt ne le dit. La commande est lancée à la racine de chaque worktree ; elle se change dans les réglages.")
+        alert.informativeText = proposed == nil
+            ? tr("Rien dans le dépôt ne le dit. La commande est lancée à la racine de chaque worktree ; elle se change dans les réglages.")
+            : tr("Son \(SharedSettings.fileName) propose cette commande. Lis-la avant d'accepter : elle est lancée à la racine de chaque worktree.")
         alert.addButton(withTitle: tr("Suivre"))
         alert.addButton(withTitle: tr("Annuler"))
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
         field.placeholderString = "go run ."
+        field.stringValue = proposed ?? ""
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
         NSApp.activate(ignoringOtherApps: true)
@@ -887,10 +899,26 @@ final class AppModel: ObservableObject {
     }
 
     func update(_ project: Project) {
+        edit { $0.replace(project) }
+    }
+
+    /// `settings` are the ones that were on screen: the file may have changed since.
+    func answer(_ settings: SharedSettings, of project: Project, accepts: Bool) {
+        proposals[project.path] = nil
         edit { config in
-            guard let index = config.projects.firstIndex(where: { $0.path == project.path }) else { return }
-            config.projects[index] = project
+            guard let current = config.projects.first(where: { $0.path == project.path }) else { return }
+            config.replace(accepts ? settings.accepted(by: current) : settings.ignored(by: current))
         }
+    }
+
+    /// Writes the settings of `project` in its repository, for the others who work on it.
+    func share(_ project: Project) {
+        let settings = SharedSettings(project)
+        do { try settings.write(in: project.root) } catch {
+            configError = error.localizedDescription
+            return
+        }
+        update(settings.ignored(by: project))
     }
 
     func setScanRoots(_ roots: [String]) {

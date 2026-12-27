@@ -170,7 +170,7 @@ public enum Launcher {
         let files = FileManager.default
         let main = project.root
         guard worktree.path != main else { return }
-        for link in project.links ?? [] {
+        for link in (project.links ?? []).filter(Paths.staysInside) {
             let source = main + "/" + link
             let target = worktree.path + "/" + link
             // attributesOfItem does not follow links: a dangling one counts as present and is not replaced.
