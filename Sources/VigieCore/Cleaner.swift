@@ -35,12 +35,13 @@ public enum Cleaner {
         var blockers: [String] = []
         let path = worktree.path
         func list(_ files: [String]) -> String {
-            files.prefix(4).joined(separator: ", ") + (files.count > 4 ? " et \(files.count - 4) de plus" : "")
+            let names = files.prefix(4).joined(separator: ", ")
+            return files.count > 4 ? tr("\(names) et \(files.count - 4) de plus") : names
         }
 
         let agents = snapshot.procs.values.filter(Detector.isAgent).map(\.cwd) + live.map(\.cwd)
-        if agents.contains(where: { Paths.contains(path, $0) }) { blockers.append("Un agent y travaille") }
-        if !Detector.servers(in: snapshot, worktrees: [path], scanRoots: []).isEmpty { blockers.append("Un serveur y tourne") }
+        if agents.contains(where: { Paths.contains(path, $0) }) { blockers.append(tr("Un agent y travaille")) }
+        if !Detector.servers(in: snapshot, worktrees: [path], scanRoots: []).isEmpty { blockers.append(tr("Un serveur y tourne")) }
 
         let folder = Git.run(["rev-parse", "--absolute-git-dir"], in: path)
         // Explicit options: the user's configuration may hide untracked files.
@@ -51,26 +52,26 @@ public enum Cleaner {
         let holders = Git.run(["for-each-ref", "--count=1", "--format=%(refname)", "--contains", "HEAD"], in: path)
         let commits = Git.run(["rev-list", "--count", "HEAD", "--not", "--remotes"], in: path)
         guard !worktree.isMain, [folder, status, ignored, flags, holders, commits].allSatisfy({ $0.status == 0 }) else {
-            return Cleanup(worktree: worktree, blockers: blockers + ["Son état git est illisible"], localCommits: 0)
+            return Cleanup(worktree: worktree, blockers: blockers + [tr("Son état git est illisible")], localCommits: 0)
         }
 
         let state = folder.output.trimmingCharacters(in: .newlines)
         let files = FileManager.default
-        if files.fileExists(atPath: state + "/locked") { blockers.append("Verrouillé (git worktree lock)") }
+        if files.fileExists(atPath: state + "/locked") { blockers.append(tr("Verrouillé (git worktree lock)")) }
         if ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"]
             .contains(where: { files.fileExists(atPath: state + "/" + $0) }) {
-            blockers.append("Une opération git y est en cours (rebase, merge…)")
+            blockers.append(tr("Une opération git y est en cours (rebase, merge…)"))
         }
         let changes = status.output.split(separator: "\0").map { String($0.dropFirst(3)) }
-        if !changes.isEmpty { blockers.append("Non commité : " + list(changes)) }
+        if !changes.isEmpty { blockers.append(tr("Non commité : \(list(changes))")) }
         // Lowercase: assume-unchanged, S: skip-worktree. Their changes do not show in `git status`.
         let hidden = flags.output.split(separator: "\0").filter { $0.first == "S" || $0.first?.isLowercase == true }
             .map { String($0.dropFirst(2)) }.filter { files.fileExists(atPath: path + "/" + $0) }
-        if !hidden.isEmpty { blockers.append("Modifications masquées à git : " + list(hidden)) }
+        if !hidden.isEmpty { blockers.append(tr("Modifications masquées à git : \(list(hidden))")) }
         let lost = ignored.output.split(separator: "\0").map { $0.hasSuffix("/") ? String($0.dropLast()) : String($0) }
             .filter { !isGenerated($0) && !isSpare($0, in: path, main: main) }
-        if !lost.isEmpty { blockers.append("Ignoré par git, sans copie identique dans le checkout principal : " + list(lost)) }
-        if holders.output.isEmpty { blockers.append("Ses commits ne sont dans aucune branche") }
+        if !lost.isEmpty { blockers.append(tr("Ignoré par git, sans copie identique dans le checkout principal : \(list(lost))")) }
+        if holders.output.isEmpty { blockers.append(tr("Ses commits ne sont dans aucune branche")) }
         return Cleanup(
             worktree: worktree, blockers: blockers,
             localCommits: Int(commits.output.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0)
@@ -90,11 +91,11 @@ public enum Cleaner {
         let snapshot = ProcessSnapshot.current()
         let cleanup = inspect(worktree, main: main, snapshot: snapshot, live: LiveSession.all(in: snapshot))
         guard cleanup.isSafe else {
-            throw LaunchError(message: "« \(worktree.name) » conservé.\n" + cleanup.blockers.joined(separator: "\n"))
+            throw LaunchError(message: tr("« \(worktree.name) » conservé.") + "\n" + cleanup.blockers.joined(separator: "\n"))
         }
         let result = Git.run(["worktree", "remove", worktree.path], in: main, withErrors: true, timeout: nil)
         guard result.status == 0 else {
-            throw LaunchError(message: "git n'a pas supprimé « \(worktree.name) ».\n" + result.output.trimmingCharacters(in: .newlines))
+            throw LaunchError(message: tr("git n'a pas supprimé « \(worktree.name) ».") + "\n" + result.output.trimmingCharacters(in: .newlines))
         }
     }
 
@@ -103,25 +104,25 @@ public enum Cleaner {
         let list = cleanups.map { cleanup in
             let worktree = cleanup.worktree
             let outcome = switch worktree.outcome {
-            case .merged(let base): "fusionnée dans \(base)"
-            case .remoteDeleted: "branche distante supprimée, sans doute fusionnée : à vérifier"
-            case nil: "pas fusionnée"
+            case .merged(let base): tr("fusionnée dans \(base)")
+            case .remoteDeleted: tr("branche distante supprimée, sans doute fusionnée : à vérifier")
+            case nil: tr("pas fusionnée")
             }
-            var lines = ["- `\(worktree.path)`", "  - branche `\(worktree.branch)` : \(outcome)"]
+            var lines = ["- `\(worktree.path)`", "  - " + tr("branche `\(worktree.branch)` : \(outcome)")]
             if let request = worktree.request {
                 let state = switch request.state {
-                case .open: "ouverte"
-                case .draft: "en brouillon"
-                case .merged: "fusionnée dans \(request.base)"
-                case .closed: "fermée sans fusion"
+                case .open: tr("ouverte")
+                case .draft: tr("en brouillon")
+                case .merged: tr("fusionnée dans \(request.base)")
+                case .closed: tr("fermée sans fusion")
                 }
-                lines.append("  - \(request.label) \(state) : \(request.url)")
+                lines.append("  - " + tr("\(request.label) \(state) : \(request.url)"))
             }
-            if cleanup.localCommits > 0 { lines.append("  - \(cleanup.localCommits) commit(s) absents de tout dépôt distant") }
-            lines += cleanup.blockers.isEmpty ? ["  - rien à perdre d'après Vigie"] : cleanup.blockers.map { "  - à régler : \($0)" }
+            if cleanup.localCommits > 0 { lines.append("  - " + tr(cleanup.localCommits, one: "1 commit absent de tout dépôt distant", many: "\(cleanup.localCommits) commits absents de tout dépôt distant")) }
+            lines += cleanup.blockers.isEmpty ? ["  - " + tr("rien à perdre d'après Vigie")] : cleanup.blockers.map { "  - " + tr("à régler : \($0)") }
             return lines.joined(separator: "\n")
         }
-        return """
+        return tr("""
         Nettoie ces worktrees du projet \(project.name) sans perdre aucune donnée. Checkout principal : `\(project.root)`.
 
         \(list.joined(separator: "\n"))
@@ -134,6 +135,6 @@ public enum Cleaner {
 
         Interdits : `--force`, `rm -rf`, `git clean`, `git reset --hard`, `git checkout -- .`, `git stash drop`, `git branch -D`, et tout push.
         Garde les branches. À la fin, résume ce qui a été supprimé, ce qui a été conservé et pourquoi, et liste les branches fusionnées que je pourrais supprimer avec `git branch -d`.
-        """
+        """)
     }
 }

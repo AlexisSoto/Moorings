@@ -14,17 +14,17 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         center.delegate = self
         center.setNotificationCategories([
             UNNotificationCategory(
-                identifier: "ready", actions: [UNNotificationAction(identifier: "open", title: "Ouvrir")],
+                identifier: "ready", actions: [UNNotificationAction(identifier: "open", title: tr("Ouvrir"))],
                 intentIdentifiers: []),
             UNNotificationCategory(
                 identifier: "crashed",
                 actions: [
-                    UNNotificationAction(identifier: "log", title: "Voir les logs"),
-                    UNNotificationAction(identifier: "relaunch", title: "Relancer")
+                    UNNotificationAction(identifier: "log", title: tr("Voir les logs")),
+                    UNNotificationAction(identifier: "relaunch", title: tr("Relancer"))
                 ],
                 intentIdentifiers: []),
             UNNotificationCategory(
-                identifier: "agent", actions: [UNNotificationAction(identifier: "show", title: "Y aller")], intentIdentifiers: [])
+                identifier: "agent", actions: [UNNotificationAction(identifier: "show", title: tr("Y aller"))], intentIdentifiers: [])
         ])
     }
 
@@ -58,11 +58,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private static func id(_ agent: String) -> String { "agent@" + agent }
 
     func ready(_ launch: AppModel.Launch, title: String, worktree: String, url: URL) {
-        send("ready", launch, title: "\(title) est prêt", body: "\(worktree) sur \(url.absoluteString)", url: url)
+        send("ready", launch, title: tr("\(title) est prêt"), body: tr("\(worktree) sur \(url.absoluteString)"), url: url)
     }
 
     func crashed(_ launch: AppModel.Launch, title: String, detail: String) {
-        send("crashed", launch, title: "\(title) a planté", body: detail, sound: .default)
+        send("crashed", launch, title: tr("\(title) a planté"), body: detail, sound: .default)
     }
 
     private func send(

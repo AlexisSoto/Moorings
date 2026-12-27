@@ -74,7 +74,7 @@ public enum Git {
     static func parseWorktrees(_ output: String) -> [Worktree] {
         output.components(separatedBy: "\n\n").enumerated().compactMap { index, block in
             var path: String?
-            var branch = "HEAD détachée"
+            var branch = tr("HEAD détachée")
             for line in block.split(separator: "\n") {
                 if line.hasPrefix("worktree ") { path = String(line.dropFirst("worktree ".count)) }
                 if line.hasPrefix("branch refs/heads/") { branch = String(line.dropFirst("branch refs/heads/".count)) }

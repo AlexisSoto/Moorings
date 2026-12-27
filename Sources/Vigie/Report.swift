@@ -111,10 +111,10 @@ extension CLI {
         if let name = options.names.first {
             wanted = checkouts.filter { $0.project.name.lowercased() == name.lowercased() }
             guard let found = wanted.first else {
-                throw LaunchError(message: "Projet inconnu. Disponibles : \(checkouts.map(\.project.name).joined(separator: ", "))")
+                throw LaunchError(message: tr("Projet inconnu. Disponibles : \(checkouts.map(\.project.name).joined(separator: ", "))"))
             }
             if let worktree = options.names.dropFirst().first, !found.worktrees.contains(where: { $0.name == worktree }) {
-                throw LaunchError(message: "Worktree inconnu. Disponibles : \(found.worktrees.map(\.name).joined(separator: ", "))")
+                throw LaunchError(message: tr("Worktree inconnu. Disponibles : \(found.worktrees.map(\.name).joined(separator: ", "))"))
             }
         }
         let (annexes, known) = Annex.all(of: checkouts)
@@ -214,12 +214,12 @@ extension CLI {
             if !feature.sessions.isEmpty {
                 parts += [
                     Format.money(feature.cost), Format.tokens(feature.tokens.total), Format.duration(feature.seconds),
-                    Format.count(feature.sessions.count, "session")
+                    Format.sessions(feature.sessions.count)
                 ]
             }
             parts += feature.requests.map(Format.state)
             if let outcome = feature.worktree?.outcome { parts.append(Format.outcome(outcome)) }
-            if feature.isActive { parts.append(feature.isWorking ? "agent actif" : "agent en attente") }
+            if feature.isActive { parts.append(feature.isWorking ? tr("agent actif") : tr("agent en attente")) }
             print("  \(feature.worktree == nil ? "○" : "●") \(feature.name)  \(parts.joined(separator: " · "))")
         }
         for problem in entry.requestProblems { print("  ⚠ \(problem)") }
@@ -227,11 +227,11 @@ extension CLI {
 
     private static func show(_ agents: [Report.Agent]) {
         guard !agents.isEmpty else { return }
-        print("Agents ouverts")
+        print(tr("Agents ouverts"))
         for agent in agents {
             let place = agent.project.map { $0 + (agent.feature.map { " · " + $0 } ?? "") } ?? (agent.folder as NSString).lastPathComponent
-            let state = agent.state == "working" ? "travaille" : "t'attend"
-            print("  \(agent.state == "working" ? "●" : "○") \(agent.title)  (\(place))  \(state)\(agent.since.map { " depuis " + Format.uptime(since: $0) } ?? "")")
+            let state = agent.state == "working" ? tr("travaille") : tr("t'attend")
+            print("  \(agent.state == "working" ? "●" : "○") \(agent.title)  (\(place))  \(state)\(agent.since.map { " " + tr("depuis \(Format.uptime(since: $0))") } ?? "")")
         }
     }
 }

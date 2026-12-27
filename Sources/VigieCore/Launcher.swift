@@ -73,9 +73,9 @@ public enum Launcher {
     public static func failure(code: Int32, _ project: Project, target: Target?, worktree: String) -> String {
         let needed = target.map { Set($0.ports) } ?? Set([project.port].compactMap { $0 })
         let holders = ProcessSnapshot.current().procs.values.filter { !needed.isDisjoint(with: $0.ports) }.map {
-            "Port \($0.ports.filter(needed.contains).map(String.init).joined(separator: ", ")) déjà pris par « \(($0.cwd as NSString).lastPathComponent) » (\($0.name), pid \($0.pid))."
+            tr("Port \($0.ports.filter(needed.contains).map(String.init).joined(separator: ", ")) déjà pris par « \(($0.cwd as NSString).lastPathComponent) » (\($0.name), pid \(String($0.pid))).")
         }
-        return (["Arrêté (code \(code))."] + holders + [lastLogLines(for: worktree, target: target?.name)])
+        return ([tr("Arrêté (code \(code)).")] + holders + [lastLogLines(for: worktree, target: target?.name)])
             .filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
@@ -143,7 +143,7 @@ public enum Launcher {
                   files.fileExists(atPath: (target as NSString).deletingLastPathComponent) else { continue }
             // An untracked link would end up in an agent's `git add -A`.
             guard Git.isIgnored(link, in: worktree.path) else {
-                throw LaunchError(message: "« \(link) » manque dans \(worktree.name) et n'y est pas ignoré par git : lien non créé pour qu'un agent ne le commite pas. Mets la branche à jour ou ajoute-le à .git/info/exclude.")
+                throw LaunchError(message: tr("« \(link) » manque dans \(worktree.name) et n'y est pas ignoré par git : lien non créé pour qu'un agent ne le commite pas. Mets la branche à jour ou ajoute-le à .git/info/exclude."))
             }
             try files.createSymbolicLink(atPath: target, withDestinationPath: source)
         }
@@ -152,13 +152,13 @@ public enum Launcher {
     private static func prepare(_ project: Project, worktree: Worktree, log: URL, reinstall: Bool) async throws {
         try link(project, into: worktree)
         if let subfolder = project.subfolder, !FileManager.default.fileExists(atPath: project.workplace(in: worktree.path)) {
-            throw LaunchError(message: "Le dossier « \(subfolder) » n'existe pas dans \(worktree.name).")
+            throw LaunchError(message: tr("Le dossier « \(subfolder) » n'existe pas dans \(worktree.name)."))
         }
         guard let install = project.install, reinstall || Dependencies.areMissing(project, in: worktree.path) else { return }
         let status = await waitForExit(try spawn(install, of: project, in: worktree.path, log: log, markers: [:]))
         guard status == 0 else {
             Dependencies.failed(project, in: worktree.path)
-            throw LaunchError(message: "« \(install) » a échoué (code \(status)).\n" + lastLines(of: log))
+            throw LaunchError(message: tr("« \(install) » a échoué (code \(status)).") + "\n" + lastLines(of: log))
         }
         Dependencies.installed(project, in: worktree.path)
     }
@@ -198,7 +198,7 @@ public enum Launcher {
 
         var pid: Int32 = 0
         let status = posix_spawn(&pid, shell.path, &actions, &attributes, &argv, &envp)
-        guard status == 0 else { throw LaunchError(message: "Lancement impossible : \(String(cString: strerror(status)))") }
+        guard status == 0 else { throw LaunchError(message: tr("Lancement impossible : \(String(cString: strerror(status)))")) }
         return pid
     }
 
@@ -225,7 +225,7 @@ public enum Launcher {
         if await waitUntilGone(targets, seconds: 5) { return }
         send(SIGKILL, to: targets)
         guard await waitUntilGone(targets, seconds: 2) else {
-            throw LaunchError(message: "Le serveur (pid \(server.root.pid)) refuse de s'arrêter.")
+            throw LaunchError(message: tr("Le serveur (pid \(String(server.root.pid))) refuse de s'arrêter."))
         }
     }
 

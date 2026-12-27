@@ -59,7 +59,7 @@ struct QuotaRow: View {
                 if let session = quota.session { QuotaGauge(name: "Session", window: session, now: now) }
                 if let week = quota.week { QuotaGauge(name: "Semaine", window: week, now: now) }
             } else {
-                Text(problem ?? "lecture…").font(.rowDetail).foregroundStyle(.secondary).lineLimit(2)
+                Text(problem ?? tr("lecture…")).font(.rowDetail).foregroundStyle(.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -69,13 +69,13 @@ struct QuotaRow: View {
         .padding(.trailing, 14)
         .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(quota.map { Format.summary($0, now: now) } ?? "\(service.rawValue) : \(problem ?? "lecture")")
+        .accessibilityLabel(quota.map { Format.summary($0, now: now) } ?? tr("\(service.rawValue) : \(problem ?? tr("lecture…"))"))
     }
 }
 
 /// `46 %`, its bar, a mark where a steady pace would be, and the time of the reset.
 struct QuotaGauge: View {
-    let name: String
+    let name: LocalizedStringKey
     let window: Quota.Window
     let now: Date
 
@@ -128,7 +128,7 @@ struct QuotaDetails: View {
             if let session = quota.session { part("Session", session) }
             if let week = quota.week { part("Semaine", week) }
             ForEach(quota.scoped, id: \.scope) { part("Semaine, \($0.scope ?? "")", $0) }
-            Text((["Trait : consommation d'un rythme régulier", "lu " + Format.ago(quota.readAt, now: now)]).joined(separator: " · "))
+            Text("Trait : consommation d'un rythme régulier · lu \(Format.ago(quota.readAt, now: now))")
                 .foregroundStyle(.secondary)
             if let problem { Text(problem).foregroundStyle(.orange) }
         }
@@ -141,7 +141,7 @@ struct QuotaDetails: View {
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
     }
 
-    private func part(_ name: String, _ window: Quota.Window) -> some View {
+    private func part(_ name: LocalizedStringKey, _ window: Quota.Window) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Text(name).fontWeight(.semibold)

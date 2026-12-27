@@ -56,8 +56,9 @@ struct MenuView: View {
         if !model.finishedAgents.isEmpty { FinishedAgents(model: model) }
         if !model.restorable.isEmpty {
             let count = model.restorable.count
-            Notice(symbol: "arrow.counterclockwise", text: count > 1
-                ? "\(count) serveurs tournaient avant le redémarrage du Mac" : "1 serveur tournait avant le redémarrage du Mac") {
+            Notice(symbol: "arrow.counterclockwise", text: tr(
+                count, one: "1 serveur tournait avant le redémarrage du Mac",
+                many: "\(count) serveurs tournaient avant le redémarrage du Mac")) {
                 Button("Ignorer") { model.forgetSession() }
                 Button("Relancer") { model.restoreSession() }
             }
@@ -65,7 +66,8 @@ struct MenuView: View {
         }
         if !model.orphans.isEmpty {
             let (count, memory) = (model.orphans.count, model.orphans.compactMap { model.loads[$0.id]?.memory }.reduce(0, +))
-            Notice(symbol: "moon.zzz", text: (count > 1 ? "\(count) serveurs laissés par des agents terminés" : "1 serveur laissé par un agent terminé")
+            Notice(symbol: "moon.zzz", text: tr(
+                count, one: "1 serveur laissé par un agent terminé", many: "\(count) serveurs laissés par des agents terminés")
                 + (memory > 0 ? " · " + Format.memory(memory) : "")) {
                 Button(count > 1 ? "Tout arrêter" : "Arrêter") { model.stopOrphans() }
             }
@@ -249,7 +251,7 @@ struct CandidateRow: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help("\(candidate.project.path)\n\(candidate.project.command)")
-        .accessibilityLabel("\(isFollowed ? "Ne plus suivre" : "Suivre") \(candidate.project.name)")
+        .accessibilityLabel("\(isFollowed ? tr("Ne plus suivre") : tr("Suivre")) \(candidate.project.name)")
     }
 }
 
@@ -319,7 +321,7 @@ struct ProjectSection: View {
                     ForEach(attached, id: \.server.id) { annex, server in
                         LooseServerRow(
                             model: model, server: server, title: Format.title(of: server, in: annex),
-                            note: annex.isDeleted ? "worktree supprimé" : nil, section: project.path)
+                            note: annex.isDeleted ? tr("worktree supprimé") : nil, section: project.path)
                     }
                     if isExpanded {
                         if !rest.isEmpty {
@@ -359,7 +361,7 @@ struct ProjectSection: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(project.name), \(isExpanded ? "replier" : "déplier")")
+                .accessibilityLabel("\(project.name), \(isExpanded ? tr("replier") : tr("déplier"))")
                 if let solo {
                     HStack(spacing: 4) {
                         PlaceMenu(model: model, project: project, worktree: solo, worktrees: worktrees)
@@ -385,7 +387,7 @@ struct ProjectSection: View {
         .frame(minHeight: Metrics.control)
         .contentShape(Rectangle())
         .onTapGesture { isExpanded.toggle() }
-        .help(solo?.path ?? project.port.map { "Un seul worktree à la fois, port \($0)" } ?? project.path)
+        .help(solo?.path ?? project.port.map { tr("Un seul worktree à la fois, port \(String($0))") } ?? project.path)
         .contextMenu {
             if let solo {
                 WorktreeActions(model: model, project: project, worktree: solo) { showActivity(solo.path) }
@@ -420,12 +422,12 @@ struct ProjectSection: View {
     private func activityLink(_ worktrees: [Worktree]) -> some View {
         let finished = worktrees.filter { $0.outcome != nil }.count
         return footerLink("Temps et coût des agents par feature, PR et MR, worktrees à supprimer", action: { showActivity(nil) }) {
-            Text("Activité et nettoyage" + (finished > 0 ? " · " + Format.count(finished, "terminé") : ""))
+            Text(tr("Activité et nettoyage") + (finished > 0 ? " · " + tr(finished, one: "1 terminé", many: "\(finished) terminés") : ""))
             Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
         }
     }
 
-    private func footerLink(_ help: String, action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
+    private func footerLink(_ help: LocalizedStringKey, action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
         Button(action: action) {
             HStack(spacing: 4, content: label)
                 .font(.rowDetail).foregroundStyle(.secondary)
@@ -447,7 +449,7 @@ struct LaunchControl: View {
     var body: some View {
         let targets = model.targets[project.path] ?? []
         let title = LaunchChoices.title(model, project)
-        let symbol = title == "Basculer" ? "arrow.left.arrow.right" : "play.fill"
+        let symbol = LaunchChoices.switches(model, project) ? "arrow.left.arrow.right" : "play.fill"
         HStack(spacing: 4) {
             if worktrees.count == 1, targets.isEmpty {
                 IconButton(symbol, "\(title) \(Format.place(worktrees[0]))") { model.serve(worktrees[0], of: project) }
@@ -470,7 +472,7 @@ struct LaunchControl: View {
 
     private func name(of choice: AppModel.Choice) -> String {
         let parts = [worktrees.count > 1 ? Format.place(choice.worktree) : nil, choice.target?.name].compactMap { $0 }
-        return parts.isEmpty ? "tout le projet" : parts.joined(separator: " · ")
+        return parts.isEmpty ? tr("tout le projet") : parts.joined(separator: " · ")
     }
 }
 
@@ -519,9 +521,12 @@ struct LaunchChoices: View {
     let project: Project
     let worktrees: [Worktree]
 
+    /// Launching stops another server of the project.
+    @MainActor static func switches(_ model: AppModel, _ project: Project) -> Bool { !model.replaced(by: nil, of: project).isEmpty }
+
     @MainActor static func title(_ model: AppModel, _ project: Project) -> String {
-        if !model.replaced(by: nil, of: project).isEmpty { return "Basculer" }
-        return model.servers(of: project).isEmpty ? "Lancer" : "Lancer aussi"
+        if switches(model, project) { return tr("Basculer") }
+        return model.servers(of: project).isEmpty ? tr("Lancer") : tr("Lancer aussi")
     }
 
     var body: some View {
@@ -553,7 +558,7 @@ struct LaunchChoices: View {
     }
 
     private func label(_ worktree: Worktree) -> String {
-        let detail = worktree.isMain ? "checkout principal" : worktree.name == worktree.branch ? nil : worktree.branch
+        let detail = worktree.isMain ? tr("checkout principal") : worktree.name == worktree.branch ? nil : worktree.branch
         return Format.place(worktree) + (detail.map { " (\($0))" } ?? "")
             + (worktree.lastActivity.map { " · " + Format.ago($0, now: model.now) } ?? "")
     }
@@ -679,9 +684,9 @@ struct ServerStatus: View {
     var body: some View {
         let load = model.loads[server.id]
         HStack(spacing: 4) {
-            Text(server.ports.isEmpty ? "démarre…" : "depuis " + Format.uptime(since: server.root.start, now: model.now))
+            Text(server.ports.isEmpty ? tr("démarre…") : tr("depuis \(Format.uptime(since: server.root.start, now: model.now))"))
                 .monospacedDigit().fixedSize()
-                .help("Lancé le \(server.root.start.formatted(date: .abbreviated, time: .shortened)), pid \(server.root.pid)")
+                .help("Lancé le \(server.root.start.formatted(date: .abbreviated, time: .shortened)), pid \(String(server.root.pid))")
             if let load, showsLoad || load.isHigh {
                 Text("·")
                 LoadLabel(load: load)
@@ -933,10 +938,10 @@ struct StatusDot: View {
 
     private var label: String {
         switch state {
-        case .running: "lancé"
-        case .starting: "démarre"
-        case .stopped: "arrêté"
-        case .failed: "en échec"
+        case .running: tr("lancé")
+        case .starting: tr("démarre")
+        case .stopped: tr("arrêté")
+        case .failed: tr("en échec")
         }
     }
 }
@@ -946,7 +951,7 @@ struct AgentBadge: View {
     var text: String?
 
     var body: some View {
-        Text(text ?? (isActive ? "agent actif" : "agent terminé"))
+        Text(text ?? (isActive ? tr("agent actif") : tr("agent terminé")))
             .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.primary).fixedSize()
             .padding(.horizontal, 5).padding(.vertical, 1)
             .background(Capsule().fill((isActive ? Color.orange : Color.secondary).opacity(0.18)))
@@ -1010,10 +1015,10 @@ struct LoadLabel: View {
 
     var body: some View {
         let processor = load.processor ?? 0
-        Text(Format.memory(load.memory) + (processor >= 50 ? " · \(processor) %" : ""))
+        Text(Format.memory(load.memory) + (processor >= 50 ? " · " + Format.percent(Double(processor)) : ""))
             .monospacedDigit().fixedSize()
             .foregroundStyle(load.isHigh ? Color.orange : .secondary)
-            .help("Mémoire du serveur et de ses processus. Processeur : \(processor) % d'un cœur.")
+            .help("Mémoire du serveur et de ses processus. Processeur : \(Format.percent(Double(processor))) d'un cœur.")
     }
 }
 
@@ -1026,7 +1031,7 @@ struct LogPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ScrollView {
-                Text(text.isEmpty ? "Aucun log pour l'instant" : text)
+                Text(text.isEmpty ? tr("Aucun log pour l'instant") : text)
                     .font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1092,9 +1097,9 @@ struct ChoiceRow: View {
     }
 
     private var action: String {
-        if choice.server != nil { return "Ouvrir" }
-        if model.isBusy(choice.project) { return "en cours…" }
-        return model.replaced(by: choice.target, of: choice.project).isEmpty ? "Lancer" : "Basculer"
+        if choice.server != nil { return tr("Ouvrir") }
+        if model.isBusy(choice.project) { return tr("en cours…") }
+        return model.replaced(by: choice.target, of: choice.project).isEmpty ? tr("Lancer") : tr("Basculer")
     }
 }
 
@@ -1211,10 +1216,10 @@ struct FlowLayout: Layout {
 
 struct IconButton: View {
     let symbol: String
-    let label: String
+    let label: LocalizedStringKey
     let action: () -> Void
 
-    init(_ symbol: String, _ label: String, action: @escaping () -> Void) {
+    init(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) {
         self.symbol = symbol
         self.label = label
         self.action = action

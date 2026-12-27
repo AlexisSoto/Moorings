@@ -10,7 +10,9 @@ App macOS de barre de menus : quels serveurs de dev tournent, depuis quel worktr
 
 Ouvrir le DMG, glisser Vigie dans Applications, lancer l'app : l'icône des serveurs apparaît dans la barre de menus. La commande `vigie` s'installe depuis **Réglages → Général**, dans `~/.local/bin`.
 
-L'app n'est pas notarisée par Apple. Sur un Mac qui a téléchargé le DMG, macOS bloque le premier lancement : **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**. Apple Silicon, macOS 14 ou plus.
+Apple Silicon ou Intel, macOS 14 ou plus. En français sur un Mac en français, en anglais ailleurs ; la langue se change comme pour toute app, dans **Réglages Système → Général → Langue et région → Applications**.
+
+Sans certificat Apple, l'app n'est pas notarisée. Sur un Mac qui a téléchargé le DMG, macOS bloque alors le premier lancement : **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**.
 
 L'app s'appelait ServerBar : config, logs et préférences sont repris au premier lancement.
 
@@ -23,6 +25,16 @@ xcrun swift test --parallel
 ```
 
 L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
+
+Les textes sont écrits en français dans le code : tels quels dans une vue (`Text("…")`), avec `tr("…")` ailleurs. L'anglais est dans `Resources/en.lproj/Localizable.strings` ; `build.sh` échoue s'il manque une traduction ou s'il en reste une de trop.
+
+Pour distribuer un DMG notarisé (compte Apple Developer payant, certificat « Developer ID Application », et identifiants gardés dans le trousseau par `xcrun notarytool store-credentials vigie`) :
+
+```sh
+VIGIE_IDENTITY="Developer ID Application: …" VIGIE_NOTARY=vigie ./build.sh dmg
+```
+
+Le script écrit aussi `dist/vigie.rb`, le cask Homebrew de cette version : il attend le DMG dans la release GitHub `v<version>`, et passe par un tap public.
 
 ## Menu
 

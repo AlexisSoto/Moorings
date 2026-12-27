@@ -132,7 +132,7 @@ public actor Forge {
                         if let account { used[remote.name] = account }
                     case .failure(let failure):
                         let old = answers[remote]?.answer.requests ?? []
-                        answers[remote] = (Date(), Answer(requests: old, problem: "\(remote.path) : \(failure.message)"))
+                        answers[remote] = (Date(), Answer(requests: old, problem: tr("\(remote.path) : \(failure.message)")))
                     }
                 }
             }
@@ -190,7 +190,7 @@ public actor Forge {
             if let answer = try attempt(login) { return answer }
         }
         if logins.count <= 1, let refusal { throw refusal }
-        throw Failure(message: "aucun compte gh n'y a accès")
+        throw Failure(message: tr("aucun compte gh n'y a accès"))
     }
 
     /// Logins `gh` is connected with, the active one first.
@@ -207,7 +207,7 @@ public actor Forge {
         if let login {
             // Given to this one process: `gh auth switch` would change the account of every terminal.
             let token = try run("gh", ["auth", "token", "--hostname", remote.host, "--user", login], environment)
-            guard token.status == 0 else { throw Failure(message: "compte gh \(login) déconnecté", isRefused: true) }
+            guard token.status == 0 else { throw Failure(message: tr("compte gh \(login) déconnecté"), isRefused: true) }
             environment[remote.host == "github.com" ? "GH_TOKEN" : "GH_ENTERPRISE_TOKEN"] = token.output.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         let query = """
@@ -228,18 +228,18 @@ public actor Forge {
         let json = try? JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: Any]
         guard let data = json?["data"] as? [String: Any] else {
             let isRefused = ["401", "403", "404"].contains { result.errors.contains($0) }
-            throw Failure(message: isRefused ? "accès refusé à \(tool)" : "\(tool) n'a pas répondu", isRefused: isRefused)
+            throw Failure(message: isRefused ? tr("accès refusé à \(tool)") : tr("\(tool) n'a pas répondu"), isRefused: isRefused)
         }
         return data
     }
 
     private static func run(_ tool: String, _ arguments: [String], _ environment: [String: String]) throws -> Tool.Result {
         guard let path = Tool.find(tool, environment) else {
-            throw Failure(message: "\(tool) n'est pas installé")
+            throw Failure(message: tr("\(tool) n'est pas installé"))
         }
         let quiet = ["NO_COLOR": "1", "GH_PROMPT_DISABLED": "1", "NO_PROMPT": "1", "GH_NO_UPDATE_NOTIFIER": "1", "GLAB_CHECK_UPDATE": "false"]
         guard let result = Tool.run(path, arguments, environment.merging(quiet) { $1 }) else {
-            throw Failure(message: "\(tool) n'a pas répondu")
+            throw Failure(message: tr("\(tool) n'a pas répondu"))
         }
         return result
     }
@@ -247,7 +247,7 @@ public actor Forge {
     // MARK: Reading
 
     static func github(_ data: [String: Any], _ remote: Remote) throws -> [ChangeRequest] {
-        guard let repository = data["repository"] as? [String: Any] else { throw Failure(message: "dépôt introuvable avec ce compte gh", isRefused: true) }
+        guard let repository = data["repository"] as? [String: Any] else { throw Failure(message: tr("dépôt introuvable avec ce compte gh"), isRefused: true) }
         // A fork's branch may bear the name of one of ours.
         return nodes(repository["pullRequests"]).filter { $0["isCrossRepository"] as? Bool != true }.map { node in
             let commit = nodes(node["commits"]).first?["commit"] as? [String: Any]
@@ -267,7 +267,7 @@ public actor Forge {
     }
 
     static func gitlab(_ data: [String: Any], _ remote: Remote) throws -> [ChangeRequest] {
-        guard let project = data["project"] as? [String: Any] else { throw Failure(message: "projet introuvable avec ce compte glab", isRefused: true) }
+        guard let project = data["project"] as? [String: Any] else { throw Failure(message: tr("projet introuvable avec ce compte glab"), isRefused: true) }
         return nodes(project["mergeRequests"]).filter { $0["sourceProjectId"] as? Int == $0["targetProjectId"] as? Int }.map { node in
             let checks = (node["headPipeline"] as? [String: Any])?["status"] as? String
             let state: ChangeRequest.State = switch node["state"] as? String {

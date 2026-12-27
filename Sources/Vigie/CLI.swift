@@ -6,7 +6,7 @@ import VigieCore
 /// Same engine as the menu, from a terminal. An app of a monorepo is written `projet:app`; without a project, the
 /// current folder tells which one.
 enum CLI {
-    static let usage = """
+    static let usage = tr("""
     vigie list [--json]
     vigie start [projet][:app] [worktree] [--install] [--force]
     vigie restart [projet][:app] [worktree] [--force]
@@ -29,7 +29,7 @@ enum CLI {
     --start    lance aussi le serveur
     --install  réinstalle les dépendances d'abord
     --force    remplace aussi le serveur d'un agent encore actif
-    """
+    """)
 
     struct Options {
         var names: [String] = []
@@ -44,25 +44,25 @@ enum CLI {
             while let arg = rest.popFirst() {
                 if arg == "-n" {
                     guard let count = rest.popFirst().flatMap({ Int($0) }), count > 0 else {
-                        throw LaunchError(message: "-n attend un nombre de lignes")
+                        throw LaunchError(message: tr("-n attend un nombre de lignes"))
                     }
                     lines = count
                 } else if arg == "--days" {
                     guard let count = rest.popFirst().flatMap({ Int($0) }), count > 0 else {
-                        throw LaunchError(message: "--days attend un nombre de jours")
+                        throw LaunchError(message: tr("--days attend un nombre de jours"))
                     }
                     days = count
                 } else if arg == "--from" {
-                    guard let name = rest.popFirst() else { throw LaunchError(message: "--from attend une branche") }
+                    guard let name = rest.popFirst() else { throw LaunchError(message: tr("--from attend une branche")) }
                     base = name
                 } else if arg == "--command" {
                     guard let text = rest.popFirst(), !text.allSatisfy(\.isWhitespace) else {
-                        throw LaunchError(message: "--command attend une commande")
+                        throw LaunchError(message: tr("--command attend une commande"))
                     }
                     command = text
                 } else if arg.hasPrefix("-") {
                     guard ["--json", "--install", "--force", "--start", "-f"].contains(arg) else {
-                        throw LaunchError(message: "Option inconnue : \(arg)\n\n\(CLI.usage)")
+                        throw LaunchError(message: tr("Option inconnue : \(arg)") + "\n\n" + CLI.usage)
                     }
                     flags.insert(arg)
                 } else {
@@ -89,7 +89,7 @@ enum CLI {
             case "follow":
                 let project = try config.follow(options.names.first ?? ".", command: options.command)
                 try config.save()
-                print("+ \(project.name) : \(project.command)" + (project.subfolder.map { " (dans \($0))" } ?? ""))
+                print(tr("+ \(project.name) : \(project.command)") + (project.subfolder.map { " " + tr("(dans \($0))") } ?? ""))
             case "unfollow":
                 let project = try find(config, options.names).project
                 config.unfollow(project.path)
@@ -97,11 +97,11 @@ enum CLI {
                 print("- \(project.name)")
             case "render": try await render(to: options.names.first ?? "menu.png", Array(options.names.dropFirst()))
             case "help", "--help", "-h": print(usage)
-            default: throw LaunchError(message: "Commande inconnue : \(command)\n\n\(usage)")
+            default: throw LaunchError(message: tr("Commande inconnue : \(command)") + "\n\n" + usage)
             }
             return 0
         } catch {
-            let hint = error is UnknownCommand ? " Donne la commande : vigie follow <dossier> --command \"…\"" : ""
+            let hint = error is UnknownCommand ? " " + tr("Donne la commande : vigie follow <dossier> --command \"…\"") : ""
             note("✖ \(error.localizedDescription)\(hint)")
             return 1
         }
@@ -127,20 +127,20 @@ enum CLI {
             for worktree in worktrees {
                 let running = servers.filter { $0.worktree == worktree.path }
                 let state = running.map { server in
-                    let ports = server.ports.isEmpty ? "démarrage" : Format.links(server).map(\.label).joined(separator: " ")
+                    let ports = server.ports.isEmpty ? tr("démarrage") : Format.links(server).map(\.label).joined(separator: " ")
                     let memory = Format.memory(Usage.read(snapshot.tree(of: server.root.pid)).memory)
-                    return "\(ports) depuis \(Format.uptime(since: server.root.start)) \(memory) [\(Format.origin(server.origin))] pid \(server.root.pid)"
+                    return "\(ports) \(tr("depuis \(Format.uptime(since: server.root.start))")) \(memory) [\(Format.origin(server.origin))] pid \(server.root.pid)"
                 }
                 print("  \(running.isEmpty ? "○" : "●") \(worktree.name)  (\(worktree.branch))  \(state.joined(separator: ", "))")
             }
             for annex in annexes[project.path] ?? [] {
                 for server in servers where server.worktree == annex.path {
-                    print("  ● \(Format.title(of: server, in: annex))  (\(annex.isDeleted ? "worktree supprimé" : "rattaché"))  \(server.ports)  pid \(server.root.pid)")
+                    print("  ● \(Format.title(of: server, in: annex))  (\(annex.isDeleted ? tr("worktree supprimé") : tr("rattaché")))  \(server.ports)  pid \(server.root.pid)")
                 }
             }
         }
         for server in servers where server.worktree == nil {
-            print("autre  ● \(Format.title(of: server))  \(server.ports)  \(server.root.cwd)  pid \(server.root.pid)")
+            print("\(tr("autre"))  ● \(Format.title(of: server))  \(server.ports)  \(server.root.cwd)  pid \(server.root.pid)")
         }
     }
 
@@ -238,26 +238,26 @@ enum CLI {
             let all = config.followed.map { Selection(project: $0, worktrees: Git.worktrees(of: $0.root)) }
             let checkouts = all.flatMap { selection in selection.worktrees.map { (selection, $0) } }
             guard let match = Paths.deepest(checkouts, holding: folder, folder: \.1.path) else {
-                throw LaunchError(message: "Aucun projet suivi dans ce dossier. « vigie follow » pour le suivre, ou choisis : \(config.followed.map(\.name).joined(separator: ", "))")
+                throw LaunchError(message: tr("Aucun projet suivi dans ce dossier. « vigie follow » pour le suivre, ou choisis : \(config.followed.map(\.name).joined(separator: ", "))"))
             }
             found = match.0
             found.worktree = match.1
         } else {
             guard let project = config.followed.first(where: { $0.name.lowercased() == name.lowercased() }) else {
-                throw LaunchError(message: "Projet inconnu. Disponibles : \(config.followed.map(\.name).joined(separator: ", "))")
+                throw LaunchError(message: tr("Projet inconnu. Disponibles : \(config.followed.map(\.name).joined(separator: ", "))"))
             }
             found = Selection(project: project, worktrees: Git.worktrees(of: project.root))
         }
         if args.count > 1 {
             guard let worktree = found.worktrees.first(where: { $0.name == args[1] }) else {
-                throw LaunchError(message: "Worktree inconnu. Disponibles : \(found.worktrees.map(\.name).joined(separator: ", "))")
+                throw LaunchError(message: tr("Worktree inconnu. Disponibles : \(found.worktrees.map(\.name).joined(separator: ", "))"))
             }
             found.worktree = worktree
         }
         if parts.count > 1 {
             let targets = Discovery.targets(of: found.project)
             guard let target = targets.first(where: { $0.name == parts[1] }) else {
-                throw LaunchError(message: "App inconnue. Disponibles : \(targets.map(\.name).joined(separator: ", "))")
+                throw LaunchError(message: tr("App inconnue. Disponibles : \(targets.map(\.name).joined(separator: ", "))"))
             }
             found.target = target
         }
@@ -276,7 +276,7 @@ enum CLI {
         let targets = Discovery.targets(of: selection.project)
         let running = here.servers.first { !$0.ports.isEmpty && $0.runs(selection.target, of: selection.project, among: targets) }
         if let running, !flags.contains("--install") {
-            print("● \(worktree.name) déjà lancé → \(address(running, selection)?.absoluteString ?? "")")
+            print("● " + tr("\(worktree.name) déjà lancé") + " → \(address(running, selection)?.absoluteString ?? "")")
             return
         }
         try await launch(here, worktree, flags)
@@ -284,7 +284,7 @@ enum CLI {
 
     private static func create(_ config: Config, _ options: Options) async throws {
         guard let branch = options.names.last, options.names.count <= 2 else {
-            throw LaunchError(message: "vigie new [projet][:app] <branche> [--from base] [--start]")
+            throw LaunchError(message: tr("vigie new [projet][:app] <branche> [--from base] [--start]"))
         }
         var selection = try find(config, Array(options.names.dropLast()))
         let (worktree, problem) = try await Creator.create(branch, from: options.base, of: selection.project)
@@ -303,7 +303,7 @@ enum CLI {
         for server in servers {
             guard let worktree = selection.worktrees.first(where: { $0.path == server.worktree }) else { continue }
             guard !server.needsConfirmation || flags.contains("--force") else {
-                print("↷ pid \(server.root.pid) laissé : lancé par un agent encore actif (--force pour le remplacer)")
+                print("↷ " + tr("pid \(String(server.root.pid)) laissé : lancé par un agent encore actif (--force pour le remplacer)"))
                 continue
             }
             var one = selection
@@ -319,7 +319,7 @@ enum CLI {
         guard !flags.contains("--force") else { return }
         let servers = Detector.servers(in: .current(), worktrees: selection.worktrees.map(\.path), scanRoots: [])
         if let other = Launcher.obstacle(to: selection.target, of: selection.project, among: servers, restarting: server) {
-            throw LaunchError(message: "Le port est tenu par le serveur d'un agent encore actif (pid \(other.root.pid)). --force pour le remplacer.")
+            throw LaunchError(message: tr("Le port est tenu par le serveur d'un agent encore actif (pid \(String(other.root.pid))). --force pour le remplacer."))
         }
     }
 
@@ -331,7 +331,7 @@ enum CLI {
         try checkObstacles(selection, flags)
         let reinstalls = flags.contains("--install")
         if !reinstalls, Dependencies.areStale(project, in: worktree.path) {
-            note("⚠ Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)")
+            note("⚠ " + tr("Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)"))
         }
         let pid = try await Launcher.serve(
             project, target: target, worktree: worktree, checkouts: paths, reinstall: reinstalls)
@@ -359,17 +359,17 @@ enum CLI {
         for server in selection.servers where selection.target == nil || server.target == selection.target?.name {
             // The menu asks first; a command line cannot, so it never touches a live agent's server.
             if server.needsConfirmation {
-                print("↷ pid \(server.root.pid) laissé : lancé par un agent encore actif")
+                print("↷ " + tr("pid \(String(server.root.pid)) laissé : lancé par un agent encore actif"))
                 continue
             }
             try await Launcher.stop(server)
-            print("■ pid \(server.root.pid) arrêté")
+            print("■ " + tr("pid \(String(server.root.pid)) arrêté"))
         }
     }
 
     private static func open(_ selection: Selection) throws {
         guard let server = selection.servers.first(where: { !$0.ports.isEmpty }), let url = address(server, selection) else {
-            throw LaunchError(message: "Aucun serveur lancé. « vigie start » d'abord.")
+            throw LaunchError(message: tr("Aucun serveur lancé. « vigie start » d'abord."))
         }
         print(url.absoluteString)
         NSWorkspace.shared.open(url)
@@ -381,14 +381,14 @@ enum CLI {
         let log = selection.target.map { Launcher.logURL(for: worktree, target: $0.name) }
             ?? Launcher.latestLog(for: worktree, targets: Discovery.targets(of: selection.project))
         guard let log, FileManager.default.fileExists(atPath: log.path) else {
-            throw LaunchError(message: "Aucun log : Vigie n'a pas lancé ce serveur.")
+            throw LaunchError(message: tr("Aucun log : Vigie n'a pas lancé ce serveur."))
         }
         guard options.flags.contains("-f") else { return print(Launcher.lastLines(of: log, count: options.lines)) }
         // Replaces this process: ⌃C reaches tail directly.
         let words: [String] = ["tail", "-n", String(options.lines), "-F", log.path]
         let argv: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) } + [nil]
         execv("/usr/bin/tail", argv)
-        throw LaunchError(message: "tail introuvable")
+        throw LaunchError(message: tr("tail introuvable"))
     }
 
     /// Draws a page into a PNG, to check the interface without clicking on it:

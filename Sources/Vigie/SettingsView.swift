@@ -190,7 +190,7 @@ struct GeneralForm: View {
     }
 
     private func addRoot() {
-        guard let folder = chooseFile(folders: true, prompt: "Ajouter") else { return }
+        guard let folder = chooseFile(folders: true, prompt: tr("Ajouter")) else { return }
         let path = (folder.path as NSString).abbreviatingWithTildeInPath
         if !model.config.scanRoots.contains(path) { model.setScanRoots(model.config.scanRoots + [path]) }
     }
@@ -227,9 +227,9 @@ struct ProjectForm: View {
                 }
             }
             Section {
-                field("Sous-dossier", $draft.subfolder, prompt: "racine du dépôt", error: draft.subfolderError, isCode: true)
+                field("Sous-dossier", $draft.subfolder, prompt: tr("racine du dépôt"), error: draft.subfolderError, isCode: true)
                 field("Commande", $draft.command, prompt: detected?.command ?? "npm run dev", error: draft.commandError, isCode: true)
-                field("Installation", $draft.install, prompt: detected?.install ?? "aucune", isCode: true,
+                field("Installation", $draft.install, prompt: detected?.install ?? tr("aucune"), isCode: true,
                       note: "Lancée une fois par worktree, puis proposée si le lockfile a changé.")
             } header: {
                 Text("Lancement")
@@ -240,7 +240,7 @@ struct ProjectForm: View {
                     Text(draft.isExclusive ? "En lancer un autre bascule sur le même port." : "Les worktrees tournent en parallèle.")
                 }
                 if draft.isExclusive { field("Port", $draft.port, prompt: "5173", error: draft.portError) }
-                field("Ports habituels", $draft.ports, prompt: "aucun", error: draft.portsError,
+                field("Ports habituels", $draft.ports, prompt: tr("aucun"), error: draft.portsError,
                       note: "Pour un projet à plusieurs serveurs. Lancer un worktree reprend ces ports à l'autre.")
                 field("Adresse", $draft.url, prompt: "http://localhost:{port}", error: draft.urlError, isCode: true,
                       note: "{port} est remplacé par le port du serveur.")
@@ -253,7 +253,7 @@ struct ProjectForm: View {
                     HStack {
                         Label(link, systemImage: exists ? "link" : "exclamationmark.triangle")
                             .foregroundStyle(exists ? Color.primary : .orange)
-                            .help(exists ? "" : "Absent du checkout principal")
+                            .help(exists ? "" : tr("Absent du checkout principal"))
                         Spacer()
                         IconButton("minus.circle", "Retirer \(link)") { draft.links.removeAll { $0 == link } }
                     }
@@ -276,7 +276,7 @@ struct ProjectForm: View {
                     HStack {
                         Label((folder as NSString).abbreviatingWithTildeInPath, systemImage: exists ? "folder" : "exclamationmark.triangle")
                             .foregroundStyle(exists ? Color.primary : .orange)
-                            .help(exists ? "" : "Ce dossier n'existe plus")
+                            .help(exists ? "" : tr("Ce dossier n'existe plus"))
                         Spacer()
                         IconButton("minus.circle", "Détacher \(folder)") { draft.folders.removeAll { $0 == folder } }
                     }
@@ -340,10 +340,10 @@ struct ProjectForm: View {
     }
 
     private func addLink() {
-        guard let file = chooseFile(folders: false, prompt: "Partager", in: project.root) else { return }
+        guard let file = chooseFile(folders: false, prompt: tr("Partager"), in: project.root) else { return }
         let path = Paths.real(file.path)
         guard Paths.contains(project.root, path), path != project.root else {
-            model.configError = "Choisis un fichier du projet : \(project.root)"
+            model.configError = tr("Choisis un fichier du projet : \(project.root)")
             return
         }
         let link = String(path.dropFirst(project.root.count + 1))
@@ -351,15 +351,15 @@ struct ProjectForm: View {
     }
 
     private func addFolder() {
-        guard let folder = chooseFile(folders: true, prompt: "Rattacher") else { return }
+        guard let folder = chooseFile(folders: true, prompt: tr("Rattacher")) else { return }
         // Attaching changes the config by itself, and the form then starts again from it.
         save()
         model.attach(folder.path, to: project)
     }
 
     private func field(
-        _ title: String, _ text: Binding<String>, prompt: String = "", error: String? = nil, isCode: Bool = false,
-        note: String? = nil
+        _ title: LocalizedStringKey, _ text: Binding<String>, prompt: String = "", error: String? = nil, isCode: Bool = false,
+        note: LocalizedStringKey? = nil
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent(title) {

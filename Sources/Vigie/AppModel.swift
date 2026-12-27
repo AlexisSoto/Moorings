@@ -8,7 +8,7 @@ final class AppModel: ObservableObject {
         var message: String
         var button: String
         var action: () -> Void
-        /// Second way to go on, next to "Annuler".
+        /// Second way to go on, next to tr("Annuler").
         var alternative: (button: String, action: () -> Void)?
     }
 
@@ -153,7 +153,7 @@ final class AppModel: ObservableObject {
             isConfigUnreadable = false
         } catch {
             isConfigUnreadable = true
-            publish("Config illisible : \(error.localizedDescription)", to: \.configError)
+            publish(tr("Config illisible : \(error.localizedDescription)"), to: \.configError)
         }
         let projects = config.followed
         let readsGit = git || projects.contains { worktrees[$0.path] == nil }
@@ -234,8 +234,8 @@ final class AppModel: ObservableObject {
         if !answered.isEmpty { notifier?.withdraw(agents: answered) }
         guard !isMenuOpen else { return }
         for agent in done {
-            let time = agent.turn.map { "a travaillé " + Format.duration(Int($0)) }
-            notifier?.finished(agent, title: "« \(Format.title(of: agent)) » a fini", detail: [place(of: agent), time].compactMap { $0 }.joined(separator: " · "))
+            let time = agent.turn.map { tr("a travaillé \(Format.duration(Int($0)))") }
+            notifier?.finished(agent, title: tr("« \(Format.title(of: agent)) » a fini"), detail: [place(of: agent), time].compactMap { $0 }.joined(separator: " · "))
         }
     }
 
@@ -307,7 +307,7 @@ final class AppModel: ObservableObject {
         let last = Launcher.lastLogLines(for: worktree, target: target?.name, count: 2)
         notifier?.crashed(
             Launch(worktree: worktree, target: target?.name), title: title(project, target?.name),
-            detail: last.isEmpty ? "Arrêté avec le code \(code)" : last)
+            detail: last.isEmpty ? tr("Arrêté avec le code \(code)") : last)
     }
 
     private func title(_ project: Project, _ target: String?) -> String {
@@ -501,7 +501,7 @@ final class AppModel: ObservableObject {
     /// - Returns: false when there is no worktree, and `errors` tells why.
     func createWorktree(_ branch: String, of project: Project, starts: Bool, opensEditor: Bool) async -> Bool {
         var created: Worktree?
-        await run(Self.creationKey(project), "création…") { [self] in
+        await run(Self.creationKey(project), tr("création…")) { [self] in
             let (worktree, problem) = try await Creator.create(branch, of: project)
             created = worktree
             // Known at once: reading every followed project again can take seconds.
@@ -519,7 +519,7 @@ final class AppModel: ObservableObject {
     // MARK: Actions
 
     func serve(_ worktree: Worktree, target: Target? = nil, of project: Project) {
-        launch(target, worktree, of: project, stopping: replaced(by: target, of: project), button: "Basculer", "préparation…")
+        launch(target, worktree, of: project, stopping: replaced(by: target, of: project), button: tr("Basculer"), tr("préparation…"))
     }
 
     func pick(_ choice: Choice) {
@@ -545,7 +545,7 @@ final class AppModel: ObservableObject {
         Task {
             for launch in launches {
                 guard let choice = choice(launch) else { continue }
-                await start(choice.target, choice.worktree, of: choice.project, stopping: [], "préparation…")?.value
+                await start(choice.target, choice.worktree, of: choice.project, stopping: [], tr("préparation…"))?.value
             }
         }
     }
@@ -557,7 +557,7 @@ final class AppModel: ObservableObject {
 
     func stopOrphans() {
         for (key, servers) in Dictionary(grouping: orphans, by: { $0.worktree ?? $0.id }) {
-            run(key, "arrêt…") {
+            run(key, tr("arrêt…")) {
                 try await self.expectingExit(of: servers) { for server in servers { try await Launcher.stop(server) } }
             }
         }
@@ -566,7 +566,7 @@ final class AppModel: ObservableObject {
     func restart(_ server: DevServer, _ worktree: Worktree, of project: Project) {
         let target = target(of: server, project)
         let others = replaced(by: target, of: project).filter { $0.id != server.id }
-        launch(target, worktree, of: project, stopping: [server] + others, first: server, button: "Redémarrer", "redémarrage…")
+        launch(target, worktree, of: project, stopping: [server] + others, first: server, button: tr("Redémarrer"), tr("redémarrage…"))
     }
 
     private func launch(
@@ -580,10 +580,10 @@ final class AppModel: ObservableObject {
             guard Dependencies.areStale(project, in: worktree.path) else { return go(false) }
             let isUsed = servers.contains { $0.worktree == worktree.path && $0.id != first?.id }
             ask(project.path, Confirmation(
-                message: "Les dépendances de « \(Format.place(worktree)) » ont changé depuis la dernière installation."
-                    + (isUsed ? " Un serveur y tourne : réinstaller peut le perturber." : ""),
-                button: "Réinstaller et lancer", action: { go(true) },
-                alternative: ("Lancer sans", { go(false) })))
+                message: tr("Les dépendances de « \(Format.place(worktree)) » ont changé depuis la dernière installation.")
+                    + (isUsed ? " " + tr("Un serveur y tourne : réinstaller peut le perturber.") : ""),
+                button: tr("Réinstaller et lancer"), action: { go(true) },
+                alternative: (tr("Lancer sans"), { go(false) })))
         }
     }
 
@@ -595,7 +595,7 @@ final class AppModel: ObservableObject {
         notifier?.requestPermission()
         lastLaunches[project.path] = Launch(worktree: worktree.path, target: target?.name)
         Stored.lastLaunches = lastLaunches
-        return run(worktree.path, reinstall ? "installation…" : label) {
+        return run(worktree.path, reinstall ? tr("installation…") : label) {
             let paths = (self.worktrees[project.path] ?? []).map(\.path)
             let pid = try await self.expectingExit(of: stopping) {
                 if let first { try await Launcher.stop(first) }
@@ -607,8 +607,8 @@ final class AppModel: ObservableObject {
     }
 
     func stop(_ server: DevServer, section: String) {
-        confirmIfNeeded([server], section: section, button: "Arrêter") { [self] in
-            run(server.worktree ?? server.id, "arrêt…") {
+        confirmIfNeeded([server], section: section, button: tr("Arrêter")) { [self] in
+            run(server.worktree ?? server.id, tr("arrêt…")) {
                 try await self.expectingExit(of: [server]) { try await Launcher.stop(server) }
             }
         }
@@ -620,7 +620,7 @@ final class AppModel: ObservableObject {
         guard let server = servers.first(where: \.needsConfirmation) else { return action() }
         let name = server.worktree.map { ($0 as NSString).lastPathComponent } ?? Format.title(of: server)
         ask(section, Confirmation(
-            message: "Le serveur de « \(name) » a été lancé par un agent Claude encore actif. L'arrêter peut interrompre ses tests.",
+            message: tr("Le serveur de « \(name) » a été lancé par un agent Claude encore actif. L'arrêter peut interrompre ses tests."),
             button: button, action: action))
     }
 
@@ -764,17 +764,16 @@ final class AppModel: ObservableObject {
 
     /// Asks, then removes one after the other. Each is inspected again right before.
     func remove(_ cleanups: [Cleanup], of project: Project) {
-        let names = cleanups.map { "« \($0.worktree.name) »" }.joined(separator: ", ")
-        let isOne = cleanups.count == 1
+        let names = cleanups.map { tr("« \($0.worktree.name) »") }.joined(separator: ", ")
         ask(project.path, Confirmation(
-            message: "Supprimer \(isOne ? "le worktree" : "les worktrees") \(names) ? "
-                + "\(isOne ? "Sa branche et ses commits sont conservés" : "Leurs branches et leurs commits sont conservés"). "
-                + "Les fichiers ignorés par git (dépendances, builds, logs) sont effacés.",
-            button: "Supprimer"
+            message: tr(cleanups.count, one: "Supprimer le worktree \(names) ? Sa branche et ses commits sont conservés.",
+                        many: "Supprimer les worktrees \(names) ? Leurs branches et leurs commits sont conservés.")
+                + " " + tr("Les fichiers ignorés par git (dépendances, builds, logs) sont effacés."),
+            button: tr("Supprimer")
         ) { [self] in
             Task {
                 for cleanup in cleanups {
-                    await run(cleanup.id, "suppression…") {
+                    await run(cleanup.id, tr("suppression…")) {
                         try await Task.detached { try Cleaner.remove(cleanup.worktree, main: project.root) }.value
                     }?.value
                 }
@@ -799,8 +798,8 @@ final class AppModel: ObservableObject {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Suivre"
-        panel.message = "Dossier du projet (ses worktrees sont trouvés automatiquement)"
+        panel.prompt = tr("Suivre")
+        panel.message = tr("Dossier du projet (ses worktrees sont trouvés automatiquement)")
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url { follow(url.path) }
     }
@@ -816,10 +815,10 @@ final class AppModel: ObservableObject {
 
     private func askCommand(_ unknown: UnknownCommand) -> String? {
         let alert = NSAlert()
-        alert.messageText = "Comment lancer « \(unknown.name) » ?"
-        alert.informativeText = "Rien dans le dépôt ne le dit. La commande est lancée à la racine de chaque worktree ; elle se change dans les réglages."
-        alert.addButton(withTitle: "Suivre")
-        alert.addButton(withTitle: "Annuler")
+        alert.messageText = tr("Comment lancer « \(unknown.name) » ?")
+        alert.informativeText = tr("Rien dans le dépôt ne le dit. La commande est lancée à la racine de chaque worktree ; elle se change dans les réglages.")
+        alert.addButton(withTitle: tr("Suivre"))
+        alert.addButton(withTitle: tr("Annuler"))
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
         field.placeholderString = "go run ."
         alert.accessoryView = field
@@ -896,7 +895,7 @@ final class AppModel: ObservableObject {
         do {
             if opensAtLogin { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
         } catch {
-            configError = "Ouverture au login : \(error.localizedDescription)"
+            configError = tr("Ouverture au login : \(error.localizedDescription)")
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
     }

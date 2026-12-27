@@ -125,24 +125,24 @@ public enum Creator {
     }
 
     private static func create(_ name: String, from base: String?, in root: String, path: String?) throws -> (Worktree, String?) {
-        guard isValid(name, in: root) else { throw LaunchError(message: "« \(name) » n'est pas un nom de branche valide.") }
+        guard isValid(name, in: root) else { throw LaunchError(message: tr("« \(name) » n'est pas un nom de branche valide.")) }
         let list = knownBranches(of: root)
         let branch = list.localName(name)
         let worktrees = Git.worktrees(of: root)
         if let holder = worktrees.first(where: { $0.branch == branch }) {
-            throw LaunchError(message: "La branche « \(branch) » est déjà dans \(holder.path).")
+            throw LaunchError(message: tr("La branche « \(branch) » est déjà dans \(holder.path)."))
         }
         // A project may be a folder of its repository.
         let main = worktrees.first(where: \.isMain)?.path ?? root
         let folder = folder(for: branch, main: main, worktrees: worktrees)
-        guard !FileManager.default.fileExists(atPath: folder) else { throw LaunchError(message: "Le dossier \(folder) existe déjà.") }
+        guard !FileManager.default.fileExists(atPath: folder) else { throw LaunchError(message: tr("Le dossier \(folder) existe déjà.")) }
 
         var arguments = ["worktree", "add"]
         if let found = list.free.first(where: { $0.name == branch }) {
-            if let base { throw LaunchError(message: "La branche « \(branch) » existe déjà : elle ne peut pas partir de \(base).") }
+            if let base { throw LaunchError(message: tr("La branche « \(branch) » existe déjà : elle ne peut pas partir de \(base).")) }
             arguments += found.remote.map { ["--track", "-b", branch, folder, "refs/remotes/\($0)/\(branch)"] } ?? [folder, branch]
         } else if list.local.contains(branch) {
-            throw LaunchError(message: "La branche « \(branch) » est retenue par un worktree dont le dossier n'existe plus : « git worktree prune » la libère.")
+            throw LaunchError(message: tr("La branche « \(branch) » est retenue par un worktree dont le dossier n'existe plus : « git worktree prune » la libère."))
         } else {
             // `--no-track`: a branch started from origin/develop must not push there.
             arguments += ["--no-track", "-b", branch, folder, try commit(base ?? self.base(of: root, list), in: main)]
@@ -150,15 +150,15 @@ public enum Creator {
         let result = Git.run(arguments, in: main, withErrors: true, timeout: nil, environment: path.map { ["PATH": $0] } ?? [:])
         let output = result.output.trimmingCharacters(in: .newlines)
         guard let created = Git.worktrees(of: main).first(where: { $0.path == Paths.real(folder) }) else {
-            throw LaunchError(message: "git n'a pas créé le worktree.\n" + output)
+            throw LaunchError(message: tr("git n'a pas créé le worktree.") + "\n" + output)
         }
         // Git reports the failure of a `post-checkout` hook as its own, though the worktree is there.
-        return (created, result.status == 0 ? nil : "Le worktree est créé, mais git signale une erreur, d'un hook sans doute.\n" + output)
+        return (created, result.status == 0 ? nil : tr("Le worktree est créé, mais git signale une erreur, d'un hook sans doute.") + "\n" + output)
     }
 
     private static func commit(_ base: String, in main: String) throws -> String {
         let result = Git.run(["rev-parse", "--verify", "--quiet", "--end-of-options", base + "^{commit}"], in: main)
-        guard result.status == 0 else { throw LaunchError(message: "« \(base) » n'existe pas dans ce dépôt.") }
+        guard result.status == 0 else { throw LaunchError(message: tr("« \(base) » n'existe pas dans ce dépôt.")) }
         return result.output.trimmingCharacters(in: .newlines)
     }
 }

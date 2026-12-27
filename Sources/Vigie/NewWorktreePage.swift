@@ -135,7 +135,7 @@ struct NewWorktreePage: View {
                     Image(systemName: "plus").frame(width: 16)
                     Text("Créer « \(name) »").font(.rowTitle.weight(.medium)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 4)
-                    Text("depuis \(base)").font(.rowDetail).foregroundStyle(.secondary).fixedSize()
+                    Text("à partir de \(base)").font(.rowDetail).foregroundStyle(.secondary).fixedSize()
                 case .existing(let branch):
                     Image(systemName: "arrow.triangle.branch").foregroundStyle(.secondary).frame(width: 16)
                     Text(branch.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)

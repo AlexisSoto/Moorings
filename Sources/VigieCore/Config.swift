@@ -58,7 +58,7 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
 public struct UnknownCommand: LocalizedError {
     public var folder: String
     public var name: String { (folder as NSString).lastPathComponent }
-    public var errorDescription: String? { "Rien dans « \(name) » ne dit comment le lancer." }
+    public var errorDescription: String? { tr("Rien dans « \(name) » ne dit comment le lancer.") }
 }
 
 public struct Config: Codable, Hashable, Sendable {
@@ -87,14 +87,14 @@ public struct Config: Codable, Hashable, Sendable {
             // One project per repository: its other apps would be left out without a word.
             if let current = projects[index].subfolder, projects[index].hidden != true, let subfolder, inside != nil,
                current != subfolder, command == nil {
-                throw LaunchError(message: "« \(projects[index].name) » est déjà suivi, lancé dans \(current). Pour lancer \(subfolder) à la place, change le sous-dossier dans ses réglages.")
+                throw LaunchError(message: tr("« \(projects[index].name) » est déjà suivi, lancé dans \(current). Pour lancer \(subfolder) à la place, change le sous-dossier dans ses réglages."))
             }
             projects[index].hidden = nil
             if let command { projects[index].command = command }
             return projects[index]
         }
         guard (try? FileManager.default.contentsOfDirectory(atPath: real)) != nil else {
-            throw LaunchError(message: "« \(folder) » n'est pas un dossier lisible.")
+            throw LaunchError(message: tr("« \(folder) » n'est pas un dossier lisible."))
         }
         guard var project = Discovery.project(at: main) ?? inside ?? command.map({ Project(name: "", path: main, command: $0) })
         else { throw UnknownCommand(folder: main) }

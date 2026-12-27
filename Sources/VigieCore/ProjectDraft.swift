@@ -28,24 +28,24 @@ public struct ProjectDraft: Hashable, Sendable {
         folders = project.folders ?? []
     }
 
-    public var nameError: String? { name.trimmed.isEmpty ? "Le nom est obligatoire." : nil }
+    public var nameError: String? { name.trimmed.isEmpty ? tr("Le nom est obligatoire.") : nil }
     public var subfolderError: String? {
         // It has to exist in every worktree.
         subfolder.trimmed.hasPrefix("/") || subfolder.trimmed.hasPrefix("~") || subfolder.split(separator: "/").contains("..")
-            ? "Un dossier du dépôt, par exemple apps/web." : nil
+            ? tr("Un dossier du dépôt, par exemple apps/web.") : nil
     }
-    public var commandError: String? { command.trimmed.isEmpty ? "La commande est obligatoire." : nil }
+    public var commandError: String? { command.trimmed.isEmpty ? tr("La commande est obligatoire.") : nil }
     public var portError: String? {
-        isExclusive && Self.port(port) == nil ? "Un port entre 1 et 65535." : nil
+        isExclusive && Self.port(port) == nil ? tr("Un port entre 1 et 65535.") : nil
     }
     public var portsError: String? {
-        Self.ports(ports) == nil ? "Des ports séparés par des virgules, par exemple 3000, 5173." : nil
+        Self.ports(ports) == nil ? tr("Des ports séparés par des virgules, par exemple 3000, 5173.") : nil
     }
     public var urlError: String? {
         guard !url.trimmed.isEmpty else { return nil }
         let parsed = URL(string: url.trimmed.replacingOccurrences(of: "{port}", with: "3000"))
         return parsed?.host() != nil && ["http", "https"].contains(parsed?.scheme)
-            ? nil : "Une adresse complète, par exemple https://app.localhost:{port}."
+            ? nil : tr("Une adresse complète, par exemple https://app.localhost:{port}.")
     }
     public var isValid: Bool {
         [nameError, subfolderError, commandError, portError, portsError, urlError].allSatisfy { $0 == nil }

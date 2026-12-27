@@ -67,8 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         let quotas = model.watchedServices.compactMap(model.quota)
         let title = Self.title(running: running, quota: Quota.headline(Stored.barQuota.services.compactMap(model.quota), now: model.now))
         if button.attributedTitle != title { button.attributedTitle = title }
-        button.toolTip = "\(running) serveur\(running > 1 ? "s" : "") lancé\(running > 1 ? "s" : "")"
-            + (others > 0 ? ", dont \(others) hors projets suivis" : "")
+        button.toolTip = tr(running, one: "\(running) serveur lancé", many: "\(running) serveurs lancés")
+            + (others > 0 ? tr(", dont \(others) hors projets suivis") : "")
             + (model.finished.isEmpty ? "" : "\n" + Format.finished(model.finished.count))
             + quotas.map { "\n" + Format.summary($0, now: model.now) }.joined()
         if button.image?.name() != symbol {
@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         if settings == nil {
             let window = NSWindow(contentViewController: NSHostingController(
                 rootView: SettingsView(model: model, hotKey: hotKey, selection: selection)))
-            window.title = "Réglages de \(Brand.name)"
+            window.title = tr("Réglages de \(Brand.name)")
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.setContentSize(NSSize(width: 780, height: 600))
             window.contentMinSize = NSSize(width: 660, height: 420)
@@ -175,15 +175,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
         let main = NSMenu()
         main.addItem(menu(Brand.name, [
-            ("Masquer \(Brand.name)", #selector(NSApplication.hide(_:)), "h"),
-            ("Quitter (les serveurs continuent)", #selector(NSApplication.terminate(_:)), "q")
+            (tr("Masquer \(Brand.name)"), #selector(NSApplication.hide(_:)), "h"),
+            (tr("Quitter (les serveurs continuent)"), #selector(NSApplication.terminate(_:)), "q")
         ]))
-        main.addItem(menu("Édition", [
-            ("Annuler", Selector(("undo:")), "z"), ("Rétablir", Selector(("redo:")), "Z"),
-            ("Couper", #selector(NSText.cut(_:)), "x"), ("Copier", #selector(NSText.copy(_:)), "c"),
-            ("Coller", #selector(NSText.paste(_:)), "v"), ("Tout sélectionner", #selector(NSText.selectAll(_:)), "a")
+        main.addItem(menu(tr("Édition"), [
+            (tr("Annuler la modification"), Selector(("undo:")), "z"), (tr("Rétablir"), Selector(("redo:")), "Z"),
+            (tr("Couper"), #selector(NSText.cut(_:)), "x"), (tr("Copier"), #selector(NSText.copy(_:)), "c"),
+            (tr("Coller"), #selector(NSText.paste(_:)), "v"), (tr("Tout sélectionner"), #selector(NSText.selectAll(_:)), "a")
         ]))
-        main.addItem(menu("Fenêtre", [("Fermer", #selector(NSWindow.performClose(_:)), "w")]))
+        main.addItem(menu(tr("Fenêtre"), [(tr("Fermer"), #selector(NSWindow.performClose(_:)), "w")]))
         return main
     }
 }

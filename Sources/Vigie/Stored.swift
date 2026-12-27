@@ -77,10 +77,10 @@ enum Stored {
 
         var name: String {
             switch self {
-            case .none: "Aucun"
+            case .none: tr("Aucun")
             case .claude: Quota.Service.claude.rawValue
             case .chatGPT: Quota.Service.chatGPT.rawValue
-            case .average: "Moyenne des deux"
+            case .average: tr("Moyenne des deux")
             }
         }
     }

@@ -138,15 +138,15 @@ extension Quota {
     }
 
     private static func askClaude(_ environment: [String: String]) -> Result<Quota, Failure> {
-        guard let path = Tool.find("claude", environment) else { return .failure(Failure(message: "Claude Code n'est pas installé")) }
+        guard let path = Tool.find("claude", environment) else { return .failure(Failure(message: tr("Claude Code n'est pas installé"))) }
         let asked = Date()
         // A command of its own, answered without a model. Safe mode leaves the hooks, plugins and servers of the user out.
         let result = Tool.run(path, ["-p", "/usage", "--safe-mode", "--no-session-persistence"], environment, timeout: 30)
         // Whatever it printed is for humans: the figures are in the file it updated.
         if let quota = claude(), quota.readAt >= asked.addingTimeInterval(-1) { return .success(quota) }
-        guard let result else { return .failure(Failure(message: "Claude Code n'a pas répondu")) }
+        guard let result else { return .failure(Failure(message: tr("Claude Code n'a pas répondu"))) }
         return .failure(Failure(message: result.status == 0
-            ? "Claude Code n'a pas donné de limites : abonnement non connecté, ou trop de demandes" : "Claude Code a refusé de répondre"))
+            ? tr("Claude Code n'a pas donné de limites : abonnement non connecté, ou trop de demandes") : tr("Claude Code a refusé de répondre")))
     }
 
     private static func claude() -> Quota? { (try? Data(contentsOf: claudeFile)).flatMap(claude) }
@@ -172,14 +172,14 @@ extension Quota {
     }
 
     private static func askCodex(_ environment: [String: String]) -> Result<Quota, Failure> {
-        guard let path = Tool.find("codex", environment) else { return .failure(Failure(message: "Codex n'est pas installé")) }
+        guard let path = Tool.find("codex", environment) else { return .failure(Failure(message: tr("Codex n'est pas installé"))) }
         let answer = Tool.ask(path, ["app-server"], environment, [
             ["id": 1, "method": "initialize", "params": ["clientInfo": ["name": "vigie", "version": "1.0"]]],
             ["id": 2, "method": "account/rateLimits/read"]
         ])
-        guard let answer else { return .failure(Failure(message: "Codex n'a pas répondu")) }
+        guard let answer else { return .failure(Failure(message: tr("Codex n'a pas répondu"))) }
         guard let quota = codex(answer, readAt: Date()) else {
-            return .failure(Failure(message: "Codex n'a pas donné de limites : abonnement ChatGPT non connecté"))
+            return .failure(Failure(message: tr("Codex n'a pas donné de limites : abonnement ChatGPT non connecté")))
         }
         return .success(quota)
     }

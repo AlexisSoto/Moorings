@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import SwiftUI
+import VigieCore
 
 /// A key combination that works from any app.
 struct Shortcut: Codable, Hashable {
@@ -22,7 +23,7 @@ struct Shortcut: Codable, Hashable {
         key = UInt32(event.keyCode)
         modifiers = UInt32(pressed.reduce(0) { $0 | $1.1 })
         let names = [
-            kVK_Space: "Espace", kVK_Return: "↩", kVK_Tab: "⇥", kVK_LeftArrow: "←", kVK_RightArrow: "→",
+            kVK_Space: tr("Espace"), kVK_Return: "↩", kVK_Tab: "⇥", kVK_LeftArrow: "←", kVK_RightArrow: "→",
             kVK_UpArrow: "↑", kVK_DownArrow: "↓"
         ]
         let name = names[Int(event.keyCode)] ?? event.characters(byApplyingModifiers: [])?.uppercased() ?? "?"
@@ -85,7 +86,7 @@ struct ShortcutField: View {
     var body: some View {
         HStack(spacing: 6) {
             Button { monitor == nil ? record() : finish() } label: {
-                Text(monitor != nil ? "Tape le raccourci…" : hotKey.shortcut?.label ?? "Aucun").frame(minWidth: 96)
+                Text(monitor != nil ? tr("Tape le raccourci…") : hotKey.shortcut?.label ?? tr("Aucun")).frame(minWidth: 96)
             }
             if hotKey.shortcut != nil, monitor == nil {
                 IconButton("xmark.circle.fill", "Supprimer le raccourci") { hotKey.set(nil) }

@@ -130,7 +130,7 @@ struct ActivityPage: View {
                 copy(Cleaner.prompt(cleanable, of: project))
                 hasCopied = true
             }
-            .help("Une consigne à coller dans un agent : la liste des worktrees \(cleanups.contains { $0.worktree.outcome != nil } ? "terminés" : ""), leur état, et l'interdiction de perdre quoi que ce soit.")
+            .help("Une consigne à coller dans un agent : la liste des worktrees, leur état, et l'interdiction de perdre quoi que ce soit.")
             Spacer()
             if !ready.isEmpty {
                 Button(ready.count > 1 ? "Supprimer les \(ready.count) terminés…" : "Supprimer le terminé…") {
@@ -184,7 +184,7 @@ private struct FeatureRow: View {
                     ForEach(feature.requests, id: \.url) { RequestLine(request: $0, showsRepository: feature.requests.count > 1) }
                     ForEach(feature.sessions.prefix(8)) { SessionLine(session: $0, now: model.now) }
                     if feature.sessions.count > 8 {
-                        Text("et \(Format.count(feature.sessions.count - 8, "session")) avant").font(.rowDetail).foregroundStyle(.secondary)
+                        Text("et \(Format.sessions(feature.sessions.count - 8)) avant").font(.rowDetail).foregroundStyle(.secondary)
                     }
                     if let cleanup { cleaning(cleanup) }
                 }
@@ -204,9 +204,9 @@ private struct FeatureRow: View {
 
     private var subtitle: String {
         var parts: [String] = []
-        if feature.worktree?.outcome != nil { parts.append("terminé") }
+        if feature.worktree?.outcome != nil { parts.append(tr("terminé")) }
         parts += Format.states(feature.requests.filter { $0.isOpen || feature.worktree?.outcome == nil })
-        parts.append(feature.sessions.isEmpty ? "aucun agent" : Format.count(feature.sessions.count, "session"))
+        parts.append(feature.sessions.isEmpty ? tr("aucun agent") : Format.sessions(feature.sessions.count))
         if let date = feature.lastWork { parts.append(Format.ago(date, now: model.now)) }
         return parts.joined(separator: " · ")
     }
@@ -215,14 +215,15 @@ private struct FeatureRow: View {
         Divider()
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Label(feature.worktree?.outcome.map(Format.outcome) ?? "Pas encore fusionnée", systemImage: "arrow.triangle.merge")
+                Label(feature.worktree?.outcome.map(Format.outcome) ?? tr("Pas encore fusionnée"), systemImage: "arrow.triangle.merge")
                 if cleanup.isSafe {
                     Label("Rien à perdre dans le dossier", systemImage: "checkmark.circle")
                 } else {
                     ForEach(cleanup.blockers, id: \.self) { Label($0, systemImage: "exclamationmark.triangle") }
                 }
                 if cleanup.localCommits > 0 {
-                    Label("\(Format.count(cleanup.localCommits, "commit")) sur aucun dépôt distant, dans la branche", systemImage: "arrow.triangle.branch")
+                    Label(tr(cleanup.localCommits, one: "1 commit sur aucun dépôt distant, dans la branche",
+                             many: "\(cleanup.localCommits) commits sur aucun dépôt distant, dans la branche"), systemImage: "arrow.triangle.branch")
                 }
             }
             .font(.rowDetail).foregroundStyle(.secondary)
@@ -247,8 +248,8 @@ private struct SessionLine: View {
     var body: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(session.title ?? "Session sans titre").font(.system(size: 12)).lineLimit(1)
-                Text("\(session.agent) · \(session.isActive ? "commencée " + Format.ago(session.start, now: now) : Format.ago(session.end, now: now))")
+                Text(session.title ?? tr("Session sans titre")).font(.system(size: 12)).lineLimit(1)
+                Text("\(session.agent) · \(session.isActive ? tr("commencée \(Format.ago(session.start, now: now))") : Format.ago(session.end, now: now))")
                     .font(.rowDetail).foregroundStyle(.secondary)
             }
             if let live = session.live, live.isWorking || live.isWaiting(now: now) { SessionBadge(isWorking: live.isWorking) }
@@ -267,7 +268,7 @@ private struct RequestLine: View {
         Button { URL(string: request.url).map { _ = NSWorkspace.shared.open($0) } } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(request.title).font(.system(size: 12)).foregroundStyle(Color.accentColor).lineLimit(1)
-                Text((showsRepository ? (request.repository as NSString).lastPathComponent + " · " : "") + Format.state(request) + " · vers \(request.base)")
+                Text((showsRepository ? (request.repository as NSString).lastPathComponent + " · " : "") + Format.state(request) + " · " + tr("vers \(request.base)"))
                     .font(.system(size: 11)).foregroundStyle(request.isOpen && request.checks == .failed ? Color.red : .secondary).lineLimit(1)
             }
             .contentShape(Rectangle())
@@ -281,7 +282,7 @@ private struct RequestLine: View {
 private struct SessionBadge: View {
     let isWorking: Bool
 
-    var body: some View { AgentBadge(isActive: isWorking, text: isWorking ? nil : "t'attend") }
+    var body: some View { AgentBadge(isActive: isWorking, text: isWorking ? nil : tr("t'attend")) }
 }
 
 /// Price of the tokens, then the time agents worked.
@@ -298,7 +299,7 @@ private struct CostLabel: View {
         }
         .font(.rowDetail).monospacedDigit().fixedSize()
         .help("""
-        \(Format.money(cost)) au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement\(cost.isPartial ? "\nPrix inconnu pour une partie des modèles" : "")
+        \(Format.money(cost)) au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement\(cost.isPartial ? "\n" + tr("Prix inconnu pour une partie des modèles") : "")
         \(Format.tokens(tokens.total)) tokens : \(Format.tokens(tokens.input + tokens.cacheWrite)) lus, \(Format.tokens(tokens.output)) écrits
         Plus \(Format.tokens(tokens.cacheRead)) relus depuis le cache, environ dix fois moins chers
         Temps de travail des agents : \(Format.duration(seconds)), pauses de plus de 10 min exclues
