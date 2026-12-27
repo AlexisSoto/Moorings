@@ -570,7 +570,7 @@ private struct CheckoutMap {
         self.others = Set(others)
         let own = worktrees.map(\.path) + annexes.map(\.path) + known.filter { $0.value == project.root }.keys
         places = Set(own + others).sorted { $0.count > $1.count }
-        mainBranch = worktrees.first(where: \.isMain).map(\.branch).flatMap { $0.isEmpty ? nil : $0 } ?? "main"
+        mainBranch = worktrees.first(where: \.isMain).map(\.branchLabel).flatMap { $0.isEmpty ? nil : $0 } ?? "main"
     }
 
     func checkout(of folder: String) -> Checkout? {

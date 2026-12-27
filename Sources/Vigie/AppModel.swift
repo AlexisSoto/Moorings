@@ -447,7 +447,8 @@ final class AppModel: ObservableObject {
             }
         }
         let found = all.filter { choice in
-            let text = [choice.project.name, choice.target?.name ?? "", choice.worktree.name, choice.worktree.branch]
+            let text = [choice.project.name, choice.target?.name ?? "", choice.worktree.name, choice.worktree.branch,
+                        choice.worktree.branchLabel]
                 .joined(separator: " ")
             return words.allSatisfy { text.localizedStandardContains($0) }
         }

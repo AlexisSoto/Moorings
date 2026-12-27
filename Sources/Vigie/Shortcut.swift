@@ -23,7 +23,7 @@ struct Shortcut: Codable, Hashable {
         key = UInt32(event.keyCode)
         modifiers = UInt32(pressed.reduce(0) { $0 | $1.1 })
         let names = [
-            kVK_Space: tr("Espace"), kVK_Return: "↩", kVK_Tab: "⇥", kVK_LeftArrow: "←", kVK_RightArrow: "→",
+            kVK_Space: "␣", kVK_Return: "↩", kVK_Tab: "⇥", kVK_LeftArrow: "←", kVK_RightArrow: "→",
             kVK_UpArrow: "↑", kVK_DownArrow: "↓"
         ]
         let name = names[Int(event.keyCode)] ?? event.characters(byApplyingModifiers: [])?.uppercased() ?? "?"

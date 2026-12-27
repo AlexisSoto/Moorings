@@ -268,7 +268,7 @@
 
 /* NewWorktreePage */
 "« %@ » a déjà un worktree" = "“%@” already has a worktree";
-"Nouvelle branche de %@, ou une existante" = "New branch from %@, or an existing one";
+"Nouvelle branche de %@, ou une existante" = "New branch of %@, or an existing one";
 "à partir de %@" = "from %@";
 "Tape le nom d'une branche" = "Type the name of a branch";
 "Basculer le serveur" = "Switch the server";
@@ -380,7 +380,6 @@
 "Les réglages sont conservés" = "Settings are kept";
 
 /* Shortcut */
-"Espace" = "Space";
 "Supprimer le raccourci" = "Delete the shortcut";
 "Tape le raccourci…" = "Type the shortcut…";
 "Aucun" = "None";

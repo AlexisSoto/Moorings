@@ -64,13 +64,20 @@ if [[ "$mode" == dmg ]]; then
   dmg="dist/Vigie-$version.dmg"
   staging=$(mktemp -d)
   trap 'rm -rf "$staging"' EXIT
+  if [[ -n "$notary" ]]; then
+    # The app needs its own ticket: once copied out of the DMG, it may first be opened offline.
+    ditto -c -k --keepParent "$app" "$staging/Vigie.zip"
+    xcrun notarytool submit "$staging/Vigie.zip" --keychain-profile "$notary" --wait
+    # Fails when Apple refused it.
+    xcrun stapler staple "$app"
+    rm "$staging/Vigie.zip"
+  fi
   cp -R "$app" "$staging/"
   ln -s /Applications "$staging/Applications"
   hdiutil create -volname Vigie -srcfolder "$staging" -format UDZO -ov -quiet "$dmg"
   if [[ -n "$notary" ]]; then
     codesign --force --timestamp --sign "$identity" "$dmg"
     xcrun notarytool submit "$dmg" --keychain-profile "$notary" --wait
-    # Fails when Apple refused it.
     xcrun stapler staple "$dmg"
     cat > dist/vigie.rb <<CASK
 cask "vigie" do

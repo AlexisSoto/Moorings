@@ -14,11 +14,14 @@ public enum Language {
     /// Chosen here rather than by `Bundle.main`, which misses the app when `vigie` is run through its link.
     /// Outside of the app (tests), nothing is translated.
     public static let (code, bundle): (String, Bundle) = {
-        let app = Bundle.main.executableURL.map {
-            $0.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let app = Bundle.main.executableURL.flatMap {
+            Bundle(url: $0.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent())
         }
-        let code = Bundle.preferredLocalizations(from: ["en", "fr"], forPreferences: Locale.preferredLanguages).first ?? "en"
-        guard let folder = app.flatMap(Bundle.init(url:))?.url(forResource: code, withExtension: "lproj"),
+        // The system settings may give the app a language of its own, which its command follows.
+        let own = Bundle.main.bundleIdentifier == nil ? app?.bundleIdentifier : nil
+        let languages = own.flatMap { CFPreferencesCopyAppValue("AppleLanguages" as CFString, $0 as CFString) as? [String] }
+        let code = Bundle.preferredLocalizations(from: ["en", "fr"], forPreferences: languages ?? Locale.preferredLanguages).first ?? "en"
+        guard let folder = app?.url(forResource: code, withExtension: "lproj"),
               let bundle = Bundle(url: folder) else { return ("fr", .main) }
         return (code, bundle)
     }()
