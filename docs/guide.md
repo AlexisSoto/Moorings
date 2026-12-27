@@ -19,6 +19,13 @@
 
 ## Menu
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/menu-dark.png">
+    <img src="images/menu-light.png" width="420" alt="The menu: the “shop” project serves its checkout worktree on port 4000, with its other worktrees below; “blog” is running, “api” is stopped.">
+  </picture>
+</p>
+
 - The number in the menu bar counts every running server, in a followed project or not. The tooltip has the details. The percentage is that of the subscription quota (see [Quotas](#quotas)).
 - **⌃⌥S** opens the menu from anywhere: type a name (project, app, worktree, branch), ↑ ↓ to choose, ↩ to start or open. The shortcut can be changed in the settings.
 - A running project takes two lines: the worktree being served, for how long, and its ports, to click to open the browser. A stopped project takes one.

@@ -1,34 +1,77 @@
 # Vigie
 
+[![Release](https://img.shields.io/github/v/release/AlexisSoto/vigie)](https://github.com/AlexisSoto/vigie/releases/latest)
 [![CI](https://github.com/AlexisSoto/vigie/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexisSoto/vigie/actions/workflows/ci.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-lightgrey)](#install)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 [Français](README.fr.md)
 
-A macOS menu bar app that shows which dev servers are running, from which git worktree, for how long and on which ports. Start, stop, restart, or switch from one worktree to another.
+**See and control every dev server on your Mac, from the menu bar: which one runs, from which git worktree, on which port.**
 
-Made for people who work on several branches at once, alone or with coding agents (Claude Code, Codex) that each start their own server.
+<p align="center">
+  <img src="docs/images/switch-worktree.gif" width="460" alt="In the menu, a click switches the “shop” project from its checkout worktree to its search worktree, on the same port 4000. Another click starts “api”.">
+</p>
+
+## Why
+
+With git worktrees, several branches of a project are open at once, each in its own folder. Add coding agents (Claude Code, Codex) that each start a server, and simple questions become hard:
+
+- What is running on port 3000, and from which branch?
+- Is that server mine, or left behind by an agent that finished an hour ago?
+- How do I look at another branch without hunting for the right terminal?
+
+Vigie answers them in one place, and does the switching for you.
+
+## What you can do with it
+
+### See what runs, and switch branch in one click
+
+Each project shows the worktree it serves, for how long, and its port: click the port to open the browser. **⇆** stops the server and starts the one of another worktree on the same port, so your bookmarks, cookies and callbacks keep working. Projects can also run several worktrees side by side, with a port each.
+
+### Start a branch without the chores
+
+Type a name. Vigie creates the branch and its worktree, links the files git ignores (`.env`, certificates), installs the dependencies and starts the server.
+
+<p align="center">
+  <img src="docs/images/new-worktree.gif" width="460" alt="“New worktree” is clicked, “feat/gift-cards” is typed, and the project runs from that new worktree.">
+</p>
+
+### Know when an agent needs you
+
+A notification tells when Claude Code or Codex is done, or when Claude Code waits for your permission. A click takes you back to its window. Servers left by finished agents can be stopped together.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-dark.png">
-    <img src="docs/images/menu-light.png" width="420" alt="The menu: the “shop” project serves its checkout worktree on port 4000, with its other worktrees below; “blog” is running, “api” is stopped.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/agents-dark.png">
+    <img src="docs/images/agents-light.png" width="420" alt="The menu lists two agents waiting: “Checkout in one page” needs a permission, “Typo-tolerant search” is done.">
   </picture>
 </p>
 
-## Features
+### Follow each branch until it is merged
 
-- **Every server at a glance**, whoever started it: you, Vigie or an agent. One click opens the browser, the logs or the editor.
-- **One worktree in place of another**, on the same port, or several side by side with a port each.
-- **New worktree** from the menu or the terminal: branch, folder, `.env` and dependencies are taken care of.
-- **No setup for common projects**: Node, monorepos, Rails, Laravel, Django, Phoenix, `Procfile`, `Makefile`… Anything else takes one command.
-- **Agents**: a notification when one is done or waiting for you, and a click to go back to it. What they cost and how long they worked, per branch, with the state of the PRs and MRs.
-- **Cleanup** of the worktrees that are done, only when there is nothing to lose.
-- **Workers, databases and containers** along with the project.
+For each branch: the agents that worked on it, for how long, what they would cost at API prices, and the state of its PR or MR. Once it is merged, Vigie offers to delete the worktree, only when there is nothing to lose.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/activity-dark.png">
+    <img src="docs/images/activity-light.png" width="420" alt="The activity page of “shop”: for each branch, the agents that worked on it, for how long and at what cost.">
+  </picture>
+</p>
+
+### And also
+
+- **Workers, databases and containers** started along with the project.
 - **Claude and ChatGPT quotas** in the menu bar, if you want them.
-- **A `vigie` command** that does the same, for you and for your agents.
+- **A `vigie` command** that does the same in a terminal, for you and for your agents.
 
-The [guide](docs/guide.md) covers all of it.
+## How it works
+
+1. **You follow a project.** Vigie works out its start command from the repository: Node, monorepos, Rails, Laravel, Django, Phoenix, `Procfile`, `Makefile`… Anything else takes one command to type.
+2. **It looks at what runs.** Vigie asks macOS which processes listen on a port and from which folder, then matches the folder with a git worktree. That is why it also shows servers started in a terminal or by an agent: nothing to wrap, nothing to add to your project.
+3. **It starts and stops for you**, with your own shell and versions (nvm, `.nvmrc`…). Servers live on their own: quitting Vigie does not stop them.
+
+The [guide](docs/guide.md) covers everything in detail.
 
 ## Install
 
@@ -60,13 +103,6 @@ vigie start           # start its server from this worktree
 vigie logs -f
 vigie new feat/cart   # new worktree on a new branch
 ```
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/activity-dark.png">
-    <img src="docs/images/activity-light.png" width="420" alt="The activity page of “shop”: for each branch, the agents that worked on it, for how long and at what cost.">
-  </picture>
-</p>
 
 ## What it does on your Mac
 

@@ -19,6 +19,13 @@
 
 ## Menu
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/menu-dark.png">
+    <img src="images/menu-light.png" width="420" alt="Le menu : le projet « shop » sert son worktree checkout sur le port 4000, ses autres worktrees en dessous ; « blog » tourne, « api » est arrêté.">
+  </picture>
+</p>
+
 - Le nombre dans la barre de menus compte tous les serveurs lancés, projets suivis ou non. L'infobulle donne le détail. Le pourcentage est celui du quota d'abonnement (voir [Quotas](#quotas)).
 - **⌃⌥S** ouvre le menu depuis n'importe où : taper un nom (projet, app, worktree, branche), ↑ ↓ pour choisir, ↩ pour lancer ou ouvrir. Le raccourci se change dans les réglages.
 - Un projet lancé tient sur deux lignes : le worktree servi, depuis quand, et ses ports, à cliquer pour ouvrir le navigateur. Un projet arrêté tient sur une.
