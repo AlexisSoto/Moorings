@@ -12,8 +12,9 @@ enum Workspaces {
         let found = Set(included.isEmpty ? [["apps", "*"]] : included)
             .filter { pattern in !pattern.contains("..") && pattern.allSatisfy { $0 == "**" || $0.filter { $0 == "*" }.count < 3 } }
             .flatMap { expand($0[...], from: [], in: root) }
-        return Set(found.filter { path in !path.isEmpty && !excluded.contains { matches(path[...], $0[...]) } })
+        let folders = Set(found.filter { path in !path.isEmpty && !excluded.contains { matches(path[...], $0[...]) } })
             .map { $0.joined(separator: "/") }.sorted()
+        return Array(folders.prefix(1000))
     }
 
     /// `**` twice in a row says no more than once, and would be tried in every way.
@@ -73,6 +74,8 @@ enum Workspaces {
 
     /// Whether the script only rebuilds files as they change: that is a library, nothing to open or to launch on its own.
     static func onlyBuilds(_ name: String, among scripts: [String: String]) -> Bool {
+        // More than any real package has, and each may have to be compared with all the others.
+        guard scripts.count <= 300 else { return false }
         var known: [String: Bool] = [:]
         return onlyBuilds(name, among: scripts, depth: 0, known: &known)
     }
@@ -85,7 +88,7 @@ enum Workspaces {
         // `tsup --watch --onSuccess "node dist"` runs what it builds.
         guard depth < 4, let script = scripts[name], !script.contains("onSuccess") else { return false }
         let parts = script.split(whereSeparator: "&|;".contains).map { words(of: String($0)) }.filter { !$0.isEmpty }
-        let answer = !parts.isEmpty && parts.allSatisfy { words in
+        let answer = !parts.isEmpty && parts.count <= 30 && parts.allSatisfy { words in
             if let called = called(by: words, among: scripts) {
                 return !called.isEmpty && called.allSatisfy { onlyBuilds($0, among: scripts, depth: depth + 1, known: &known) }
             }
@@ -112,14 +115,8 @@ enum Workspaces {
         guard ["npm", "pnpm", "yarn", "bun"].contains(words[0]), words.count > 1 else { return nil }
         guard let name = words.dropFirst().first(where: { $0 != "run" && !$0.hasPrefix("-") }) else { return nil }
         guard name.hasPrefix("/"), name.hasSuffix("/"), name.count > 2 else { return scripts[name] == nil ? nil : [name] }
-        guard let pattern = pattern(String(name.dropFirst().dropLast())) else { return nil }
-        return scripts.keys.filter { $0.count < 200 && $0.contains(pattern) }
-    }
-
-    /// Such as `^dev:.*`. One that repeats a group, or repeats too often, could take for ever to fail.
-    private static func pattern(_ text: String) -> Regex<AnyRegexOutput>? {
-        guard text.count < 100, text.allSatisfy({ $0.isLetter || $0.isNumber || ":_-.^$*+".contains($0) }),
-              text.filter("*+".contains).count < 3 else { return nil }
-        return try? Regex(text)
+        // Only names that start alike, the usual form: a regular expression from a repository could take for ever to fail.
+        guard let start = name.wholeMatch(of: #/\/\^([\w:-]+)(?:\.[*+]\$?)?\//#)?.1 else { return nil }
+        return scripts.keys.filter { $0.hasPrefix(start) }
     }
 }

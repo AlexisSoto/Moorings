@@ -65,8 +65,10 @@ public enum AgentSkill {
     - A project with a fixed port may serve one worktree at a time: `vigie start` then stops the server of the other \
     worktree. Run `vigie list` first. When another worktree is being served, ask the user before switching.
     - When a server fails to start, `vigie start` prints the reason. Read `vigie logs` before trying again.
-    - Never use `--force`, `vigie follow --shared` or `vigie unfollow` unless the user asks: they stop the server of \
-    another agent, accept commands written in the repository, and change the user's settings.
+    - Never use `--force` or `vigie unfollow` unless the user asks: they stop the server of another agent and change the \
+    user's settings.
+    - `vigie follow --command` and `--shared` decide which commands may run. Only the user can, in a terminal: give them \
+    the line to type.
     - Stop what you started once you no longer need it, unless the user wants to look at it.
     - If `vigie` is not found or does not follow this project, say so and use the project's usual command.
 

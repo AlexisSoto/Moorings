@@ -59,7 +59,8 @@ final class WorkspacesTests: XCTestCase {
     func testNamesThatWouldLeaveTheirQuotesAreNoApps() throws {
         try write("package.json", #"{"workspaces":["apps/*"]}"#)
         try write("pnpm-lock.yaml")
-        let names = ["good": "@x/good", "quote": "x'; touch /tmp/x; '", "slash": #"x\\"#, "line": #"x\ny"#, "escape": #"x\u001b]0;y"#, "dash": "--dir=x"]
+        let names = ["good": "@x/good", "quote": "x'; touch /tmp/x; '", "slash": #"x\\"#, "line": #"x\ny"#, "escape": #"x\u001b]0;y"#, "dash": "--dir=x",
+                     "reversed": #"a\u202eb"#, "unseen": #"a\u200bb"#]
         for (folder, name) in names { try write("apps/\(folder)/package.json", #"{"name":"\#(name)","scripts":{"dev":"vite"}}"#) }
         try write("apps/it's/package.json", #"{"name":"plain","scripts":{"dev":"vite"}}"#)
         let project = try XCTUnwrap(Discovery.project(at: folder))
@@ -90,11 +91,13 @@ final class WorkspacesTests: XCTestCase {
         try write("package.json", #"{"workspaces":["\#(deep)/x","!\#(deep)/y","\#(deep)/\#(String(repeating: "*a", count: 40))b"]}"#)
         XCTAssertEqual(Workspaces.folders(in: folder), ["a/b/c/d/x"])
 
-        let long = String(repeating: "a", count: 40) + "!"
-        XCTAssertFalse(Workspaces.onlyBuilds("dev", among: ["dev": "pnpm run \"/^(a+)+$/\"", long: "tsc"]))
-        XCTAssertTrue(Workspaces.onlyBuilds("dev", among: ["dev": "pnpm run \"/^.*types:.+$/\"", "js-types:a": "tsc", "types:a": "tsc"]))
+        let long = Dictionary(uniqueKeysWithValues: (0..<2500).map { (String(repeating: "a", count: 190) + String($0), "tsc") })
+        for pattern in ["/^(a+)+$/", "/.*.*x/", "/^a.*/"] {
+            XCTAssertFalse(Workspaces.onlyBuilds("dev", among: long.merging(["dev": "npm run " + pattern]) { $1 }), pattern)
+        }
+        XCTAssertTrue(Workspaces.onlyBuilds("dev", among: ["dev": "pnpm run \"/^types:.+$/\"", "js": "vite", "types:a": "tsc"]))
         // Each calls the next one many times.
-        let again = { (name: String) in Array(repeating: "npm run " + name, count: 500).joined(separator: ";") }
+        let again = { (name: String) in Array(repeating: "npm run " + name, count: 30).joined(separator: ";") }
         XCTAssertTrue(Workspaces.onlyBuilds("a", among: ["a": again("b"), "b": again("c"), "c": again("d"), "d": "tsc"]))
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
     }

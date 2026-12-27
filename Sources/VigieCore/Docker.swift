@@ -62,8 +62,9 @@ public enum Docker {
         list.split(separator: "\n").compactMap { line in
             let fields = line.split(separator: "\t", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
             // Started by hand: nothing tells which project it is for.
-            // A label may hold line breaks, and what follows one is no container.
-            guard fields.count == 4, !fields[0].isEmpty, fields[0].allSatisfy(\.isHexDigit), !fields[2].isEmpty, fields[3].hasPrefix("/") else { return nil }
+            // A label may hold line breaks, and what follows one is no container: only a full identifier, never a name.
+            guard fields.count == 4, fields[0].count == 64, fields[0].allSatisfy(\.isHexDigit),
+                  !fields[2].isEmpty, fields[3].hasPrefix("/") else { return nil }
             return Container(id: fields[0], name: fields[2], folder: Paths.real(fields[3]), ports: ports(fields[1]))
         }
         .sorted { ($0.name, $0.id) < ($1.name, $1.id) }

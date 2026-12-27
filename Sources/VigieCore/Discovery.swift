@@ -193,7 +193,7 @@ public enum Discovery {
 
     /// Whether `name`, which the repository chose, stays one word between the quotes of `PackageManager.run`: no shell escapes them alike.
     static func isPlain(_ name: String) -> Bool {
-        !name.hasPrefix("-") && !name.unicodeScalars.contains { "'\\".unicodeScalars.contains($0) || $0.properties.generalCategory == .control }
+        !name.hasPrefix("-") && !name.unicodeScalars.contains { $0 == "'" || $0 == "\\" || $0.isHidden }
     }
 
     private static func viteConfig(in folder: String) -> String {

@@ -91,7 +91,7 @@
 "pid %@ laissé : lancé par un agent encore actif" = "pid %@ left alone: started by an agent that is still active";
 "pid %@ arrêté" = "pid %@ stopped";
 "Aucun serveur lancé. « vigie start » d'abord." = "No server running. Run “vigie start” first.";
-"tail introuvable" = "tail not found";
+"--command et --shared décident de ce qui peut être lancé : à taper soi-même dans un terminal." = "--command and --shared decide what may run: type them yourself in a terminal.";
 "Aucun log : Vigie n'a pas lancé ce serveur." = "No logs: Vigie did not start this server.";
 "vigie new [projet][:app] <branche> [--from base] [--start]" = "vigie new [project][:app] <branch> [--from base] [--start]";
 "(dans %@)" = "(in %@)";

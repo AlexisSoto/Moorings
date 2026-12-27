@@ -264,6 +264,11 @@ enum Support {
     }
 }
 
+extension Unicode.Scalar {
+    /// Line breaks, and what reorders or hides the text around it: a command that holds one is not what it looks like.
+    var isHidden: Bool { [.control, .format, .lineSeparator, .paragraphSeparator].contains(properties.generalCategory) }
+}
+
 public enum Paths {
     /// Same form as the kernel and git report (`/private/tmp`, not `/tmp`).
     public static func real(_ path: String) -> String {

@@ -89,6 +89,10 @@ enum CLI {
             case "discover": discover(config)
             case "follow":
                 let folder = options.names.first ?? "."
+                // An agent allowed to use `vigie` must not choose by itself what may run.
+                guard isatty(STDIN_FILENO) == 1 || options.command == nil && !options.flags.contains("--shared") else {
+                    throw LaunchError(message: tr("--command et --shared décident de ce qui peut être lancé : à taper soi-même dans un terminal."))
+                }
                 let project = options.flags.contains("--shared")
                     ? try config.followShared(folder, command: options.command)
                     : try config.follow(folder, command: options.command)
@@ -457,16 +461,26 @@ enum CLI {
             throw LaunchError(message: tr("Aucun log : Vigie n'a pas lancé ce serveur."))
         }
         guard options.flags.contains("-f") else { return print(Launcher.lastLines(of: log, count: options.lines)) }
-        // Replaces this process: ⌃C reaches tail directly.
-        let words: [String] = ["tail", "-n", String(options.lines), "-F", log.path]
-        let argv: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) } + [nil]
-        execv("/usr/bin/tail", argv)
-        throw LaunchError(message: tr("tail introuvable"))
+        // ⌃C reaches both, and tail ends with the pipe.
+        let (tail, pipe) = (Process(), Pipe())
+        tail.executableURL = URL(fileURLWithPath: "/usr/bin/tail")
+        tail.arguments = ["-n", String(options.lines), "-F", log.path]
+        tail.standardOutput = pipe
+        try tail.run()
+        var buffer = Data()
+        while case let data = pipe.fileHandleForReading.availableData, !data.isEmpty {
+            buffer += data
+            guard let end = buffer.lastIndex(of: 10) else { continue }
+            Swift.print(colored(String(decoding: buffer[..<end], as: UTF8.self)))
+            fflush(stdout)
+            buffer = Data(buffer[(end + 1)...])
+        }
     }
 
     /// Draws a page into a PNG, to check the interface without clicking on it:
     /// `render <png> [quota [Claude|ChatGPT] | agents [nombre] | follow | open | new <projet> [branche] | search <mots> | activity <projet> [worktree] | settings [projet]]`.
     @MainActor private static func render(to path: String, _ page: [String]) async throws {
+        guard path.hasSuffix(".png") else { throw LaunchError(message: "render <png>") }
         _ = NSApplication.shared
         let model = AppModel()
         model.isMenuOpen = true
@@ -528,6 +542,16 @@ enum CLI {
 /// Names of folders, branches and requests, logs: others wrote them, and escape sequences would drive the terminal.
 private func plain(_ text: String) -> String {
     String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.properties.generalCategory != .control || $0 == "\n" || $0 == "\t" }))
+}
+
+/// Same, with the colors a server gives its log.
+private func colored(_ text: String) -> String {
+    var (result, rest) = ("", text[...])
+    while let color = rest.firstMatch(of: #/\u{1B}\[[0-9;]*m/#) {
+        result += plain(String(rest[..<color.range.lowerBound])) + color.output
+        rest = rest[color.range.upperBound...]
+    }
+    return result + plain(String(rest))
 }
 
 /// Instead of Swift's own, for the whole command line.

@@ -139,16 +139,11 @@ public struct SharedSettings: Codable, Hashable, Sendable {
         let texts = [command, subfolder, install, url].compactMap { $0 } + (links ?? [])
             + (commands ?? []).flatMap { [$0.name, $0.command] }
         // What is accepted has to be what was seen.
-        if texts.contains(where: { $0.count > 1000 || $0.unicodeScalars.contains(where: Self.isHidden) }) {
+        if texts.contains(where: { $0.count > 1000 || $0.unicodeScalars.contains(where: \.isHidden) }) {
             return Self.unreadable
         }
         if let link = links?.first(where: { !Paths.staysInside($0) }) { return tr("« \(link) » n'est pas un fichier du dépôt.") }
         if commands?.contains(where: { $0.name.isEmpty }) == true { return tr("une commande n'a pas de nom.") }
         return ProjectDraft(merged(into: project ?? Project(name: "-", path: "/", command: "-"))).problem
-    }
-
-    /// Line breaks, and what reorders or hides the text around it.
-    private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
-        [.control, .format, .lineSeparator, .paragraphSeparator].contains(scalar.properties.generalCategory)
     }
 }

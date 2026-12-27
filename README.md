@@ -200,7 +200,7 @@ Un dépôt peut dire lui-même comment on y travaille, dans un `.vigie.json` com
 
 Elle s'écrit dans `~/.claude/skills/vigie` et `~/.agents/skills/vigie` (Codex), seulement pour ceux qui sont installés, et ne remplace jamais une skill `vigie` que tu aurais écrite. Pour la retirer, supprimer ces dossiers.
 
-**Autorisations** : n'autorise pas d'avance `vigie *` à un agent. `vigie follow --command "…"` puis `vigie start` lancent n'importe quelle commande, et `--shared` accepte celles du dépôt. Sans risque : `vigie list`, `vigie logs` et `vigie activity`. `vigie start`, `restart` et `stop` ne lancent que ce que tu as déjà accepté, tant que `follow` reste soumis à ton accord.
+**Autorisations** : tu peux autoriser d'avance `vigie list`, `vigie logs` et `vigie activity`, qui ne lancent rien. Pas `vigie *` : `start`, `restart` et `new --start` lancent le script `dev` tel qu'il est écrit dans le worktree, qu'un agent ou une branche distante peut avoir changé. C'est la même confiance que pour `npm run dev`. `follow --command` et `follow --shared`, qui choisissent les commandes, sont refusés hors d'un terminal ; un agent qui dispose d'un vrai terminal peut passer outre.
 
 ## Garanties pour les agents
 

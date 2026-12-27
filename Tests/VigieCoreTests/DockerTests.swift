@@ -3,13 +3,15 @@ import XCTest
 
 final class DockerTests: XCTestCase {
     func testOnlyComposeContainersAndPublishedPortsCount() {
+        let id = { (start: String) in start.padding(toLength: 64, withPad: "0", startingAt: 0) }
         let list = [
-            "a1\t127.0.0.1:5433->5432/tcp, [::]:5433->5432/tcp\tpostgres\t/p/app/infra",
-            "b2\t0.0.0.0:8000-8002->8000-8002/tcp, 9000/tcp, 0.0.0.0:53->53/udp\tapi\t/p/app",
-            "c3\t\tworker\t/p/app",
-            "d4\t127.0.0.1:6343->6333/tcp\t\t",
+            "\(id("a1"))\t127.0.0.1:5433->5432/tcp, [::]:5433->5432/tcp\tpostgres\t/p/app/infra",
+            "\(id("b2"))\t0.0.0.0:8000-8002->8000-8002/tcp, 9000/tcp, 0.0.0.0:53->53/udp\tapi\t/p/app",
+            "\(id("c3"))\t\tworker\t/p/app",
+            "\(id("d4"))\t127.0.0.1:6343->6333/tcp\t\t",
             "nonsense",
-            "--time=0\t\tforged by a label\t/p/app"
+            "--time=0\t\tforged by a label\t/p/app",
+            "cafe\t\tname of another container\t/p/app"
         ].joined(separator: "\n")
         let containers = Docker.parse(list + "\n")
         XCTAssertEqual(containers.map(\.name), ["api", "postgres", "worker"])
