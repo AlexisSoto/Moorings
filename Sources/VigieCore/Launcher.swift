@@ -131,23 +131,28 @@ public enum Launcher {
     private static let exitVariable = "SERVER_BAR_EXIT"
     private static let useNvmrc = "if [ -f .nvmrc ] && type nvm >/dev/null 2>&1; then nvm use >/dev/null; fi\n"
 
-    private static func prepare(_ project: Project, worktree: Worktree, log: URL, reinstall: Bool) async throws {
+    /// Gives a worktree the ignored files it lacks (`.env`, certificates).
+    public static func link(_ project: Project, into worktree: Worktree) throws {
         let files = FileManager.default
         let main = project.root
-        if worktree.path != main {
-            for link in project.links ?? [] {
-                let source = main + "/" + link
-                let target = worktree.path + "/" + link
-                // attributesOfItem does not follow links: a dangling one counts as present and is not replaced.
-                guard files.fileExists(atPath: source), (try? files.attributesOfItem(atPath: target)) == nil,
-                      files.fileExists(atPath: (target as NSString).deletingLastPathComponent) else { continue }
-                // An untracked link would end up in an agent's `git add -A`.
-                guard Git.isIgnored(link, in: worktree.path) else {
-                    throw LaunchError(message: "« \(link) » manque dans \(worktree.name) et n'y est pas ignoré par git : lien non créé pour qu'un agent ne le commite pas. Mets la branche à jour ou ajoute-le à .git/info/exclude.")
-                }
-                try files.createSymbolicLink(atPath: target, withDestinationPath: source)
+        guard worktree.path != main else { return }
+        for link in project.links ?? [] {
+            let source = main + "/" + link
+            let target = worktree.path + "/" + link
+            // attributesOfItem does not follow links: a dangling one counts as present and is not replaced.
+            guard files.fileExists(atPath: source), (try? files.attributesOfItem(atPath: target)) == nil,
+                  files.fileExists(atPath: (target as NSString).deletingLastPathComponent) else { continue }
+            // An untracked link would end up in an agent's `git add -A`.
+            guard Git.isIgnored(link, in: worktree.path) else {
+                throw LaunchError(message: "« \(link) » manque dans \(worktree.name) et n'y est pas ignoré par git : lien non créé pour qu'un agent ne le commite pas. Mets la branche à jour ou ajoute-le à .git/info/exclude.")
             }
+            try files.createSymbolicLink(atPath: target, withDestinationPath: source)
         }
+    }
+
+    private static func prepare(_ project: Project, worktree: Worktree, log: URL, reinstall: Bool) async throws {
+        try link(project, into: worktree)
+        let files = FileManager.default
         let modules = worktree.path + "/node_modules"
         // Left by a failed install, whose half-filled node_modules would otherwise pass for a complete one.
         let incomplete = modules + "/.serverbar-incomplete"

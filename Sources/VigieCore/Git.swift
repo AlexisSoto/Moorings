@@ -28,13 +28,14 @@ public struct Worktree: Identifiable, Hashable, Sendable {
     }
 }
 
-/// Read-only git access, `Cleaner.remove` excepted. `GIT_OPTIONAL_LOCKS=0` matters: a plain `git status` takes `index.lock` to refresh the index
-/// and would make a commit running in an agent's worktree fail.
+/// Read-only git access, `Creator.create` and `Cleaner.remove` excepted. `GIT_OPTIONAL_LOCKS=0` matters: a plain
+/// `git status` takes `index.lock` to refresh the index and would make a commit running in an agent's worktree fail.
 public enum Git {
     /// - Parameter timeout: a disk that no longer answers must not hold the menu for ever. Nil for what must not be cut short.
     /// - Returns: -1 when git cannot start or was stopped.
     static func run(
-        _ args: [String], in directory: String, withErrors: Bool = false, timeout: TimeInterval? = 30
+        _ args: [String], in directory: String, withErrors: Bool = false, timeout: TimeInterval? = 30,
+        environment: [String: String] = [:]
     ) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
@@ -42,6 +43,7 @@ public enum Git {
         process.arguments = ["-c", "core.preloadIndex=false", "-C", directory] + args
         process.environment = ProcessInfo.processInfo.environment
             .filter { !$0.key.hasPrefix("GIT_") }
+            .merging(environment) { $1 }
             .merging(["GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"]) { $1 }
         let pipe = Pipe()
         process.standardOutput = pipe
