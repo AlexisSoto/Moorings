@@ -64,11 +64,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         let running = model.servers.filter { !$0.ports.isEmpty }.count
         let others = model.otherServers.filter { !$0.ports.isEmpty }.count
         let symbol = model.errors.isEmpty ? "server.rack" : "exclamationmark.triangle"
-        let title = running > 0 ? " \(running)" : ""
-        if button.title != title { button.title = title }
+        let quotas = model.shownQuotas
+        let title = Self.title(running: running, quota: Stored.showsQuotaInBar ? Quota.headline(quotas, now: model.now) : nil, now: model.now)
+        if button.attributedTitle != title { button.attributedTitle = title }
         button.toolTip = "\(running) serveur\(running > 1 ? "s" : "") lancé\(running > 1 ? "s" : "")"
             + (others > 0 ? ", dont \(others) hors projets suivis" : "")
             + (model.finished.isEmpty ? "" : "\n" + Format.finished(model.finished.count))
+            + quotas.map { "\n" + Format.summary($0, now: model.now) }.joined()
         if button.image?.name() != symbol {
             let image = NSImage(systemSymbolName: symbol, accessibilityDescription: Brand.name)
             image?.setName(symbol)
@@ -80,6 +82,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             let icon = cell.imageRect(forBounds: button.bounds)
             badge.setFrameOrigin(NSPoint(x: icon.maxX - 4, y: button.isFlipped ? icon.minY - 2 : icon.maxY - 5))
         }
+    }
+
+    /// ` 2  46 %`: running servers, then the quota, in color only when it needs attention.
+    static func title(running: Int, quota: Quota.Window?, now: Date) -> NSAttributedString {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        let title = NSMutableAttributedString(string: running > 0 ? " \(running)" : "", attributes: [.font: font])
+        guard let quota else { return title }
+        let level = quota.level(now: now)
+        var attributes: [NSAttributedString.Key: Any] = [.font: font]
+        if level != .calm { attributes[.foregroundColor] = level == .fast ? NSColor.systemOrange : .systemRed }
+        title.append(NSAttributedString(string: (running > 0 ? "  " : " ") + Format.percent(quota.used), attributes: attributes))
+        return title
     }
 
     // MARK: Menu

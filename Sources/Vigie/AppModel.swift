@@ -69,6 +69,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var lastLaunches = Stored.lastLaunches
     /// Servers that were running when the Mac restarted.
     @Published private(set) var restorable: [Launch] = []
+    /// What the subscriptions have left, as last read. `quota(of:)` tells what it is worth now.
+    @Published private(set) var quotas = Quota.saved()
+    /// Why the last reading failed.
+    @Published private(set) var quotaProblems: [Quota.Service: String] = [:]
     @Published private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var isMenuOpen = false {
@@ -79,6 +83,7 @@ final class AppModel: ObservableObject {
                 await refresh(git: true)
                 await loadRequests(of: config.followed, maxAge: 600)
             }
+            Task { await loadQuotas() }
         }
     }
     /// Shows the menu, for a question asked while it is closed.
@@ -103,6 +108,8 @@ final class AppModel: ObservableObject {
     private var lastGitRefresh = Date.distantPast
     /// Worktrees seen so far, removed ones included → their project.
     private var known: [String: String] = [:]
+    /// Last time each service was asked, whatever it answered.
+    private var quotaReadings: [Quota.Service: Date] = [:]
     private let index = ActivityIndex()
     private let forge = Forge()
     /// Repository folder → its pull or merge requests.
@@ -124,6 +131,7 @@ final class AppModel: ObservableObject {
         Task {
             while true {
                 await refresh(git: isMenuOpen && Date().timeIntervalSince(lastGitRefresh) > 15)
+                Task { await loadQuotas() }
                 let isWaiting = !busy.isEmpty || servers.contains { $0.ports.isEmpty }
                 try? await Task.sleep(for: .seconds(isWaiting ? 0.7 : isMenuOpen ? 2 : 8))
             }
@@ -304,6 +312,47 @@ final class AppModel: ObservableObject {
                 $0.sorted {
                     $0.isMain != $1.isMain ? $0.isMain
                         : ($0.lastActivity ?? .distantPast) > ($1.lastActivity ?? .distantPast)
+                }
+            }
+        }
+    }
+
+    // MARK: Quotas
+
+    func quota(of service: Quota.Service) -> Quota? { quotas.first { $0.service == service }?.current(now: now) }
+
+    /// The ones the user wants to see.
+    var shownQuotas: [Quota] { Stored.quotaServices.compactMap(quota) }
+
+    /// The settings are not published by the model: the menu bar has to be told.
+    func quotaSettingsChanged() {
+        objectWillChange.send()
+        Task { await loadQuotas() }
+    }
+
+    /// Asks the services whose figures may have changed. Each reading starts a command for a few seconds: seldom while
+    /// nobody looks, even less when no agent works.
+    func loadQuotas() async {
+        let date = Date()
+        guard isMenuOpen || Stored.showsQuotaInBar else { return }
+        let maxAge: TimeInterval = isMenuOpen ? 120 : agents.contains(where: \.isWorking) ? 600 : 1800
+        await withTaskGroup(of: (Quota.Service, Result<Quota, Quota.Failure>).self) { group in
+            for service in Stored.quotaServices {
+                let age = quotaReadings[service].map { date.timeIntervalSince($0) } ?? .infinity
+                // After a failure, there is no hurry any more.
+                let hasReset = quotaProblems[service] == nil && quotas.first { $0.service == service }?.hasReset(now: date) ?? false
+                guard age > (hasReset ? min(60, maxAge) : maxAge) else { continue }
+                quotaReadings[service] = date
+                group.addTask { (service, await Quota.read(service, maxAge: maxAge)) }
+            }
+            for await (service, result) in group {
+                switch result {
+                case .success(let quota):
+                    now = Date()
+                    quotaProblems[service] = nil
+                    quotas = quotas.filter { $0.service != service } + [quota]
+                    if notifier != nil { Quota.save(quotas) }
+                case .failure(let failure): quotaProblems[service] = failure.message
                 }
             }
         }

@@ -26,7 +26,7 @@ L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
 
 ## Menu
 
-- Le nombre dans la barre de menus compte tous les serveurs lancés, projets suivis ou non. L'infobulle donne le détail.
+- Le nombre dans la barre de menus compte tous les serveurs lancés, projets suivis ou non. L'infobulle donne le détail. Le pourcentage est celui du quota d'abonnement (voir [Quotas](#quotas)).
 - **⌃⌥S** ouvre le menu depuis n'importe où : taper un nom (projet, app, worktree, branche), ↑ ↓ pour choisir, ↩ pour lancer ou ouvrir. Le raccourci se change dans les réglages.
 - Un projet lancé tient sur deux lignes : le worktree servi, depuis quand, et ses ports, à cliquer pour ouvrir le navigateur. Un projet arrêté tient sur une.
 - **▶** relance le dernier choix du projet (worktree et app), ou ouvre la liste la première fois ; **■** arrête. Un clic sur le nom du worktree ouvre la liste pour en changer.
@@ -41,6 +41,17 @@ L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
 - Après un redémarrage du Mac, le menu propose de relancer les serveurs qui tournaient.
 - Le **+** d'un serveur hors projet propose de suivre son dossier ou de le rattacher à un projet existant.
 
+## Quotas
+
+En haut du menu, une ligne par abonnement, Claude et ChatGPT : session et semaine, avec le pourcentage consommé, une barre et l'heure de remise à zéro. Le trait sur la barre marque où en serait une consommation régulière.
+
+- **Bleu** : sous ce rythme. **Orange** : au-dessus, la limite serait atteinte avant la remise à zéro. **Rouge** : 90 % ou plus.
+- Au survol : estimation à la remise à zéro ou heure à laquelle la limite serait atteinte, temps restant, limites propres à un modèle, âge des chiffres.
+- La barre de menus montre la session du premier abonnement affiché, ou la limite la plus tendue s'il y en a une.
+- Dans les réglages : quels abonnements afficher, et le pourcentage dans la barre de menus.
+
+Les chiffres viennent des commandes `claude` (`/usage`) et `codex` (`app-server`), avec le compte auquel elles sont connectées : Vigie ne lit aucun identifiant. Cette lecture ne consomme pas de quota. Elle a lieu toutes les 2 min menu ouvert ; menu fermé, toutes les 10 min si un agent travaille, 30 min sinon. Ces deux sources ne sont pas garanties par leurs éditeurs : si l'une change, la ligne garde les derniers chiffres, grisés au bout d'une heure, et le survol dit pourquoi.
+
 ## Activité et nettoyage
 
 Dernière ligne d'un projet déplié, ou clic droit sur un projet ou un worktree. Une ligne par worktree ou branche : agents en cours et passés, coût, temps de travail, état des PR et MR.
@@ -52,7 +63,7 @@ Dernière ligne d'un projet déplié, ou clic droit sur un projet ou un worktree
 - Un agent « t'attend » s'il a rendu la main depuis moins de 12 h.
 - Coûts, temps et agents viennent des sessions Claude Code et Codex de ce Mac. L'index reste en local, dans `~/Library/Application Support/Vigie/`, et garde l'historique des sessions que ces outils effacent.
 
-Les PR et MR sont lues avec `gh` (GitHub) et `glab` (GitLab), selon le dépôt distant. Il faut que ces outils soient installés et connectés. Avec plusieurs comptes `gh`, Vigie essaie le compte actif puis les autres, et retient celui qui a accès au dépôt, sans jamais changer le compte actif. Aucun jeton n'est écrit sur le disque par Vigie. Ce sont ses seuls appels au réseau, en lecture.
+Les PR et MR sont lues avec `gh` (GitHub) et `glab` (GitLab), selon le dépôt distant. Il faut que ces outils soient installés et connectés. Avec plusieurs comptes `gh`, Vigie essaie le compte actif puis les autres, et retient celui qui a accès au dépôt, sans jamais changer le compte actif. Aucun jeton n'est écrit sur le disque par Vigie. Avec la lecture des quotas, ce sont ses seuls appels au réseau, en lecture.
 
 Un worktree est dit **terminé** quand sa branche est fusionnée (squash compris, si sa PR ou MR le dit) ou que sa branche distante a été supprimée. Déplié, il montre ce qui serait perdu ou non. Deux façons de nettoyer :
 

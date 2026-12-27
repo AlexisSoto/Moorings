@@ -331,6 +331,8 @@ public struct LiveSession: Identifiable, Hashable, Sendable {
         let folder = NSHomeDirectory() + "/.claude/sessions"
         return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).compactMap { name in
             guard name.hasSuffix(".json"), let pid = Int32(name.dropLast(5)), let proc = snapshot.procs[pid], Detector.isAgent(proc),
+                  // The one asked for the quota.
+                  proc.ppid != getpid(),
                   let data = FileManager.default.contents(atPath: folder + "/" + name),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
             return LiveSession(json, pid: pid)

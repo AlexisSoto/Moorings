@@ -43,6 +43,18 @@ enum Stored {
     static let notifiesAgentsKey = "notifiesAgents"
     static var notifiesAgents: Bool { UserDefaults.standard.object(forKey: notifiesAgentsKey) as? Bool ?? true }
 
+    static let showsClaudeKey = "showsClaudeQuota"
+    static let showsChatGPTKey = "showsChatGPTQuota"
+    static let showsQuotaInBarKey = "showsQuotaInBar"
+    static var showsQuotaInBar: Bool { UserDefaults.standard.object(forKey: showsQuotaInBarKey) as? Bool ?? true }
+
+    /// Subscriptions whose use is shown: until the user decides, the ones found on this Mac.
+    static var quotaServices: [Quota.Service] {
+        Quota.Service.allCases.filter { service in
+            UserDefaults.standard.object(forKey: service == .claude ? showsClaudeKey : showsChatGPTKey) as? Bool ?? Quota.isAvailable(service)
+        }
+    }
+
     /// Nil when the user removed it.
     static var shortcut: Shortcut? {
         get { UserDefaults.standard.object(forKey: "shortcut") == nil ? .standard : read("shortcut") }

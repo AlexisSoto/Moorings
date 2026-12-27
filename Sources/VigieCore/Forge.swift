@@ -92,7 +92,6 @@ public actor Forge {
     }
 
     private var answers: [Remote: (date: Date, answer: Answer)] = [:]
-    private var environment: (date: Date, values: Task<[String: String], Never>)?
     private static let accountsFile = Support.url("accounts.json")
 
     public init() {}
@@ -117,7 +116,7 @@ public actor Forge {
             answers[remote].map { Date().timeIntervalSince($0.date) > maxAge } ?? true
         }
         if !wanted.isEmpty {
-            let environment = await shellEnvironment()
+            let environment = await ShellEnvironment.shared.values()
             let accounts = Support.read([String: String].self, from: Self.accountsFile) ?? [:]
             var used = accounts
             await withTaskGroup(of: (Remote, Result<([ChangeRequest], String?), Failure>).self) { group in
@@ -147,33 +146,6 @@ public actor Forge {
         return Dictionary(remotes.compactMap { folder, remote in
             remote.flatMap { answers[$0] }.map { (folder, $0.answer) }
         }) { first, _ in first }
-    }
-
-    /// An app opened from the Finder has neither the user's `PATH` nor their `GITLAB_TOKEN`: only their shell does.
-    /// Kept in memory, read again now and then.
-    private func shellEnvironment() async -> [String: String] {
-        if let environment, Date().timeIntervalSince(environment.date) < 3600 { return await environment.values.value }
-        let task = Task.detached { () -> [String: String] in
-            let own = ProcessInfo.processInfo.environment
-            // Started from a shell already. An interactive one would also fight for the terminal.
-            if own["SHLVL"] != nil { return own }
-            let user = getpwuid(getuid()).pointee
-            let shell = String(cString: user.pw_shell)
-            let base = [
-                "HOME": String(cString: user.pw_dir), "USER": String(cString: user.pw_name), "LOGNAME": String(cString: user.pw_name),
-                "SHELL": shell, "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "dumb"
-            ]
-            // A profile may print things of its own first.
-            let mark = "vigie-environment"
-            guard let result = Tool.run(shell, ["-ilc", "printf '\(mark)\\0'; /usr/bin/env -0"], base),
-                  let start = result.output.range(of: mark + "\0") else { return base }
-            let pairs = result.output[start.upperBound...].split(separator: "\0").compactMap { line -> (String, String)? in
-                line.firstIndex(of: "=").map { (String(line[..<$0]), String(line[line.index(after: $0)...])) }
-            }
-            return base.merging(pairs) { $1 }
-        }
-        environment = (Date(), task)
-        return await task.value
     }
 
     // MARK: Asking
@@ -252,8 +224,7 @@ public actor Forge {
     }
 
     private static func run(_ tool: String, _ arguments: [String], _ environment: [String: String]) throws -> Tool.Result {
-        let folders = (environment["PATH"] ?? "").split(separator: ":")
-        guard let path = folders.map({ $0 + "/" + tool }).first(where: FileManager.default.isExecutableFile(atPath:)) else {
+        guard let path = Tool.find(tool, environment) else {
             throw Failure(message: "\(tool) n'est pas installé")
         }
         let quiet = ["NO_COLOR": "1", "GH_PROMPT_DISABLED": "1", "NO_PROMPT": "1", "GH_NO_UPDATE_NOTIFIER": "1", "GLAB_CHECK_UPDATE": "false"]
@@ -314,6 +285,38 @@ public actor Forge {
     private static func date(_ value: Any?) -> Date? { Transcript.date(value).map { Date(timeIntervalSince1970: Double($0)) } }
 }
 
+actor ShellEnvironment {
+    static let shared = ShellEnvironment()
+    private var environment: (date: Date, values: Task<[String: String], Never>)?
+
+    /// An app opened from the Finder has neither the user's `PATH` nor their `GITLAB_TOKEN`: only their shell does.
+    /// Kept in memory, read again now and then.
+    func values() async -> [String: String] {
+        if let environment, Date().timeIntervalSince(environment.date) < 3600 { return await environment.values.value }
+        let task = Task.detached { () -> [String: String] in
+            let own = ProcessInfo.processInfo.environment
+            // Started from a shell already. An interactive one would also fight for the terminal.
+            if own["SHLVL"] != nil { return own }
+            let user = getpwuid(getuid()).pointee
+            let shell = String(cString: user.pw_shell)
+            let base = [
+                "HOME": String(cString: user.pw_dir), "USER": String(cString: user.pw_name), "LOGNAME": String(cString: user.pw_name),
+                "SHELL": shell, "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "dumb"
+            ]
+            // A profile may print things of its own first.
+            let mark = "vigie-environment"
+            guard let result = Tool.run(shell, ["-ilc", "printf '\(mark)\\0'; /usr/bin/env -0"], base),
+                  let start = result.output.range(of: mark + "\0") else { return base }
+            let pairs = result.output[start.upperBound...].split(separator: "\0").compactMap { line -> (String, String)? in
+                line.firstIndex(of: "=").map { (String(line[..<$0]), String(line[line.index(after: $0)...])) }
+            }
+            return base.merging(pairs) { $1 }
+        }
+        environment = (Date(), task)
+        return await task.value
+    }
+}
+
 enum Tool {
     struct Result {
         var status: Int32
@@ -344,5 +347,51 @@ enum Tool {
         guard process.terminationReason == .exit else { return nil }
         return Result(
             status: process.terminationStatus, output: String(decoding: data, as: UTF8.self), errors: String(decoding: errorData, as: UTF8.self))
+    }
+    static func find(_ tool: String, _ environment: [String: String]) -> String? {
+        (environment["PATH"] ?? "").split(separator: ":").map { $0 + "/" + tool }.first(where: FileManager.default.isExecutableFile(atPath:))
+    }
+
+    /// Sends JSON requests one after the other, each once the previous one is answered, to a tool that would otherwise never end.
+    /// - Returns: the answer to the last one, nil when it fails or takes too long.
+    static func ask(
+        _ path: String, _ arguments: [String], _ environment: [String: String], _ requests: [[String: Any]], timeout: TimeInterval = 15
+    ) -> [String: Any]? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        process.environment = environment
+        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        let (input, output) = (Pipe(), Pipe())
+        (process.standardInput, process.standardOutput, process.standardError) = (input, output, FileHandle.nullDevice)
+        // Writing to a tool that has just died must fail, not end Vigie.
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        do { try process.run() } catch { return nil }
+        let timer = DispatchWorkItem { process.terminate() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+        defer {
+            timer.cancel()
+            process.terminate()
+            process.waitUntilExit()
+        }
+        var buffer = Data()
+        var answer: [String: Any]?
+        for request in requests {
+            guard let line = try? JSONSerialization.data(withJSONObject: request),
+                  (try? input.fileHandleForWriting.write(contentsOf: line + Data("\n".utf8))) != nil else { return nil }
+            answer = nil
+            while answer == nil {
+                while answer == nil, let end = buffer.firstIndex(of: 10) {
+                    let json = try? JSONSerialization.jsonObject(with: buffer[..<end]) as? [String: Any]
+                    buffer = Data(buffer[(end + 1)...])
+                    if let json, json["id"] as? Int == request["id"] as? Int { answer = json }
+                }
+                guard answer == nil else { break }
+                let data = output.fileHandleForReading.availableData
+                if data.isEmpty { return nil }
+                buffer += data
+            }
+        }
+        return answer
     }
 }

@@ -12,10 +12,14 @@ struct MenuView: View {
     @State var page = Page.servers
     @State var search = ""
     var close: () -> Void = {}
+    /// Shown without a pointer, to check it on a picture.
+    var detailedQuota: Quota.Service?
     @State private var selected = 0
     @FocusState private var isSearching: Bool
 
     var body: some View {
+        // Room for the details of the quotas, which cover the list.
+        let minHeight: CGFloat? = page == .servers && !Stored.quotaServices.isEmpty ? 330 : nil
         VStack(spacing: 0) {
             if page == .follow {
                 FollowPage(model: model) { page = .servers }
@@ -24,10 +28,12 @@ struct MenuView: View {
             } else {
                 header
                 Divider()
+                QuotaStrip(model: model, hovered: detailedQuota, detailed: detailedQuota).zIndex(1)
                 servers
             }
         }
         .frame(width: 420)
+        .frame(minHeight: minHeight, alignment: .top)
     }
 
     private var choices: [AppModel.Choice] { search.allSatisfy(\.isWhitespace) ? [] : model.choices(matching: search) }

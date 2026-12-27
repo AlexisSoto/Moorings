@@ -356,14 +356,20 @@ enum CLI {
     }
 
     /// Draws a page into a PNG, to check the interface without clicking on it:
-    /// `render <png> [follow | search <mots> | activity <projet> [worktree] | settings [projet]]`.
+    /// `render <png> [quota [Claude|ChatGPT] | follow | search <mots> | activity <projet> [worktree] | settings [projet]]`.
     @MainActor private static func render(to path: String, _ page: [String]) async throws {
         _ = NSApplication.shared
         let model = AppModel()
         model.isMenuOpen = true
         await model.refresh(git: true)
+        // Opening the menu has them read: each ends with figures or a problem.
+        while Stored.quotaServices.contains(where: { model.quota(of: $0) == nil && model.quotaProblems[$0] == nil }) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
         var root: AnyView
         switch page.first {
+        case "quota":
+            root = AnyView(MenuView(model: model, detailedQuota: page.dropFirst().first.flatMap(Quota.Service.init) ?? .claude))
         case "follow":
             await model.loadCandidates()
             root = AnyView(MenuView(model: model, page: .follow))

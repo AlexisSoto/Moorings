@@ -38,6 +38,42 @@ enum Format {
         return sign + text.dropLast(3) + "\u{202f}" + text.suffix(3) + "\u{a0}$"
     }
 
+    static func percent(_ value: Double) -> String { "\(Int(value.rounded()))\u{a0}%" }
+
+    private static func formatter(_ format: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "fr_FR")
+        formatter.dateFormat = format
+        return formatter
+    }
+    private static let (hour, shortDay, longDay) = (formatter("HH:mm"), formatter("EEE HH:mm"), formatter("EEEE 'à' HH:mm"))
+
+    /// `03:40`, or `ven. 07:00` when it is not within a day.
+    static func reset(_ date: Date, now: Date) -> String {
+        (date.timeIntervalSince(now) < 86400 ? hour : shortDay).string(from: date)
+    }
+
+    static func day(_ date: Date, now: Date) -> String {
+        date.timeIntervalSince(now) < 86400 ? "à " + hour.string(from: date) : longDay.string(from: date)
+    }
+
+    /// Where the use of a limit leads.
+    static func pace(_ window: Quota.Window, now: Date) -> String {
+        if window.used >= 100 { return "Limite atteinte" }
+        if window.resetsAt == nil { return "Pas encore entamée" }
+        if let end = window.runsOut(now: now) { return "À ce rythme, limite atteinte \(day(end, now: now))" }
+        guard let projection = window.projection(now: now) else { return "Trop tôt pour estimer le rythme" }
+        return "À ce rythme, \(percent(projection)) à la remise à zéro"
+    }
+
+    /// `Claude : session 46 % (03:40), semaine 22 % (ven. 07:00)`.
+    static func summary(_ quota: Quota, now: Date) -> String {
+        let parts = [("session", quota.session), ("semaine", quota.week)].compactMap { name, window in
+            window.map { window in "\(name) \(percent(window.used))" + (window.resetsAt.map { " (\(reset($0, now: now)))" } ?? "") }
+        }
+        return "\(quota.service.rawValue) : " + parts.joined(separator: ", ")
+    }
+
     static func finished(_ agents: Int) -> String { agents > 1 ? "\(agents) agents ont fini" : "1 agent a fini" }
 
     static func title(of agent: LiveSession) -> String { agent.title ?? (agent.cwd as NSString).lastPathComponent }

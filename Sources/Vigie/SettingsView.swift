@@ -81,6 +81,9 @@ struct GeneralForm: View {
     @ObservedObject var hotKey: HotKey
     @AppStorage(Stored.notifiesKey) private var notifies = true
     @AppStorage(Stored.notifiesAgentsKey) private var notifiesAgents = true
+    @AppStorage(Stored.showsClaudeKey) private var showsClaude = Quota.isAvailable(.claude)
+    @AppStorage(Stored.showsChatGPTKey) private var showsChatGPT = Quota.isAvailable(.chatGPT)
+    @AppStorage(Stored.showsQuotaInBarKey) private var showsQuotaInBar = true
     @State private var hasCommand = TerminalCommand.isInstalled
 
     var body: some View {
@@ -116,6 +119,19 @@ struct GeneralForm: View {
                     }
                 }
             }
+            Section {
+                Toggle("Claude", isOn: $showsClaude)
+                Toggle("ChatGPT", isOn: $showsChatGPT)
+                Toggle(isOn: $showsQuotaInBar) {
+                    Text("Dans la barre de menus")
+                    Text("Pourcentage de la session, ou de la limite la plus proche d'être atteinte.")
+                }
+                .disabled(!showsClaude && !showsChatGPT)
+            } header: {
+                Text("Quotas d'abonnement")
+                Text("Lus avec les commandes claude et codex, avec le compte auquel elles sont connectées. Ne consomme pas de quota.")
+            }
+            .onChange(of: [showsClaude, showsChatGPT, showsQuotaInBar]) { model.quotaSettingsChanged() }
             Section {
                 ForEach(model.config.scanRoots, id: \.self) { root in
                     HStack {
