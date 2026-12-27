@@ -312,15 +312,11 @@ actor ShellEnvironment {
         let own = ProcessInfo.processInfo.environment
         // Started from a shell already. An interactive one would also fight for the terminal.
         if own["SHLVL"] != nil { return own }
-        let user = getpwuid(getuid()).pointee
-        let shell = String(cString: user.pw_shell)
-        let base = [
-            "HOME": String(cString: user.pw_dir), "USER": String(cString: user.pw_name), "LOGNAME": String(cString: user.pw_name),
-            "SHELL": shell, "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "dumb"
-        ]
+        let shell = LoginShell()
+        let base = shell.environment.merging(["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"]) { $1 }
         // A profile may print things of its own first.
         let mark = "vigie-environment"
-        guard let result = Tool.run(shell, ["-ilc", "printf '\(mark)\\0'; /usr/bin/env -0"], base),
+        guard let result = Tool.run(shell.path, shell.arguments("printf '\(mark)\\0'; /usr/bin/env -0"), base),
               let start = result.output.range(of: mark + "\0") else { return base }
         let pairs = result.output[start.upperBound...].split(separator: "\0").compactMap { (line: Substring) -> (String, String)? in
             guard let equal = line.firstIndex(of: "=") else { return nil }

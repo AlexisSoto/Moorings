@@ -16,7 +16,7 @@ enum CLI {
     vigie new [projet][:app] <branche> [--from base] [--start]
     vigie activity [projet] [worktree] [--days jours] [--json]
     vigie discover
-    vigie follow [dossier]
+    vigie follow [dossier] [--command commande]
     vigie unfollow [projet]
 
     Sans projet : celui du dossier courant, et son worktree.
@@ -24,6 +24,7 @@ enum CLI {
     l'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.
     start ne relance pas un serveur déjà lancé : il affiche son adresse.
     new crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.
+    follow déduit la commande du dépôt ; --command la donne, ou la remplace.
     --from     d'où part la nouvelle branche ; sinon develop, main ou master
     --start    lance aussi le serveur
     --install  réinstalle les dépendances d'abord
@@ -36,6 +37,7 @@ enum CLI {
         var lines = 40
         var days: Int?
         var base: String?
+        var command: String?
 
         init(_ args: [String]) throws {
             var rest = args[...]
@@ -53,6 +55,11 @@ enum CLI {
                 } else if arg == "--from" {
                     guard let name = rest.popFirst() else { throw LaunchError(message: "--from attend une branche") }
                     base = name
+                } else if arg == "--command" {
+                    guard let text = rest.popFirst(), !text.allSatisfy(\.isWhitespace) else {
+                        throw LaunchError(message: "--command attend une commande")
+                    }
+                    command = text
                 } else if arg.hasPrefix("-") {
                     guard ["--json", "--install", "--force", "--start", "-f"].contains(arg) else {
                         throw LaunchError(message: "Option inconnue : \(arg)\n\n\(CLI.usage)")
@@ -80,7 +87,7 @@ enum CLI {
             case "activity": try await activity(config, options)
             case "discover": discover(config)
             case "follow":
-                let project = try config.follow(options.names.first ?? ".")
+                let project = try config.follow(options.names.first ?? ".", command: options.command)
                 try config.save()
                 print("+ \(project.name) : \(project.command)")
             case "unfollow":
@@ -93,6 +100,9 @@ enum CLI {
             default: throw LaunchError(message: "Commande inconnue : \(command)\n\n\(usage)")
             }
             return 0
+        } catch let error as UnknownCommand {
+            note("✖ \(error.localizedDescription) Donne la commande : vigie follow <dossier> --command \"…\"")
+            return 1
         } catch {
             FileHandle.standardError.write(Data("✖ \(error.localizedDescription)\n".utf8))
             return 1
@@ -322,7 +332,7 @@ enum CLI {
         let paths = selection.worktrees.map(\.path)
         try checkObstacles(selection, flags)
         let reinstalls = flags.contains("--install")
-        if !reinstalls, project.install != nil, Dependencies.areStale(in: worktree.path) {
+        if !reinstalls, Dependencies.areStale(project, in: worktree.path) {
             note("⚠ Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)")
         }
         let pid = try await Launcher.serve(

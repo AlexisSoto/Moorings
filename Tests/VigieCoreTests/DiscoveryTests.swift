@@ -76,6 +76,31 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertTrue(config.followed.isEmpty)
         XCTAssertEqual(try config.follow(folder + "/a").name, "Mon app")
         XCTAssertEqual(config.projects.count, 1)
-        XCTAssertThrowsError(try config.follow(folder))
+        XCTAssertThrowsError(try config.follow(folder)) { XCTAssertTrue($0 is UnknownCommand) }
+    }
+
+    func testCommandGivenByTheUser() throws {
+        repository("go")
+        try write("go/cmd/main.go")
+        var config = Config(projects: [])
+        XCTAssertThrowsError(try config.follow(folder + "/go/cmd"))
+        XCTAssertTrue(config.projects.isEmpty)
+        let project = try config.follow(folder + "/go/cmd", command: "go run ./cmd")
+        XCTAssertEqual([project.path, project.command, project.install], [folder + "/go", "go run ./cmd", nil])
+        XCTAssertEqual(try config.follow(folder + "/go", command: "air").command, "air")
+        XCTAssertEqual(try config.follow(folder + "/go").command, "air")
+    }
+
+    func testProjectInASubfolderIsLaunchedFromTheTop() throws {
+        repository("app")
+        try write("app/.gitignore", ".env\n")
+        try write("app/it's back/.env")
+        try write("app/it's back/package.json", #"{"scripts":{"dev":"vite"}}"#)
+        var config = Config(projects: [])
+        let project = try config.follow(folder + "/app/it's back")
+        XCTAssertEqual(project.path, folder + "/app")
+        XCTAssertEqual(project.command, #"cd 'it'\''s back' && npm run dev"#)
+        XCTAssertEqual(project.install, #"cd 'it'\''s back' && npm install"#)
+        XCTAssertEqual(project.links, ["it's back/.env"])
     }
 }

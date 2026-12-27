@@ -84,15 +84,23 @@ public enum Discovery {
         }
     }
 
-    /// Settings guessed from the folder; nil when there is no script to run.
+    /// Settings guessed from the folder; nil when nothing in it tells how to run it.
     public static func project(at folder: String) -> Project? {
         let root = Paths.real(folder)
+        guard let recipe = Recipe.framework(in: root) ?? scripts(in: root) ?? Recipe.tasks(in: root) else { return nil }
+        var project = Project(
+            name: (root as NSString).lastPathComponent, path: root, command: recipe.command, port: recipe.port, install: recipe.install)
+        project.ports = recipe.ports
+        return project
+    }
+
+    private static func scripts(in root: String) -> Recipe? {
         guard let manifest = Manifest(folder: root) else { return nil }
         let manager = PackageManager(root: root)
         let apps = targets(of: root)
 
         let command: String
-        if let script = ["dev", "start", "serve"].first(where: { manifest.scripts[$0] != nil }) {
+        if let script = Recipe.names.first(where: { manifest.scripts[$0] != nil }) {
             command = "\(manager.rawValue) run \(script)"
         } else if manager == .pnpm, !apps.isEmpty {
             command = "pnpm -r --parallel run dev"
@@ -102,16 +110,15 @@ public enum Discovery {
             return nil
         }
 
-        var project = Project(
-            name: (root as NSString).lastPathComponent, path: root, command: command, install: manager.install(root: root))
+        var recipe = Recipe(command: command, install: manager.install(root: root))
         let config = viteConfig(in: root)
         // Without strictPort the framework moves to the next free port: worktrees can run side by side.
         if config.range(of: #"strictPort:\s*true"#, options: .regularExpression) != nil {
-            project.port = ports(in: config).first
+            recipe.port = ports(in: config).first
         }
         let appPorts = Set(apps.flatMap(\.ports)).sorted()
-        if !appPorts.isEmpty { project.ports = appPorts }
-        return project
+        if !appPorts.isEmpty { recipe.ports = appPorts }
+        return recipe
     }
 
     /// Same as `project(at:)` plus the ignored files to share with worktrees, which costs a git call.

@@ -151,29 +151,67 @@ final class LauncherTests: XCTestCase {
         XCTAssertFalse(Launcher.isFailure(Launcher.lastExitCode(for: paths[0]) ?? 0))
     }
 
+    func testInstallThatLeavesNoFolderRunsOncePerWorktree() async throws {
+        var project = project
+        project.install = "echo x >> installs; bundle --version || true"
+        let count = { try String(contentsOfFile: self.paths[1] + "/installs", encoding: .utf8).filter { $0 == "x" }.count }
+        try "1".write(toFile: paths[1] + "/Gemfile.lock", atomically: true, encoding: .utf8)
+        XCTAssertTrue(Dependencies.areMissing(project, in: paths[1]))
+        for _ in 0..<2 { _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths) }
+        XCTAssertEqual(try count(), 1)
+        XCTAssertFalse(Dependencies.areStale(project, in: paths[1]))
+        try "2".write(toFile: paths[1] + "/Gemfile.lock", atomically: true, encoding: .utf8)
+        XCTAssertTrue(Dependencies.areStale(project, in: paths[1]))
+        XCTAssertFalse(Dependencies.areMissing(project, in: paths[1]))
+
+        // Removed, then made again at the same place: nothing is installed there any more.
+        try await Launcher.stop(waitForServer())
+        XCTAssertEqual(Git.run(["worktree", "remove", "--force", paths[1]], in: paths[0]).status, 0)
+        try await Task.sleep(for: .milliseconds(20))
+        XCTAssertEqual(Git.run(["worktree", "add", "-q", paths[1], "feat"], in: paths[0]).status, 0)
+        XCTAssertTrue(Dependencies.areMissing(project, in: paths[1]))
+    }
+
+    func testInstallCommandTellsWhatToLookAt() throws {
+        var project = project
+        func isMissing(_ install: String, with folders: String...) throws -> Bool {
+            project.install = install
+            let root = folder + "/" + UUID().uuidString
+            for folder in folders { try FileManager.default.createDirectory(atPath: root + "/" + folder, withIntermediateDirectories: true) }
+            return Dependencies.areMissing(project, in: root)
+        }
+        XCTAssertFalse(try isMissing("composer install", with: "vendor"))
+        XCTAssertTrue(try isMissing("composer install && npm ci", with: "vendor"))
+        XCTAssertFalse(try isMissing("composer install && npm ci", with: "vendor", "node_modules"))
+        XCTAssertFalse(try isMissing("python3 -m venv venv && venv/bin/pip install -r requirements.txt", with: "venv"))
+        XCTAssertFalse(try isMissing("cd 'web' && pnpm install", with: "web/node_modules"))
+        XCTAssertTrue(try isMissing("cd 'web' && pnpm install", with: "node_modules"))
+        XCTAssertTrue(try isMissing("make setup", with: "node_modules"))
+    }
+
     func testStaleDependenciesAreReinstalledOnDemand() async throws {
+        var project = project
+        project.install = "touch installed"
         let lockfile = paths[1] + "/package-lock.json"
         try "{}".write(toFile: lockfile, atomically: true, encoding: .utf8)
-        XCTAssertFalse(Dependencies.areStale(in: paths[1]), "node_modules absent : installé de toute façon")
+        XCTAssertFalse(Dependencies.areStale(project, in: paths[1]), "node_modules absent : installé de toute façon")
         try FileManager.default.createDirectory(atPath: paths[1] + "/node_modules", withIntermediateDirectories: true)
-        XCTAssertFalse(Dependencies.areStale(in: paths[1]))
+        XCTAssertFalse(Dependencies.areStale(project, in: paths[1]))
         func touch(_ delay: Double) throws {
             try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(delay)], ofItemAtPath: lockfile)
         }
         try touch(60)
-        XCTAssertTrue(Dependencies.areStale(in: paths[1]))
+        XCTAssertTrue(Dependencies.areStale(project, in: paths[1]))
 
-        var project = project
-        project.install = "touch installed"
         _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths)
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths[1] + "/installed"))
         _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths, reinstall: true)
         XCTAssertTrue(FileManager.default.fileExists(atPath: paths[1] + "/installed"))
         try touch(120)
-        XCTAssertFalse(Dependencies.areStale(in: paths[1]), "même contenu")
+        XCTAssertFalse(Dependencies.areStale(project, in: paths[1]), "même contenu")
         try "{ }".write(toFile: lockfile, atomically: true, encoding: .utf8)
         try touch(120)
-        XCTAssertTrue(Dependencies.areStale(in: paths[1]))
+        XCTAssertTrue(Dependencies.areStale(project, in: paths[1]))
         _ = try await waitForServer()
     }
 

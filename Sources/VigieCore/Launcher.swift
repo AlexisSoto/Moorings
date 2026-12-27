@@ -103,7 +103,7 @@ public enum Launcher {
 
     /// Serves `worktree`, replacing the servers in the way only once it is ready to run: a failed install leaves the
     /// current one up.
-    /// - Parameter reinstall: runs `install` even though `node_modules` is there (see `Dependencies.areStale`).
+    /// - Parameter reinstall: runs `install` even though it was done already (see `Dependencies.areStale`).
     /// - Returns: pid to pass to `waitForExit`.
     public static func serve(
         _ project: Project, target: Target? = nil, worktree: Worktree, checkouts: [String], reinstall: Bool = false
@@ -125,11 +125,10 @@ public enum Launcher {
         let exit = exitURL(for: worktree.path, target: target?.name)
         try? FileManager.default.removeItem(at: exit)
         markers[exitVariable] = exit.path
-        return try spawn("trap 'echo $? > \"$\(exitVariable)\"' EXIT\n" + useNvmrc + command, in: worktree.path, log: log, markers: markers)
+        return try spawn("trap 'echo $? > \"$\(exitVariable)\"' EXIT\n" + command, in: worktree.path, log: log, markers: markers)
     }
 
     private static let exitVariable = "SERVER_BAR_EXIT"
-    private static let useNvmrc = "if [ -f .nvmrc ] && type nvm >/dev/null 2>&1; then nvm use >/dev/null; fi\n"
 
     /// Gives a worktree the ignored files it lacks (`.env`, certificates).
     public static func link(_ project: Project, into worktree: Worktree) throws {
@@ -152,35 +151,22 @@ public enum Launcher {
 
     private static func prepare(_ project: Project, worktree: Worktree, log: URL, reinstall: Bool) async throws {
         try link(project, into: worktree)
-        let files = FileManager.default
-        let modules = worktree.path + "/node_modules"
-        // Left by a failed install, whose half-filled node_modules would otherwise pass for a complete one.
-        let incomplete = modules + "/.serverbar-incomplete"
-        if let install = project.install, reinstall || !files.fileExists(atPath: modules) || files.fileExists(atPath: incomplete) {
-            let status = await waitForExit(try spawn(useNvmrc + install, in: worktree.path, log: log, markers: [:]))
-            if status == 0 {
-                try? files.removeItem(atPath: incomplete)
-                Dependencies.recordInstall(in: worktree.path)
-            }
-            guard status == 0 else {
-                files.createFile(atPath: incomplete, contents: nil)
-                throw LaunchError(message: "« \(install) » a échoué (code \(status)).\n" + lastLines(of: log))
-            }
+        guard let install = project.install, reinstall || Dependencies.areMissing(project, in: worktree.path) else { return }
+        let status = await waitForExit(try spawn(install, in: worktree.path, log: log, markers: [:]))
+        guard status == 0 else {
+            Dependencies.failed(install, in: worktree.path)
+            throw LaunchError(message: "« \(install) » a échoué (code \(status)).\n" + lastLines(of: log))
         }
+        Dependencies.installed(install, in: worktree.path)
     }
 
-    /// Runs through the user's login shell, the only place nvm and PATH are set up, in its own session so that the
-    /// server outlives Vigie. The environment starts clean: nothing leaks from whatever launched the app.
+    /// Runs through the user's login shell, in its own session so that the server outlives Vigie.
     private static func spawn(_ command: String, in directory: String, log: URL, markers: [String: String]) throws -> Int32 {
-        let user = getpwuid(getuid()).pointee
-        let shell = String(cString: user.pw_shell)
-        var env = [
-            "HOME": String(cString: user.pw_dir), "USER": String(cString: user.pw_name),
-            "LOGNAME": String(cString: user.pw_name), "SHELL": shell,
+        let shell = LoginShell()
+        let env = shell.environment.merging([
             "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": NSTemporaryDirectory(),
-            "LANG": "fr_FR.UTF-8", "TERM": "dumb", "NO_COLOR": "1"
-        ]
-        env.merge(markers) { $1 }
+            "LANG": LoginShell.language(), "NO_COLOR": "1"
+        ]) { $1 }.merging(markers) { $1 }
 
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
@@ -195,7 +181,7 @@ public enum Launcher {
         defer { posix_spawnattr_destroy(&attributes) }
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
 
-        let arguments: [String] = [shell, "-ilc", command]
+        let arguments = [shell.path] + shell.arguments(command, usesNvmrc: true)
         var argv: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) }
         argv.append(nil)
         var envp: [UnsafeMutablePointer<CChar>?] = env.map { strdup("\($0.key)=\($0.value)") }
@@ -203,7 +189,7 @@ public enum Launcher {
         defer { (argv + envp).forEach { free($0) } }
 
         var pid: Int32 = 0
-        let status = posix_spawn(&pid, shell, &actions, &attributes, &argv, &envp)
+        let status = posix_spawn(&pid, shell.path, &actions, &attributes, &argv, &envp)
         guard status == 0 else { throw LaunchError(message: "Lancement impossible : \(String(cString: strerror(status)))") }
         return pid
     }

@@ -15,7 +15,7 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     public var url: String?
     /// Gitignored files a fresh worktree lacks, symlinked from the main checkout.
     public var links: [String]?
-    /// Run only when `node_modules` is missing.
+    /// Run once per worktree, then on request when the lockfile has changed (see `Dependencies`).
     public var install: String?
     /// Other folders of the same product (a separate back end, a former clone): servers running below them belong to this
     /// project. One that is a repository brings its own worktrees along.
@@ -49,6 +49,13 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Nothing in the repository tells how to run it: only the user knows.
+public struct UnknownCommand: LocalizedError {
+    public var folder: String
+    public var name: String { (folder as NSString).lastPathComponent }
+    public var errorDescription: String? { "Rien dans « \(name) » ne dit comment le lancer." }
+}
+
 public struct Config: Codable, Hashable, Sendable {
     public var projects: [Project]
     /// Servers found below these folders are listed even when their project is not configured.
@@ -61,17 +68,31 @@ public struct Config: Codable, Hashable, Sendable {
 
     /// Follows the repository `folder` belongs to, a worktree or a subfolder included. Following again a project that was
     /// unfollowed restores its settings.
+    /// - Parameter command: replaces the one guessed. Without it, a repository that does not tell throws `UnknownCommand`.
     @discardableResult
-    public mutating func follow(_ folder: String) throws -> Project {
+    public mutating func follow(_ folder: String, command: String? = nil) throws -> Project {
         let real = Paths.real(folder)
         let main = Git.worktrees(of: real).first?.path ?? real
         if let index = projects.firstIndex(where: { $0.root == main || $0.root == real }) {
             projects[index].hidden = nil
+            if let command { projects[index].command = command }
             return projects[index]
         }
-        guard let project = Discovery.completeProject(at: main) ?? Discovery.completeProject(at: real) else {
-            throw LaunchError(message: "Aucun script dev, start ou serve dans \((main as NSString).lastPathComponent). Ajoute-le à la main dans la config.")
+        var project = Discovery.project(at: main)
+        if project == nil, real != main, let inside = Discovery.project(at: real) {
+            // Launched from the top of a worktree, as any other.
+            let top = Git.worktrees(of: real).map(\.path).filter { Paths.contains($0, real) }.max { $0.count < $1.count } ?? main
+            let subfolder = String(real.dropFirst(top.count + 1)).replacingOccurrences(of: "'", with: #"'\''"#)
+            let enter = "cd '\(subfolder)' && "
+            project = Project(
+                name: (main as NSString).lastPathComponent, path: main, command: enter + inside.command, port: inside.port,
+                install: inside.install.map { enter + $0 })
         }
+        guard var project = project ?? command.map({ Project(name: (main as NSString).lastPathComponent, path: main, command: $0) })
+        else { throw UnknownCommand(folder: main) }
+        if let command { project.command = command }
+        let links = Discovery.localFiles(in: main)
+        project.links = links.isEmpty ? nil : links
         projects.append(project)
         return project
     }
