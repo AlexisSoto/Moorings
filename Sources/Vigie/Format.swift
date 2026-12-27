@@ -130,7 +130,7 @@ enum Format {
 
     /// What a worktree is called in the menu. The main checkout is known by its branch: `main` would read as one.
     static func place(_ worktree: Worktree) -> String {
-        worktree.isMain && !worktree.branch.isEmpty ? worktree.branch : worktree.name
+        worktree.isMain && worktree.isInRepository ? worktree.branch : worktree.name
     }
 
     /// `feat/panier · il y a 5 min · 3 modifs`, the branch only when the name does not tell it.

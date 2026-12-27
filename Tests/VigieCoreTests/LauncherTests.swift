@@ -23,11 +23,9 @@ final class LauncherTests: XCTestCase {
             .write(toFile: app + "/server.js", atomically: true, encoding: .utf8)
         try "/.env\n".write(toFile: app + "/.gitignore", atomically: true, encoding: .utf8)
         try "A=1".write(toFile: app + "/.env", atomically: true, encoding: .utf8)
-        let identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
-        for args in [["init", "-q", "-b", "develop"], ["add", "-A"], identity + ["commit", "-qm", "init"],
-                     ["worktree", "add", "-q", folder + "/feat", "-b", "feat"]] {
-            XCTAssertEqual(Git.run(args, in: app).status, 0, "\(args)")
-        }
+        TestGit.run(["init", "-q", "-b", "develop"], in: app)
+        TestGit.commit("init", in: app)
+        TestGit.run(["worktree", "add", "-q", folder + "/feat", "-b", "feat"], in: app)
         worktrees = Git.worktrees(of: app)
         XCTAssertEqual(worktrees.map(\.name), ["main", "feat"])
     }

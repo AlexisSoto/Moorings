@@ -17,16 +17,21 @@ public struct BranchList: Hashable, Sendable {
     public var local: [String] = []
     /// Where a new branch starts unless told otherwise.
     public var base = "HEAD"
-
-    public init() {}
 }
 
 /// Adds worktrees: a new branch, or one that exists, in a folder next to the other worktrees. Never `--force`, and
 /// nothing is fetched: what git knows is what there is.
 public enum Creator {
     public static func branches(of root: String) -> BranchList {
+        var list = branches(of: root, worktrees: Git.worktrees(of: root))
+        list.base = base(of: root, local: list.local)
+        return list
+    }
+
+    /// Without `base`, which takes more git to find.
+    private static func branches(of root: String, worktrees: [Worktree]) -> BranchList {
         var list = BranchList()
-        let held = Set(Git.worktrees(of: root).map(\.branch))
+        let held = Set(worktrees.map(\.branch))
         let refs = Git.run(
             ["for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(committerdate:unix)", "refs/heads", "refs/remotes"], in: root)
         guard refs.status == 0 else { return list }
@@ -47,7 +52,6 @@ public enum Creator {
         var known = Set(list.local)
         list.free += remote.filter { known.insert($0.name).inserted }
         list.free.sort { ($0.lastCommit ?? .distantPast) > ($1.lastCommit ?? .distantPast) }
-        list.base = base(of: root, local: list.local)
         return list
     }
 
@@ -102,14 +106,14 @@ public enum Creator {
         let folder = folder(for: branch, main: main, worktrees: worktrees)
         guard !FileManager.default.fileExists(atPath: folder) else { throw LaunchError(message: "Le dossier \(folder) existe déjà.") }
 
-        let list = branches(of: main)
+        let list = branches(of: main, worktrees: worktrees)
         var arguments = ["worktree", "add"]
         if let found = list.free.first(where: { $0.name == branch }) {
-            guard base == nil else { throw LaunchError(message: "La branche « \(branch) » existe déjà : elle ne peut pas partir de \(base!).") }
+            if let base { throw LaunchError(message: "La branche « \(branch) » existe déjà : elle ne peut pas partir de \(base).") }
             arguments += found.remote.map { ["--track", "-b", branch, folder, "refs/remotes/\($0)/\(branch)"] } ?? [folder, branch]
         } else {
             // `--no-track`: a branch started from origin/develop must not push there.
-            arguments += ["--no-track", "-b", branch, folder, try commit(base ?? list.base, in: main)]
+            arguments += ["--no-track", "-b", branch, folder, try commit(base ?? self.base(of: main, local: list.local), in: main)]
         }
         let result = Git.run(arguments, in: main, withErrors: true, timeout: nil, environment: path.map { ["PATH": $0] } ?? [:])
         // Git reports the failure of a `post-checkout` hook as its own, though the worktree is there.

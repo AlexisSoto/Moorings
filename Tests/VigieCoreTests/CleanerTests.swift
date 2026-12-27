@@ -11,30 +11,19 @@ final class CleanerTests: XCTestCase {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("vigie-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary.appendingPathComponent("app"), withIntermediateDirectories: true)
         folder = Paths.real(temporary.path)
-        git(["init", "-q", "-b", "develop"], app)
+        TestGit.run(["init", "-q", "-b", "develop"], in: app)
         try write("/.env\n/notes/\nnode_modules\n", app + "/.gitignore")
         try write("A=1", app + "/.env")
-        commit("init", app)
-        git(["worktree", "add", "-q", feat, "-b", "feat"], app)
+        TestGit.commit("init", in: app)
+        TestGit.run(["worktree", "add", "-q", feat, "-b", "feat"], in: app)
     }
 
     override func tearDown() { try? FileManager.default.removeItem(atPath: folder) }
-
-    private func git(_ args: [String], _ path: String) {
-        let identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
-        let result = Git.run(identity + args, in: path, withErrors: true)
-        XCTAssertEqual(result.status, 0, "\(args) \(result.output)")
-    }
 
     private func write(_ text: String, _ path: String) throws {
         try FileManager.default.createDirectory(
             atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         try text.write(toFile: path, atomically: true, encoding: .utf8)
-    }
-
-    private func commit(_ message: String, _ path: String) {
-        git(["add", "-A"], path)
-        git(["commit", "-qm", message], path)
     }
 
     private func worktree() throws -> Worktree {
@@ -55,7 +44,7 @@ final class CleanerTests: XCTestCase {
     /// A squash leaves no trace in the history: only the request knows.
     func testRequestTellsWhetherTheBranchIsDone() throws {
         try write("x", feat + "/x.txt")
-        commit("x", feat)
+        TestGit.commit("x", in: feat)
         let head = Git.run(["rev-parse", "HEAD"], in: feat).output.trimmingCharacters(in: .newlines)
         func outcome(_ state: ChangeRequest.State) throws -> Worktree.Outcome? {
             let request = ChangeRequest(
@@ -70,17 +59,17 @@ final class CleanerTests: XCTestCase {
         XCTAssertNil(try outcome(.open))
         XCTAssertNil(try outcome(.closed))
         try write("y", feat + "/y.txt")
-        commit("y", feat)
+        TestGit.commit("y", in: feat)
         XCTAssertNil(try outcome(.merged), "a commit was added after the merge")
     }
 
     func testMergedWorktreeIsReadyAndItsBranchIsKept() throws {
         XCTAssertNil(try worktree().outcome, "just created: nothing is done yet")
         try write("x", feat + "/x.txt")
-        commit("x", feat)
+        TestGit.commit("x", in: feat)
         XCTAssertNil(try worktree().outcome)
         XCTAssertFalse(try inspect().isReady)
-        git(["merge", "-q", "feat"], app)
+        TestGit.run(["merge", "-q", "feat"], in: app)
         XCTAssertEqual(try worktree().outcome, .merged(into: "develop"))
         // What a dev server and Vigie leave: not worth keeping.
         try write("x", feat + "/node_modules/a/index.js")
@@ -94,19 +83,19 @@ final class CleanerTests: XCTestCase {
     }
 
     func testDeletedRemoteBranchMeansDone() throws {
-        git(["clone", "-q", "--bare", app, folder + "/remote.git"], folder)
-        git(["remote", "add", "origin", folder + "/remote.git"], app)
+        TestGit.run(["clone", "-q", "--bare", app, folder + "/remote.git"], in: folder)
+        TestGit.run(["remote", "add", "origin", folder + "/remote.git"], in: app)
         try write("x", feat + "/x.txt")
-        commit("x", feat)
-        git(["push", "-q", "-u", "origin", "feat"], feat)
+        TestGit.commit("x", in: feat)
+        TestGit.run(["push", "-q", "-u", "origin", "feat"], in: feat)
         XCTAssertNil(try worktree().outcome)
-        git(["push", "-q", "origin", "--delete", "feat"], app)
+        TestGit.run(["push", "-q", "origin", "--delete", "feat"], in: app)
         XCTAssertEqual(try worktree().outcome, .remoteDeleted)
         XCTAssertEqual(try inspect().localCommits, 2)
     }
 
     func testUncommittedWorkIsKeptEvenWhenGitIsToldNotToShowIt() throws {
-        git(["config", "status.showUntrackedFiles", "no"], app)
+        TestGit.run(["config", "status.showUntrackedFiles", "no"], in: app)
         try write("x", feat + "/idea.md")
         try assertKept("idea.md")
     }
@@ -122,19 +111,19 @@ final class CleanerTests: XCTestCase {
     }
 
     func testHiddenChangesAreKept() throws {
-        git(["update-index", "--skip-worktree", ".gitignore"], feat)
+        TestGit.run(["update-index", "--skip-worktree", ".gitignore"], in: feat)
         try assertKept(".gitignore")
     }
 
     func testCommitsOutsideOfAnyBranchAreKept() throws {
-        git(["checkout", "-q", "--detach"], feat)
+        TestGit.run(["checkout", "-q", "--detach"], in: feat)
         try write("x", feat + "/x.txt")
-        commit("x", feat)
+        TestGit.commit("x", in: feat)
         try assertKept("aucune branche")
     }
 
     func testLockedOrUnreadableWorktreeIsKept() throws {
-        git(["worktree", "lock", feat], app)
+        TestGit.run(["worktree", "lock", feat], in: app)
         try assertKept("Verrouillé")
         let gone = Worktree(path: folder + "/nowhere", branch: "x", isMain: false)
         XCTAssertFalse(Cleaner.inspect(gone, main: app, snapshot: ProcessSnapshot([]), live: []).isSafe)
@@ -160,9 +149,9 @@ final class CleanerTests: XCTestCase {
     func testAnnexesAreAttachedReposAndDeletedWorktrees() throws {
         let other = folder + "/back"
         try write("x", other + "/a.txt")
-        git(["init", "-q", "-b", "develop"], other)
-        commit("init", other)
-        git(["worktree", "add", "-q", folder + "/back-feat", "-b", "feat"], other)
+        TestGit.run(["init", "-q", "-b", "develop"], in: other)
+        TestGit.commit("init", in: other)
+        TestGit.run(["worktree", "add", "-q", folder + "/back-feat", "-b", "feat"], in: other)
         var config = Config(projects: [Project(name: "toy", path: app, command: "x"), Project(name: "b", path: "/b", command: "x")])
         config.attach(folder + "/back-feat", to: "/b")
         config.attach(folder + "/back-feat", to: app)

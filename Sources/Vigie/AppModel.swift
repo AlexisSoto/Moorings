@@ -429,7 +429,7 @@ final class AppModel: ObservableObject {
     /// Nil when the worktree or the app no longer exists.
     private func choice(_ launch: Launch) -> Choice? {
         guard let (project, worktree) = owner(of: launch.worktree) else { return nil }
-        let target = targets[project.path]?.first { $0.name == launch.target }
+        let target = target(named: launch.target, of: project)
         guard launch.target == nil || target != nil else { return nil }
         return Choice(project: project, worktree: worktree, target: target)
     }
@@ -479,11 +479,12 @@ final class AppModel: ObservableObject {
         servers.contains { $0.worktree == worktree.path && $0.runs(target, of: project, among: targets[project.path] ?? []) }
     }
 
-    /// False for a plain folder, whose only "worktree" is itself.
-    func isRepository(_ project: Project) -> Bool { worktrees[project.path]?.first.map { !$0.branch.isEmpty } ?? false }
+    func isRepository(_ project: Project) -> Bool { worktrees[project.path]?.first?.isInRepository ?? false }
 
-    func lastTarget(of project: Project) -> Target? {
-        lastLaunches[project.path]?.target.flatMap { name in targets[project.path]?.first { $0.name == name } }
+    func lastTarget(of project: Project) -> Target? { target(named: lastLaunches[project.path]?.target, of: project) }
+
+    private func target(named name: String?, of project: Project) -> Target? {
+        name.flatMap { name in targets[project.path]?.first { $0.name == name } }
     }
 
     // MARK: New worktrees
@@ -502,8 +503,12 @@ final class AppModel: ObservableObject {
         await run(Self.creationKey(project), "création…") { [self] in
             let worktree = try await Creator.create(branch, in: project.root)
             created = worktree
-            await refresh(git: true)
-            do { try Launcher.link(project, into: worktree) } catch {
+            // Known at once: reading every followed project again can take seconds.
+            if worktrees[project.path]?.contains(where: { $0.path == worktree.path }) == false {
+                worktrees[project.path]?.append(worktree)
+            }
+            Task { await refresh(git: true) }
+            do { try await Task.detached { try Launcher.link(project, into: worktree) }.value } catch {
                 errors[worktree.path] = error.localizedDescription
                 return
             }

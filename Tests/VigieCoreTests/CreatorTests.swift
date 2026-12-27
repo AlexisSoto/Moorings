@@ -9,33 +9,20 @@ final class CreatorTests: XCTestCase {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("vigie-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary.appendingPathComponent("app"), withIntermediateDirectories: true)
         folder = Paths.real(temporary.path)
-        git(["init", "-q", "-b", "develop"], app)
+        TestGit.run(["init", "-q", "-b", "develop"], in: app)
         try "/.env\n/trees/\n".write(toFile: app + "/.gitignore", atomically: true, encoding: .utf8)
-        commit("init", app)
+        TestGit.commit("init", in: app)
     }
 
     override func tearDown() { try? FileManager.default.removeItem(atPath: folder) }
 
-    @discardableResult
-    private func git(_ args: [String], _ path: String) -> String {
-        let identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
-        let result = Git.run(identity + args, in: path, withErrors: true)
-        XCTAssertEqual(result.status, 0, "\(args) \(result.output)")
-        return result.output.trimmingCharacters(in: .newlines)
-    }
-
-    private func commit(_ message: String, _ path: String) {
-        git(["add", "-A"], path)
-        git(["commit", "-qm", message, "--allow-empty"], path)
-    }
-
     /// `app` gets a remote, whose `develop` is one commit ahead and which alone has `feat/remote`.
     private func addRemote() {
-        git(["clone", "-q", app, folder + "/other"], folder)
-        git(["remote", "add", "origin", folder + "/other"], app)
-        commit("ahead", folder + "/other")
-        git(["branch", "feat/remote"], folder + "/other")
-        git(["fetch", "-q", "origin"], app)
+        TestGit.run(["clone", "-q", app, folder + "/other"], in: folder)
+        TestGit.run(["remote", "add", "origin", folder + "/other"], in: app)
+        TestGit.commit("ahead", in: folder + "/other")
+        TestGit.run(["branch", "feat/remote"], in: folder + "/other")
+        TestGit.run(["fetch", "-q", "origin"], in: app)
     }
 
     private func assertRefused(_ branch: String, from base: String? = nil, _ reason: String, line: UInt = #line) async {
@@ -49,22 +36,22 @@ final class CreatorTests: XCTestCase {
         addRemote()
         let worktree = try await Creator.create("feat/cart", in: app)
         XCTAssertEqual(worktree, Worktree(path: folder + "/app-worktrees/cart", branch: "feat/cart", isMain: false))
-        XCTAssertEqual(git(["rev-parse", "HEAD"], worktree.path), git(["rev-parse", "origin/develop"], app))
+        XCTAssertEqual(TestGit.run(["rev-parse", "HEAD"], in: worktree.path), TestGit.run(["rev-parse", "origin/develop"], in: app))
         XCTAssertNotEqual(Git.run(["rev-parse", "@{upstream}"], in: worktree.path).status, 0)
     }
 
     /// Local commits not pushed yet are part of what the user works on.
     func testLocalBaseWinsOnceItHasCommitsOfItsOwn() async throws {
         addRemote()
-        commit("mine", app)
+        TestGit.commit("mine", in: app)
         XCTAssertEqual(Creator.branches(of: app).base, "develop")
         let worktree = try await Creator.create("feat", in: app)
-        XCTAssertEqual(git(["rev-parse", "HEAD"], worktree.path), git(["rev-parse", "develop"], app))
+        XCTAssertEqual(TestGit.run(["rev-parse", "HEAD"], in: worktree.path), TestGit.run(["rev-parse", "develop"], in: app))
     }
 
     func testExistingBranches() async throws {
         addRemote()
-        git(["branch", "old"], app)
+        TestGit.run(["branch", "old"], in: app)
         let list = Creator.branches(of: app)
         XCTAssertEqual(Set(list.free.map { "\($0.remote ?? "-") \($0.name)" }), ["- old", "origin feat/remote"])
         XCTAssertEqual(Set(list.local), ["develop", "old"])
@@ -72,7 +59,7 @@ final class CreatorTests: XCTestCase {
         let old = try await Creator.create("old", in: app)
         XCTAssertEqual(old.branch, "old")
         let remote = try await Creator.create("feat/remote", in: app)
-        XCTAssertEqual(git(["rev-parse", "--abbrev-ref", "@{upstream}"], remote.path), "origin/feat/remote")
+        XCTAssertEqual(TestGit.run(["rev-parse", "--abbrev-ref", "@{upstream}"], in: remote.path), "origin/feat/remote")
         XCTAssertEqual(Creator.branches(of: app).free, [])
         await assertRefused("old", "déjà dans")
     }
@@ -81,7 +68,7 @@ final class CreatorTests: XCTestCase {
         for name in ["", "-b", "--force", "a..b", "a b", "@{-1}", "a.lock"] { await assertRefused(name, "nom de branche") }
         await assertRefused("feat", from: "nowhere", "n'existe pas")
         await assertRefused("feat", from: "--all", "n'existe pas")
-        git(["branch", "old"], app)
+        TestGit.run(["branch", "old"], in: app)
         await assertRefused("old", from: "develop", "existe déjà")
         XCTAssertEqual(Git.worktrees(of: app).count, 1)
         XCTAssertEqual(Creator.name(from: "  my new  cart "), "my-new-cart")

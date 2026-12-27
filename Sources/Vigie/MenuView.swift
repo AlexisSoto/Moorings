@@ -289,7 +289,8 @@ struct ProjectSection: View {
 
         let server = solo == nil ? nil : servers.first
         // An empty stack would still take its spacing.
-        let hasMore = isExpanded || !attached.isEmpty || model.confirmations[project.path] != nil
+        let creation = AppModel.creationKey(project)
+        let hasMore = isExpanded || model.errors[creation] != nil || !attached.isEmpty || model.confirmations[project.path] != nil
             || (solo == nil ? !active.isEmpty : model.errors[solo!.path] != nil || server.map { Format.links($0).count > 1 } ?? false)
 
         VStack(alignment: .leading, spacing: 8) {
@@ -299,6 +300,8 @@ struct ProjectSection: View {
                     if let confirmation = model.confirmations[project.path] {
                         ConfirmationBox(confirmation: confirmation) { model.confirmations[project.path] = nil }
                     }
+                    // Of a worktree that could not be created, once its page is closed.
+                    if let error = model.errors[creation] { ErrorBox(text: error, dismiss: { model.errors[creation] = nil }) }
                     if let solo {
                         if let server {
                             ServerPorts(model: model, project: project, server: server)
@@ -408,30 +411,28 @@ struct ProjectSection: View {
     }
 
     private var newWorktreeLink: some View {
-        Button(action: addWorktree) {
-            HStack(spacing: 4) {
-                Image(systemName: "plus").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
-                Text("Nouveau worktree")
-            }
-            .font(.rowDetail).foregroundStyle(.secondary)
-            .contentShape(Rectangle())
+        footerLink("Sur une nouvelle branche ou une existante, avec les fichiers partagés", action: addWorktree) {
+            Image(systemName: "plus").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
+            Text("Nouveau worktree")
         }
-        .buttonStyle(.plain)
-        .help("Sur une nouvelle branche ou une existante, avec les fichiers partagés")
     }
 
     private func activityLink(_ worktrees: [Worktree]) -> some View {
         let finished = worktrees.filter { $0.outcome != nil }.count
-        return Button { showActivity(nil) } label: {
-            HStack(spacing: 4) {
-                Text("Activité et nettoyage" + (finished > 0 ? " · " + Format.count(finished, "terminé") : ""))
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
-            }
-            .font(.rowDetail).foregroundStyle(.secondary)
-            .contentShape(Rectangle())
+        return footerLink("Temps et coût des agents par feature, PR et MR, worktrees à supprimer", action: { showActivity(nil) }) {
+            Text("Activité et nettoyage" + (finished > 0 ? " · " + Format.count(finished, "terminé") : ""))
+            Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
+        }
+    }
+
+    private func footerLink(_ help: String, action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4, content: label)
+                .font(.rowDetail).foregroundStyle(.secondary)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Temps et coût des agents par feature, PR et MR, worktrees à supprimer")
+        .help(help)
     }
 }
 
@@ -1050,6 +1051,20 @@ struct LogPanel: View {
     }
 }
 
+extension View {
+    /// A row the arrows reach, and Return picks.
+    func keyboardRow(_ isSelected: Bool) -> some View {
+        HStack(spacing: 8) {
+            self
+            if isSelected { Image(systemName: "return").font(.system(size: 10)).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(isSelected ? 0.18 : 0)))
+        .contentShape(Rectangle())
+    }
+}
+
 /// A result of the search field.
 struct ChoiceRow: View {
     @ObservedObject var model: AppModel
@@ -1070,12 +1085,8 @@ struct ChoiceRow: View {
                 }
                 Spacer(minLength: 4)
                 Text(action).font(.rowDetail).foregroundStyle(.secondary)
-                if isSelected { Image(systemName: "return").font(.system(size: 10)).foregroundStyle(.secondary) }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(isSelected ? 0.18 : 0)))
-            .contentShape(Rectangle())
+            .keyboardRow(isSelected)
         }
         .buttonStyle(.plain)
     }

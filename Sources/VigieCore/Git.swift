@@ -19,6 +19,8 @@ public struct Worktree: Identifiable, Hashable, Sendable {
     }
 
     public var id: String { path }
+    /// False for a plain folder, its own single checkout.
+    public var isInRepository: Bool { !branch.isEmpty }
     public var name: String { isMain ? "main" : (path as NSString).lastPathComponent }
 
     public init(path: String, branch: String, isMain: Bool) {

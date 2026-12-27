@@ -5,13 +5,13 @@ import VigieCore
 struct NewWorktreePage: View {
     /// What a click creates.
     private enum Row: Identifiable {
-        case new(String)
+        case new(String, base: String)
         case existing(Branch)
 
         var id: String { branch }
         var branch: String {
             switch self {
-            case .new(let name): name
+            case .new(let name, _): name
             case .existing(let branch): branch.name
             }
         }
@@ -31,6 +31,7 @@ struct NewWorktreePage: View {
         let branches = model.branches[project.path]
         let rows = branches.map(rows) ?? []
         let key = AppModel.creationKey(project)
+        let selected = selected
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 IconButton("chevron.left", "Retour", action: close)
@@ -56,7 +57,7 @@ struct NewWorktreePage: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        button(row, base: branches?.base ?? "", isSelected: index == selected)
+                        button(row, isSelected: index == selected)
                             .onHover { if $0 { pointed = index } }
                     }
                 }
@@ -98,18 +99,19 @@ struct NewWorktreePage: View {
 
     /// The new branch first: it is what one comes for. An exact match takes its place.
     private func rows(_ list: BranchList) -> [Row] {
+        let name = name
         let words = text.split(separator: " ")
         let found = list.free.filter { branch in words.allSatisfy { branch.name.localizedStandardContains($0) } }
         let exact = found.filter { $0.name == name }
-        let first: [Row] = name.isEmpty || !exact.isEmpty || list.local.contains(name) ? [] : [.new(name)]
+        let first: [Row] = name.isEmpty || !exact.isEmpty || list.local.contains(name) ? [] : [.new(name, base: list.base)]
         return first + (exact + found.filter { $0.name != name }).map(Row.existing)
     }
 
-    private func button(_ row: Row, base: String, isSelected: Bool) -> some View {
+    private func button(_ row: Row, isSelected: Bool) -> some View {
         Button { create(row) } label: {
             HStack(spacing: 8) {
                 switch row {
-                case .new(let name):
+                case .new(let name, let base):
                     Image(systemName: "plus").frame(width: 16)
                     Text("Créer « \(name) »").font(.rowTitle.weight(.medium)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 4)
@@ -122,10 +124,7 @@ struct NewWorktreePage: View {
                         .font(.rowDetail).foregroundStyle(.secondary).fixedSize()
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(isSelected ? 0.08 : 0)))
-            .contentShape(Rectangle())
+            .keyboardRow(isSelected)
         }
         .buttonStyle(.plain)
     }
