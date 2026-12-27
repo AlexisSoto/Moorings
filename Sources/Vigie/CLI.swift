@@ -279,14 +279,14 @@ enum CLI {
             throw LaunchError(message: "vigie new [projet][:app] <branche> [--from base] [--start]")
         }
         var selection = try find(config, Array(options.names.dropLast()))
-        let worktree = try await Creator.create(branch, from: options.base, in: selection.project.root)
+        let (worktree, problem) = try await Creator.create(branch, from: options.base, of: selection.project)
         // Alone on the output, for `cd "$(vigie new …)"`.
         print(worktree.path)
-        try Launcher.link(selection.project, into: worktree)
+        if let problem { throw LaunchError(message: problem) }
         guard options.flags.contains("--start") else { return }
         selection.worktrees.append(worktree)
         selection.worktree = worktree
-        try await launch(selection, worktree, options.flags)
+        try await launch(selection, worktree, options.flags) { note($0) }
     }
 
     private static func restart(_ selection: Selection, _ flags: Set<String>) async throws {
@@ -315,13 +315,15 @@ enum CLI {
         }
     }
 
-    private static func launch(_ selection: Selection, _ worktree: Worktree, _ flags: Set<String>) async throws {
+    private static func launch(
+        _ selection: Selection, _ worktree: Worktree, _ flags: Set<String>, tell: (String) -> Void = { print($0) }
+    ) async throws {
         let (project, target) = (selection.project, selection.target)
         let paths = selection.worktrees.map(\.path)
         try checkObstacles(selection, flags)
         let reinstalls = flags.contains("--install")
         if !reinstalls, project.install != nil, Dependencies.areStale(in: worktree.path) {
-            FileHandle.standardError.write(Data("⚠ Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)\n".utf8))
+            note("⚠ Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)")
         }
         let pid = try await Launcher.serve(
             project, target: target, worktree: worktree, checkouts: paths, reinstall: reinstalls)
@@ -332,7 +334,7 @@ enum CLI {
             let server = Detector.servers(in: .current(), worktrees: paths, scanRoots: [])
                 .first { $0.worktree == worktree.path && $0.origin == .vigie && $0.target == target?.name && !$0.ports.isEmpty }
             if let server {
-                print("▶ \(worktree.name) → \(address(server, selection)?.absoluteString ?? "")")
+                tell("▶ \(worktree.name) → \(address(server, selection)?.absoluteString ?? "")")
                 return
             }
             if let code = await exited.code {
@@ -341,6 +343,9 @@ enum CLI {
             try await Task.sleep(for: .milliseconds(300))
         }
     }
+
+    /// Not part of what a script reads.
+    private static func note(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
 
     private static func stop(_ selection: Selection) async throws {
         for server in selection.servers where selection.target == nil || server.target == selection.target?.name {

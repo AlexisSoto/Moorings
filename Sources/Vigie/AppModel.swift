@@ -501,19 +501,16 @@ final class AppModel: ObservableObject {
     func createWorktree(_ branch: String, of project: Project, starts: Bool, opensEditor: Bool) async -> Bool {
         var created: Worktree?
         await run(Self.creationKey(project), "création…") { [self] in
-            let worktree = try await Creator.create(branch, in: project.root)
+            let (worktree, problem) = try await Creator.create(branch, of: project)
             created = worktree
             // Known at once: reading every followed project again can take seconds.
             if worktrees[project.path]?.contains(where: { $0.path == worktree.path }) == false {
                 worktrees[project.path]?.append(worktree)
             }
             Task { await refresh(git: true) }
-            do { try await Task.detached { try Launcher.link(project, into: worktree) }.value } catch {
-                errors[worktree.path] = error.localizedDescription
-                return
-            }
+            errors[worktree.path] = problem
             if opensEditor { openInEditor(worktree.path) }
-            if starts { serve(worktree, target: lastTarget(of: project), of: project) }
+            if starts, problem == nil { serve(worktree, target: lastTarget(of: project), of: project) }
         }?.value
         return created != nil
     }

@@ -25,13 +25,16 @@ struct NewWorktreePage: View {
     @AppStorage("newWorktreeOpensEditor") private var opensEditor = false
     /// Nil until a row is pointed at.
     @State private var pointed: Int?
+    /// Following the pointer would move the list under it.
+    @State private var byKeyboard = false
     @FocusState private var isTyping: Bool
 
     var body: some View {
         let branches = model.branches[project.path]
         let rows = branches.map(rows) ?? []
         let key = AppModel.creationKey(project)
-        let selected = selected
+        let taken = branches.map { !name.isEmpty && isTaken(name, $0) } ?? false
+        let selected = selected(taken)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 IconButton("chevron.left", "Retour", action: close)
@@ -41,8 +44,8 @@ struct NewWorktreePage: View {
                     .focused($isTyping)
                     .onChange(of: text) { pointed = nil }
                     .onSubmit { if let selected, rows.indices.contains(selected) { create(rows[selected]) } }
-                    .onKeyPress(.downArrow) { move(1, in: rows) }
-                    .onKeyPress(.upArrow) { move(-1, in: rows) }
+                    .onKeyPress(.downArrow) { move(1, from: selected, in: rows) }
+                    .onKeyPress(.upArrow) { move(-1, from: selected, in: rows) }
                     .onKeyPress(.escape) {
                         close()
                         return .handled
@@ -54,17 +57,24 @@ struct NewWorktreePage: View {
             if let error = model.errors[key] {
                 ErrorBox(text: error, dismiss: { model.errors[key] = nil }).padding([.horizontal, .top], 12)
             }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        button(row, isSelected: index == selected)
-                            .onHover { if $0 { pointed = index } }
-                    }
-                }
-                .padding(6)
+            if taken, !rows.isEmpty {
+                Text("« \(name) » a déjà un worktree").font(.rowDetail).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding([.horizontal, .top], 14)
             }
-            .frame(height: 260)
-            .disabled(model.busy[key] != nil)
+            ScrollViewReader { list in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            button(row, isSelected: index == selected)
+                                .onHover { if $0 { (byKeyboard, pointed) = (false, index) } }
+                        }
+                    }
+                    .padding(6)
+                }
+                .frame(height: 260)
+                .disabled(model.busy[key] != nil)
+                .onChange(of: pointed) { if byKeyboard, let pointed, rows.indices.contains(pointed) { list.scrollTo(rows[pointed].id) } }
+            }
             .overlay {
                 if branches == nil {
                     ProgressView().controlSize(.small)
@@ -92,16 +102,26 @@ struct NewWorktreePage: View {
         }
     }
 
-    /// Return on an empty field must not create anything.
-    private var selected: Int? { pointed ?? (name.isEmpty ? nil : 0) }
+    /// Return must not create anything on an empty field, nor on a branch other than the one typed.
+    private func selected(_ taken: Bool) -> Int? { pointed ?? (name.isEmpty || taken ? nil : 0) }
 
-    private var name: String { Creator.name(from: text) }
+    private func isTaken(_ name: String, _ list: BranchList) -> Bool {
+        list.local.contains(name) && !list.free.contains { $0.name == name }
+    }
+
+    /// `origin/feat` is `feat`, once the branches are known.
+    private var name: String {
+        let typed = Creator.name(from: text)
+        return model.branches[project.path]?.localName(typed) ?? typed
+    }
 
     /// The new branch first: it is what one comes for. An exact match takes its place.
     private func rows(_ list: BranchList) -> [Row] {
         let name = name
         let words = text.split(separator: " ")
-        let found = list.free.filter { branch in words.allSatisfy { branch.name.localizedStandardContains($0) } }
+        let found = list.free.filter { branch in
+            branch.name == name || words.allSatisfy { branch.name.localizedStandardContains($0) }
+        }
         let exact = found.filter { $0.name == name }
         let first: [Row] = name.isEmpty || !exact.isEmpty || list.local.contains(name) ? [] : [.new(name, base: list.base)]
         return first + (exact + found.filter { $0.name != name }).map(Row.existing)
@@ -129,8 +149,9 @@ struct NewWorktreePage: View {
         .buttonStyle(.plain)
     }
 
-    private func move(_ offset: Int, in rows: [Row]) -> KeyPress.Result {
+    private func move(_ offset: Int, from selected: Int?, in rows: [Row]) -> KeyPress.Result {
         guard !rows.isEmpty else { return .ignored }
+        byKeyboard = true
         pointed = selected.map { ($0 + offset + rows.count) % rows.count } ?? (offset > 0 ? 0 : rows.count - 1)
         return .handled
     }
