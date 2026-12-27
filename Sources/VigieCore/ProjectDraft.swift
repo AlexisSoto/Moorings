@@ -14,6 +14,25 @@ public struct ProjectDraft: Hashable, Sendable {
     public var url: String
     public var links: [String]
     public var folders: [String]
+    public var commands: [Command]
+
+    /// One of `Project.commands`. A row left empty is no command.
+    public struct Command: Hashable, Sendable, Identifiable {
+        public let id = UUID()
+        public var name = ""
+        public var command = ""
+        public var port = ""
+        public var together = false
+
+        public init() {}
+
+        init(_ command: Project.Command) {
+            (name, self.command, together) = (command.name, command.command, command.together == true)
+            port = command.port.map(String.init) ?? ""
+        }
+
+        var isEmpty: Bool { [name, command, port].allSatisfy(\.trimmed.isEmpty) }
+    }
 
     public init(_ project: Project) {
         name = project.name
@@ -26,6 +45,7 @@ public struct ProjectDraft: Hashable, Sendable {
         url = project.url ?? ""
         links = project.links ?? []
         folders = project.folders ?? []
+        commands = (project.commands ?? []).map(Command.init)
     }
 
     public var nameError: String? { name.trimmed.isEmpty ? tr("Le nom est obligatoire.") : nil }
@@ -47,8 +67,19 @@ public struct ProjectDraft: Hashable, Sendable {
         return parsed?.host() != nil && ["http", "https"].contains(parsed?.scheme)
             ? nil : tr("Une adresse complète, par exemple https://app.localhost:{port}.")
     }
+    public func error(of command: Command) -> String? {
+        guard !command.isEmpty else { return nil }
+        let name = command.name.trimmed
+        // It is typed in a terminal (`projet:nom`) and names a log.
+        if name.isEmpty || name.hasPrefix(".") || name.contains(where: { $0 == "/" || $0 == ":" || $0.isNewline }) {
+            return tr("Un nom sans / ni :, par exemple worker.")
+        }
+        if commands.contains(where: { $0.id != command.id && $0.name.trimmed == name }) { return tr("Ce nom est déjà pris.") }
+        if command.command.trimmed.isEmpty { return tr("La commande est obligatoire.") }
+        return command.port.trimmed.isEmpty || Self.port(command.port) != nil ? nil : tr("Un port entre 1 et 65535.")
+    }
     public var isValid: Bool {
-        [nameError, subfolderError, commandError, portError, portsError, urlError].allSatisfy { $0 == nil }
+        ([nameError, subfolderError, commandError, portError, portsError, urlError] + commands.map(error)).allSatisfy { $0 == nil }
     }
 
     /// `project` with the typed settings; nil while one of them is invalid.
@@ -66,6 +97,11 @@ public struct ProjectDraft: Hashable, Sendable {
         result.url = url.trimmed.isEmpty ? nil : url.trimmed
         result.links = links.isEmpty ? nil : links
         result.folders = folders.isEmpty ? nil : folders
+        let commands = commands.filter { !$0.isEmpty }.map {
+            Project.Command(
+                name: $0.name.trimmed, command: $0.command.trimmed, port: Self.port($0.port), together: $0.together ? true : nil)
+        }
+        result.commands = commands.isEmpty ? nil : commands
         return result
     }
 

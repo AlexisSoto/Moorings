@@ -12,17 +12,25 @@ public struct DevServer: Identifiable, Hashable, Sendable {
     public var root: Proc
     /// Checkout it runs from; nil for a server outside the configured projects.
     public var worktree: String?
-    /// Empty while starting.
+    /// Empty while starting, and for a worker.
     public var ports: [Int]
     /// Among `ports`, the ones a phone on the same network can reach.
     public var publicPorts: Set<Int> = []
     /// Port → app of the monorepo that listens on it.
     public var apps: [Int: String] = [:]
-    /// Set when Vigie launched a single app of the project.
+    /// Set when Vigie launched a single app or command of the project.
     public var target: String?
+    /// Launched as a command that does not listen.
+    public var isWorker = false
     public var origin: Origin
     /// Left behind by an agent whose session is over, with no other agent working in the same place.
     public var isOrphan = false
+
+    /// Past starting, as far as can be told.
+    public var isUp: Bool { isWorker || !ports.isEmpty }
+
+    /// What it was launched as, when none of its ports is already labelled with it.
+    public var unlabelledTarget: String? { target.flatMap { apps.values.contains($0) ? nil : $0 } }
 
     public var id: String { "\(root.pid)-\(root.start.timeIntervalSince1970)" }
     public var needsConfirmation: Bool { origin == .agent(active: true) }
@@ -77,6 +85,7 @@ public enum Detector {
             server.ports = Set(server.ports + proc.ports).sorted()
             server.publicPorts.formUnion(proc.publicPorts)
             server.target = server.target ?? proc.env[ProcessSnapshot.targetMarker]
+            if proc.env[ProcessSnapshot.workerMarker] != nil { server.isWorker = true }
             if let checkout, proc.cwd != checkout {
                 for port in proc.ports { server.apps[port] = (proc.cwd as NSString).lastPathComponent }
             }

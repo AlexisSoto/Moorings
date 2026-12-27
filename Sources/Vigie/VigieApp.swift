@@ -61,8 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     private func updateItem() {
         guard let button = item.button else { return }
-        let running = model.servers.filter { !$0.ports.isEmpty }.count
-        let others = model.otherServers.filter { !$0.ports.isEmpty }.count
+        let running = model.servers.filter(\.isUp).count
+        let others = model.otherServers.filter(\.isUp).count
         let symbol = model.errors.isEmpty ? "server.rack" : "exclamationmark.triangle"
         let quotas = model.watchedServices.compactMap(model.quota)
         let title = Self.title(running: running, quota: Quota.headline(Stored.barQuota.services.compactMap(model.quota), now: model.now))

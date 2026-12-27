@@ -40,7 +40,9 @@ public struct ProcessSnapshot: Sendable {
     public static let marker = "SERVER_BAR_WORKTREE"
     /// Name of the single app that was launched, absent when the whole project was.
     public static let targetMarker = "SERVER_BAR_TARGET"
-    static let trackedVariables: Set<String> = [marker, targetMarker, "CLAUDECODE", "CLAUDE_PID"]
+    /// Set on what is not expected to listen: without a port, it is running, not starting.
+    static let workerMarker = "SERVER_BAR_WORKER"
+    static let trackedVariables: Set<String> = [marker, targetMarker, workerMarker, "CLAUDECODE", "CLAUDE_PID"]
 
     public let procs: [Int32: Proc]
     private let children: [Int32: [Int32]]

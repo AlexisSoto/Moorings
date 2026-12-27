@@ -369,6 +369,13 @@
 "Un seul worktree à la fois" = "One worktree at a time";
 "En lancer un autre bascule sur le même port." = "Starting another one switches on the same port.";
 "Les worktrees tournent en parallèle." = "Worktrees run side by side.";
+"Autres commandes" = "Other commands";
+"Un worker, une base de données… Sans port, elle tourne en arrière-plan." = "A worker, a database… Without a port, it runs in the background.";
+"sans port" = "no port";
+"Lancer et arrêter avec le projet" = "Start and stop with the project";
+"Ajouter une commande…" = "Add a command…";
+"Un nom sans / ni :, par exemple worker." = "A name without / or :, for example worker.";
+"Ce nom est déjà pris." = "This name is already taken.";
 "Ports et adresse" = "Ports and address";
 "Ajouter un fichier…" = "Add a file…";
 "Absent du checkout principal" = "Missing from the main checkout";

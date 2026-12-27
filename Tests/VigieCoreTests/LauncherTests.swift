@@ -101,6 +101,20 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual(found.first { $0.target == "docs" }?.worktree, paths[0])
     }
 
+    func testWorkerRunsWithoutAPort() async throws {
+        var project = project
+        project.commands = [.init(name: "docs", command: "node -e 'setInterval(() => {}, 1000)'", together: true)]
+        _ = try await Launcher.serve(project, worktree: worktrees[0], checkouts: paths)
+        let main = try await waitForServer()
+        let companions = Launcher.companions(of: project, in: worktrees[0], checkouts: paths)
+        XCTAssertEqual(companions.map(\.name), ["docs"])
+        _ = try await Launcher.serve(project, target: companions[0], worktree: worktrees[0], checkouts: paths, replaces: false)
+        try await waitUntil { running().contains { $0.target == "docs" && $0.isUp && $0.ports.isEmpty } }
+        XCTAssertTrue(running().contains { $0.id == main.id })
+        XCTAssertEqual(Launcher.companions(of: project, in: worktrees[0], checkouts: paths), [])
+        XCTAssertEqual(Launcher.withCompanions([main], of: project, among: running()).count, 2)
+    }
+
     func testFailedInstallIsRetried() async throws {
         var project = project
         project.install = "mkdir -p node_modules && test -f ready"

@@ -139,9 +139,9 @@ final class AppModel: ObservableObject {
             while true {
                 await refresh(git: isMenuOpen && Date().timeIntervalSince(lastGitRefresh) > 15)
                 Task { await loadQuotas() }
-                // Some never listen (a worker, `tsc --watch`): past a minute, the usual pace is enough.
+                // Some never listen (`tsc --watch`): past a minute, the usual pace is enough.
                 let isWaiting = !busy.isEmpty
-                    || servers.contains { $0.ports.isEmpty && Date().timeIntervalSince($0.root.start) < 60 }
+                    || servers.contains { !$0.isUp && Date().timeIntervalSince($0.root.start) < 60 }
                 try? await Task.sleep(for: .seconds(isWaiting ? 0.7 : isMenuOpen ? 2 : 8))
             }
         }
@@ -216,9 +216,9 @@ final class AppModel: ObservableObject {
 
     private func noticeReady() {
         for (pid, launch) in awaited {
-            guard let server = servers.first(where: { $0.root.pid == pid && !$0.ports.isEmpty }) else { continue }
+            guard let server = servers.first(where: { $0.root.pid == pid && $0.isUp }) else { continue }
             awaited[pid] = nil
-            guard !isMenuOpen, let (project, worktree) = owner(of: launch.worktree),
+            guard !isMenuOpen, !server.ports.isEmpty, let (project, worktree) = owner(of: launch.worktree),
                   let url = url(of: server, port: Format.mainPort(server, project), project: project) else { continue }
             notifier?.ready(launch, title: title(project, launch.target), worktree: Format.place(worktree), url: url)
         }
@@ -472,7 +472,7 @@ final class AppModel: ObservableObject {
 
     private func server(of target: Target?, in worktree: Worktree, _ project: Project) -> DevServer? {
         servers.first {
-            $0.worktree == worktree.path && !$0.ports.isEmpty && $0.runs(target, of: project, among: targets[project.path] ?? [])
+            $0.worktree == worktree.path && $0.isUp && $0.runs(target, of: project, among: targets[project.path] ?? [])
         }
     }
 
@@ -539,6 +539,9 @@ final class AppModel: ObservableObject {
         guard let server = choice.server else {
             if !isBusy(choice.project) { serve(choice.worktree, target: choice.target, of: choice.project) }
             return
+        }
+        guard !server.ports.isEmpty else {
+            return openLog(Launcher.logURL(for: choice.worktree.path, target: server.target))
         }
         let port = choice.target.flatMap { target in server.ports.first { server.apps[$0] == target.name } }
         open(server, port: port ?? Format.mainPort(server, choice.project), project: choice.project)
@@ -616,13 +619,23 @@ final class AppModel: ObservableObject {
                     project, target: target, worktree: worktree, checkouts: paths, reinstall: reinstall)
             }
             self.watch(pid, project, target, worktree.path)
+            guard target == nil else { return }
+            let companions = await Task.detached { Launcher.companions(of: project, in: worktree, checkouts: paths) }.value
+            for companion in companions {
+                let pid = try await Task.detached {
+                    try await Launcher.serve(project, target: companion, worktree: worktree, checkouts: paths, replaces: false)
+                }.value
+                self.watch(pid, project, companion, worktree.path)
+            }
         }
     }
 
     func stop(_ server: DevServer, section: String) {
-        confirmIfNeeded([server], section: section, button: tr("Arrêter")) { [self] in
+        let project = config.followed.first { $0.path == section }
+        let stopping = project.map { Launcher.withCompanions([server], of: $0, among: servers) } ?? [server]
+        confirmIfNeeded(stopping, section: section, button: tr("Arrêter")) { [self] in
             run(server.worktree ?? server.id, tr("arrêt…")) {
-                try await self.expectingExit(of: [server]) { try await Launcher.stop(server) }
+                try await self.expectingExit(of: stopping) { for server in stopping { try await Launcher.stop(server) } }
             }
         }
     }

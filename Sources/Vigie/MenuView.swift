@@ -407,7 +407,7 @@ struct ProjectSection: View {
 
     private func state(_ active: [Worktree]) -> StatusDot.State {
         let servers = model.servers(of: project)
-        if servers.contains(where: { !$0.ports.isEmpty }) { return .running }
+        if servers.contains(where: \.isUp) { return .running }
         if !servers.isEmpty || active.contains(where: { model.busy[$0.path] != nil }) { return .starting }
         return active.isEmpty ? .stopped : .failed
     }
@@ -686,7 +686,11 @@ struct ServerStatus: View {
     var body: some View {
         let load = model.loads[server.id]
         HStack(spacing: 4) {
-            Text(server.ports.isEmpty ? tr("démarre…") : tr("depuis \(Format.uptime(since: server.root.start, now: model.now))"))
+            if let target = server.unlabelledTarget {
+                Text(target).lineLimit(1)
+                Text("·")
+            }
+            Text(!server.isUp ? tr("démarre…") : tr("depuis \(Format.uptime(since: server.root.start, now: model.now))"))
                 .monospacedDigit().fixedSize()
                 .help("Lancé le \(Format.date(server.root.start)), pid \(String(server.root.pid))")
             if let load, showsLoad || load.isHigh {
@@ -712,7 +716,7 @@ struct ServerControls: View {
                 PortButtons(server: server, links: links) { model.url(of: server, port: $0, project: project) }
                     .fixedSize().padding(.trailing, 4)
             }
-            if project.port == nil || server.ports.contains(project.port!) {
+            if project.port == nil || server.ports.contains(project.port!) || model.target(of: server, project) != nil {
                 IconButton("arrow.clockwise", "Redémarrer") { model.restart(server, worktree, of: project) }
             }
             IconButton("stop.fill", "Arrêter") { model.stop(server, section: project.path) }
@@ -778,7 +782,7 @@ struct OtherServersSection: View {
             }
             ForEach(model.otherServers) { server in
                 HStack(alignment: .top, spacing: 0) {
-                    StatusDot(state: server.ports.isEmpty ? .starting : .running)
+                    StatusDot(state: server.isUp ? .running : .starting)
                         .frame(width: Metrics.indent, height: Metrics.control, alignment: .leading)
                     LooseServerRow(
                         model: model, server: server, title: Format.title(of: server), canAdopt: server.root.name != "kubectl", section: "")
@@ -1100,7 +1104,7 @@ struct ChoiceRow: View {
     }
 
     private var action: String {
-        if choice.server != nil { return tr("Ouvrir") }
+        if let server = choice.server { return server.ports.isEmpty ? tr("Voir les logs") : tr("Ouvrir") }
         if model.isBusy(choice.project) { return tr("en cours…") }
         return model.replaced(by: choice.target, of: choice.project).isEmpty ? tr("Lancer") : tr("Basculer")
     }

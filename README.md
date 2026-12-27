@@ -103,6 +103,7 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | `url` | Adresse à ouvrir, `{port}` est remplacé. Défaut : `http://localhost:{port}`. Avec un `port` fixe, elle ne vaut que pour lui. |
 | `links` | Fichiers ignorés par git, liés depuis le checkout principal s'ils manquent (`.env`, `certs`). |
 | `install` | Lancé une fois par worktree (si `node_modules`, `vendor`, `.venv`… manque), puis sur demande si le lockfile a changé. |
+| `commands` | Autres commandes du projet, lancées une par une ou avec lui (voir [Plusieurs commandes](#plusieurs-commandes)). |
 | `folders` | Autres dossiers du même produit (back dans un dépôt séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet. |
 | `hidden` | Projet qui n'est plus suivi. |
 | `scanRoots` | Dossiers où chercher les projets à suivre. Les serveurs trouvés sous ces dossiers apparaissent dans « Autres serveurs ». |
@@ -130,6 +131,23 @@ Shells reconnus : zsh, bash, ksh et fish. Avec un autre, les commandes passent p
 Les apps du dépôt peuvent être lancées une par une ou toutes ensemble, chacune depuis le worktree voulu. Ce sont les paquets déclarés dans `workspaces` (`package.json`) ou `pnpm-workspace.yaml`, `apps/*` à défaut, qui ont un script `dev`. Ceux dont ce script ne fait que recompiler (`tsc --watch`, `tsup`…) sont laissés de côté : ce sont des bibliothèques. Lancer `play` depuis un autre worktree n'arrête que le serveur qui tient le port de `play`.
 
 Un serveur lancé depuis n'importe quel sous-dossier du dépôt ou d'un de ses worktrees appartient au projet, même si le worktree a été supprimé depuis. Un dépôt séparé se rattache avec `folders`.
+
+## Plusieurs commandes
+
+Un worker, une base de données, un second serveur : **Réglages → Autres commandes**, ou `commands` dans la config.
+
+```json
+"commands": [
+  { "name": "worker", "command": "npm run worker", "together": true },
+  { "name": "db", "command": "docker compose up db", "port": 5432, "together": true },
+  { "name": "studio", "command": "npm run studio", "port": 4983 }
+]
+```
+
+- Chacune se lance seule, dans le menu ou par son nom (`vigie start boutique:worker`), dans le même dossier et avec les mêmes fichiers liés que le projet. Elle a son propre log.
+- Sans `port`, c'est un worker : Vigie n'attend pas d'adresse, et il en tourne un par worktree.
+- `together` : lancée et arrêtée avec le projet, et déplacée avec lui quand on bascule. Si son port est déjà tenu par un serveur du projet, celui-ci est gardé.
+- Une commande qui porte le nom d'une app du monorepo la remplace.
 
 ## Garanties pour les agents
 

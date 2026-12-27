@@ -125,6 +125,39 @@ final class DetectorTests: XCTestCase {
         XCTAssertTrue(servers([proc(9, 1, "/bin/node", agentTree)]).isEmpty)
     }
 
+    func testCommandsFollowTheProjectTheyWereLaunchedWith() throws {
+        func launched(_ pid: Int32, _ worktree: String, _ target: String?, ports: [Int] = []) -> Proc {
+            var env = [ProcessSnapshot.marker: worktree]
+            env[ProcessSnapshot.targetMarker] = target
+            if target == "worker" || target == "mails" { env[ProcessSnapshot.workerMarker] = "1" }
+            return proc(pid, 1, "/bin/node", worktree, env: env, ports: ports)
+        }
+        var project = Project(name: "app", path: main, command: "npm run dev", port: 5173)
+        project.commands = [
+            .init(name: "worker", command: "", together: true), .init(name: "mails", command: ""),
+            .init(name: "db", command: "", port: 5432, together: true)
+        ]
+        let found = servers([
+            launched(10, main, nil, ports: [5173]), launched(11, main, "worker"), launched(12, main, "mails"),
+            launched(13, main, "db", ports: [5432]), launched(14, agentTree, "worker")
+        ])
+        XCTAssertEqual(found.filter(\.isUp).count, 5)
+        func pids(_ servers: [DevServer]) -> Set<Int32> { Set(servers.map(\.root.pid)) }
+        // Switching takes along what was launched with the project, there only, and nothing else.
+        XCTAssertEqual(pids(Launcher.replaced(by: nil, of: project, among: found)), [10, 11, 13])
+        let worker = try XCTUnwrap(found.first { $0.root.pid == 11 })
+        XCTAssertEqual(pids(Launcher.withCompanions([worker], of: project, among: found)), [11])
+        XCTAssertFalse(worker.runs(nil, of: project, among: []))
+        // A worker runs in each worktree, what holds a port once.
+        XCTAssertEqual(Launcher.missing(of: project, in: main, among: []).map(\.name), ["worker", "db"])
+        XCTAssertEqual(Launcher.missing(of: project, in: "/p/other", among: found).map(\.name), ["worker"])
+        // The project, still starting, is not in the way of its own command.
+        let starting = servers([launched(20, main, nil)])
+        XCTAssertFalse(starting[0].isUp)
+        XCTAssertEqual(Launcher.replaced(by: project.companions[1], of: project, among: starting), [])
+        XCTAssertEqual(pids(Launcher.replaced(by: nil, of: project, among: starting)), [20])
+    }
+
     func testMonorepoServersAreGrouped() {
         let found = servers([
             proc(6, 1, "/bin/node", main), proc(7, 6, "/bin/sh", main), proc(8, 7, "/bin/turbo", main),

@@ -127,7 +127,8 @@ enum CLI {
             for worktree in worktrees {
                 let running = servers.filter { $0.worktree == worktree.path }
                 let state = running.map { server in
-                    let ports = server.ports.isEmpty ? tr("démarrage") : Format.links(server).map(\.label).joined(separator: " ")
+                    let ports = ([server.unlabelledTarget, server.isUp ? nil : tr("démarrage")].compactMap { $0 }
+                        + Format.links(server).map(\.label)).joined(separator: " ")
                     let memory = Format.memory(Usage.read(snapshot.tree(of: server.root.pid)).memory)
                     return "\(ports) \(tr("depuis \(Format.uptime(since: server.root.start))")) \(memory) [\(Format.origin(server.origin))] pid \(server.root.pid)"
                 }
@@ -269,14 +270,20 @@ enum CLI {
         return selection.project.url(port: port ?? Format.mainPort(server, selection.project))
     }
 
+    /// Where to find it: its address, or what runs when it has none.
+    private static func place(_ server: DevServer, _ selection: Selection) -> String {
+        guard server.ports.isEmpty else { return address(server, selection)?.absoluteString ?? "" }
+        return "\(server.target ?? selection.project.name) (pid \(server.root.pid))"
+    }
+
     private static func start(_ selection: Selection, _ flags: Set<String>) async throws {
         guard let worktree = selection.worktree ?? selection.worktrees.first else { return }
         var here = selection
         here.worktree = worktree
         let targets = Discovery.targets(of: selection.project)
-        let running = here.servers.first { !$0.ports.isEmpty && $0.runs(selection.target, of: selection.project, among: targets) }
+        let running = here.servers.first { $0.isUp && $0.runs(selection.target, of: selection.project, among: targets) }
         if let running, !flags.contains("--install") {
-            print("● " + tr("\(worktree.name) déjà lancé") + " → \(address(running, selection)?.absoluteString ?? "")")
+            print("● " + tr("\(worktree.name) déjà lancé") + " → " + place(running, selection))
             return
         }
         try await launch(here, worktree, flags)
@@ -326,23 +333,39 @@ enum CLI {
     private static func launch(
         _ selection: Selection, _ worktree: Worktree, _ flags: Set<String>, tell: (String) -> Void = { print($0) }
     ) async throws {
-        let (project, target) = (selection.project, selection.target)
+        let project = selection.project
         let paths = selection.worktrees.map(\.path)
         try checkObstacles(selection, flags)
         let reinstalls = flags.contains("--install")
         if !reinstalls, Dependencies.areStale(project, in: worktree.path) {
             note("⚠ " + tr("Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)"))
         }
+        try await launch(selection, worktree, reinstall: reinstalls, replaces: true, tell)
+        guard selection.target == nil else { return }
+        for companion in Launcher.companions(of: project, in: worktree, checkouts: paths) {
+            var one = selection
+            one.target = companion
+            try await launch(one, worktree, reinstall: false, replaces: false, tell)
+        }
+    }
+
+    /// Launches one command, and returns once it is up.
+    private static func launch(
+        _ selection: Selection, _ worktree: Worktree, reinstall: Bool, replaces: Bool, _ tell: (String) -> Void
+    ) async throws {
+        let (project, target) = (selection.project, selection.target)
+        let paths = selection.worktrees.map(\.path)
         let pid = try await Launcher.serve(
-            project, target: target, worktree: worktree, checkouts: paths, reinstall: reinstalls)
+            project, target: target, worktree: worktree, checkouts: paths, reinstall: reinstall, replaces: replaces)
         let exit = Task { await Launcher.waitForExit(pid) }
         let exited = ExitFlag()
         Task { await exited.set(exit.value) }
         while true {
             let server = Detector.servers(in: .current(), worktrees: paths, scanRoots: [])
-                .first { $0.worktree == worktree.path && $0.origin == .vigie && $0.target == target?.name && !$0.ports.isEmpty }
-            if let server {
-                tell("▶ \(worktree.name) → \(address(server, selection)?.absoluteString ?? "")")
+                .first { $0.worktree == worktree.path && $0.origin == .vigie && $0.target == target?.name && $0.isUp }
+            // One that never listens is up when it has not failed at once.
+            if let server, !server.ports.isEmpty || Date().timeIntervalSince(server.root.start) > 1.5 {
+                tell("▶ \(worktree.name) → " + place(server, selection))
                 return
             }
             if let code = await exited.code {

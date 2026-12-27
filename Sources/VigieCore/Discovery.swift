@@ -1,11 +1,13 @@
 import Foundation
 
-/// One app of a monorepo that can be launched on its own.
+/// One app of a monorepo, or one command of the project, that can be launched on its own.
 public struct Target: Hashable, Sendable, Identifiable {
     public var name: String
     public var command: String
     /// Ports written in the app's own configuration.
     public var ports: [Int]
+    /// Not expected to listen.
+    public var isWorker = false
     public var id: String { name }
 }
 
@@ -20,7 +22,7 @@ extension DevServer {
     /// Whether it is `target` (nil: the whole project) that it runs. Side servers (tests, preview) on other ports do not count.
     public func runs(_ target: Target?, of project: Project, among targets: [Target]) -> Bool {
         if let target { return self.target == target.name || apps.values.contains(target.name) }
-        guard self.target(among: targets) == nil else { return false }
+        guard self.target == nil, self.target(among: targets) == nil else { return false }
         let reserved = project.reservedPorts
         return ports.isEmpty || reserved.isEmpty || !reserved.isDisjoint(with: ports)
     }
@@ -157,7 +159,11 @@ public enum Discovery {
             .sorted()
     }
 
-    public static func targets(of project: Project) -> [Target] { targets(in: project.workplace(in: project.root)) }
+    /// The commands of the settings, which win over an app of the same name, then the apps of the repository.
+    public static func targets(of project: Project) -> [Target] {
+        let commands = (project.commands ?? []).map(\.target)
+        return commands + targets(in: project.workplace(in: project.root)).filter { app in !commands.contains { $0.name == app.name } }
+    }
 
     /// Apps of a monorepo: its packages with a dev script, libraries that only rebuild themselves left out.
     private static func targets(in root: String) -> [Target] {

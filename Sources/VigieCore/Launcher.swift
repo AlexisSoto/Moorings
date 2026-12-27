@@ -46,9 +46,8 @@ public enum Launcher {
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Vigie")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let home = NSHomeDirectory() + "/"
-        let name = (worktree.hasPrefix(home) ? String(worktree.dropFirst(home.count)) : worktree)
-            .split(separator: "/").joined(separator: "_")
-        return folder.appendingPathComponent(name + (target.map { "@" + $0 } ?? "") + suffix)
+        let name = (worktree.hasPrefix(home) ? String(worktree.dropFirst(home.count)) : worktree) + (target.map { "@" + $0 } ?? "")
+        return folder.appendingPathComponent(name.split(separator: "/").joined(separator: "_") + suffix)
     }
 
     public static func lastLogLines(for worktree: String, target: String? = nil, count: Int = 6) -> String {
@@ -82,14 +81,44 @@ public enum Launcher {
     // MARK: Serve
 
     /// Servers of the project that launching `target` (nil: the whole project) replaces: the ones holding a port it
-    /// needs. Other ports of the project (an agent's tests, a preview, another app) are left alone.
+    /// needs, and what was launched along with them. Other ports of the project (an agent's tests, a preview, another app)
+    /// are left alone.
     public static func replaced(by target: Target?, of project: Project, among servers: [DevServer]) -> [DevServer] {
         let needed = target.map { Set($0.ports) } ?? project.reservedPorts
-        return servers.filter { server in
-            guard server.ports.isEmpty else { return !needed.isDisjoint(with: server.ports) }
+        // The project itself has no reason to take the port of a command of its own.
+        let isCommand = project.commands?.contains { $0.name == target?.name } ?? false
+        let found = servers.filter { server in
+            guard !server.isUp else { return !needed.isDisjoint(with: server.ports) }
             // Still starting: its ports are not known yet.
             return !needed.isEmpty && server.origin == .vigie
-                && (target == nil || server.target == nil || server.target == target?.name)
+                && (target == nil || server.target == nil && !isCommand || server.target == target?.name)
+        }
+        return target == nil ? withCompanions(found, of: project, among: servers) : found
+    }
+
+    /// `stopped`, and the commands launched along with the project in the worktrees it stops running from.
+    public static func withCompanions(_ stopped: [DevServer], of project: Project, among servers: [DevServer]) -> [DevServer] {
+        let names = Set(project.companions.map(\.name))
+        let left = Set(stopped.filter { $0.runs(nil, of: project, among: []) }.compactMap(\.worktree))
+        return stopped + servers.filter { server in
+            guard server.origin == .vigie, let worktree = server.worktree, let name = server.target else { return false }
+            return left.contains(worktree) && names.contains(name) && !stopped.contains { $0.id == server.id }
+        }
+    }
+
+    /// The commands still to launch along with the project. They never replace anything: one whose port is taken, or that
+    /// has a port and already runs from another worktree, is shared.
+    public static func companions(of project: Project, in worktree: Worktree, checkouts: [String]) -> [Target] {
+        guard !project.companions.isEmpty else { return [] }
+        return missing(of: project, in: worktree.path, among: Detector.servers(in: .current(), worktrees: checkouts, scanRoots: []))
+    }
+
+    static func missing(of project: Project, in worktree: String, among servers: [DevServer]) -> [Target] {
+        project.companions.filter { companion in
+            !servers.contains {
+                !Set(companion.ports).isDisjoint(with: $0.ports)
+                    || $0.target == companion.name && ($0.worktree == worktree || !companion.isWorker)
+            }
         }
     }
 
@@ -103,10 +132,13 @@ public enum Launcher {
 
     /// Serves `worktree`, replacing the servers in the way only once it is ready to run: a failed install leaves the
     /// current one up.
-    /// - Parameter reinstall: runs `install` even though it was done already (see `Dependencies.areStale`).
+    /// - Parameters:
+    ///   - reinstall: runs `install` even though it was done already (see `Dependencies.areStale`).
+    ///   - replaces: false for a companion, launched next to a project whose ports are not known yet.
     /// - Returns: pid to pass to `waitForExit`.
     public static func serve(
-        _ project: Project, target: Target? = nil, worktree: Worktree, checkouts: [String], reinstall: Bool = false
+        _ project: Project, target: Target? = nil, worktree: Worktree, checkouts: [String], reinstall: Bool = false,
+        replaces: Bool = true
     ) async throws -> Int32 {
         let log = logURL(for: worktree.path, target: target?.name)
         let command = target?.command ?? project.command
@@ -118,10 +150,13 @@ public enum Launcher {
         try Data("▶ \(worktree.name) (\(worktree.branchLabel)) — \(command)\n".utf8).write(to: log)
         try await prepare(project, worktree: worktree, log: log, reinstall: reinstall)
 
-        let servers = Detector.servers(in: .current(), worktrees: checkouts, scanRoots: [])
-        for server in replaced(by: target, of: project, among: servers) { try await stop(server) }
+        if replaces {
+            let servers = Detector.servers(in: .current(), worktrees: checkouts, scanRoots: [])
+            for server in replaced(by: target, of: project, among: servers) { try await stop(server) }
+        }
         var markers = [ProcessSnapshot.marker: worktree.path]
         markers[ProcessSnapshot.targetMarker] = target?.name
+        if target?.isWorker == true { markers[ProcessSnapshot.workerMarker] = "1" }
         let exit = exitURL(for: worktree.path, target: target?.name)
         try? FileManager.default.removeItem(at: exit)
         markers[exitVariable] = exit.path

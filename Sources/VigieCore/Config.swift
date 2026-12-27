@@ -22,10 +22,32 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     /// Other folders of the same product (a separate back end, a former clone): servers running below them belong to this
     /// project. One that is a repository brings its own worktrees along.
     public var folders: [String]?
+    /// What else it takes to work on it (a worker, a database), each launched on its own or along with `command`.
+    public var commands: [Command]?
     /// No longer followed; kept so that following it again restores its settings.
     public var hidden: Bool?
 
     public var id: String { path }
+
+    public struct Command: Codable, Hashable, Sendable {
+        public var name: String
+        public var command: String
+        /// The one it listens on. Without it, a worker: running is all there is to expect from it.
+        public var port: Int?
+        /// Launched and stopped with the project.
+        public var together: Bool?
+
+        public init(name: String, command: String, port: Int? = nil, together: Bool? = nil) {
+            (self.name, self.command, self.port, self.together) = (name, command, port, together)
+        }
+
+        var target: Target {
+            Target(name: name, command: command, ports: port.map { [$0] } ?? [], isWorker: port == nil)
+        }
+    }
+
+    /// What launching the whole project launches besides `command`.
+    var companions: [Target] { (commands ?? []).filter { $0.together == true }.map(\.target) }
 
     public init(
         name: String, path: String, command: String, port: Int? = nil,

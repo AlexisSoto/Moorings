@@ -39,7 +39,7 @@ struct SettingsView: View {
             Label("Général", systemImage: "gearshape").tag(SettingsSelection.Page.general)
             Section("Projets") {
                 ForEach(model.config.followed) { project in
-                    let isRunning = model.servers(of: project).contains { !$0.ports.isEmpty }
+                    let isRunning = model.servers(of: project).contains(where: \.isUp)
                     HStack {
                         Label(project.name, systemImage: "folder").lineLimit(1)
                         Spacer(minLength: 4)
@@ -235,6 +235,28 @@ struct ProjectForm: View {
                 Text("Lancement")
             }
             Section {
+                ForEach($draft.commands) { $command in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            TextField("Nom", text: $command.name, prompt: Text(verbatim: "worker")).labelsHidden()
+                            TextField("Port", text: $command.port, prompt: Text("sans port")).labelsHidden()
+                                .multilineTextAlignment(.trailing).frame(width: 80)
+                            IconButton("minus.circle", "Retirer \(command.name)") {
+                                draft.commands.removeAll { $0.id == command.id }
+                            }
+                        }
+                        TextField("Commande", text: $command.command, prompt: Text(verbatim: "npm run worker"), axis: .vertical)
+                            .labelsHidden().font(.system(size: 12, design: .monospaced))
+                        Toggle("Lancer et arrêter avec le projet", isOn: $command.together).controlSize(.small)
+                        if let error = draft.error(of: command) { Text(error).font(.caption).foregroundStyle(.red) }
+                    }
+                }
+                Button("Ajouter une commande…") { draft.commands.append(ProjectDraft.Command()) }
+            } header: {
+                Text("Autres commandes")
+                Text("Un worker, une base de données… Sans port, elle tourne en arrière-plan.")
+            }
+            Section {
                 Toggle(isOn: $draft.isExclusive) {
                     Text("Un seul worktree à la fois")
                     Text(draft.isExclusive ? "En lancer un autre bascule sur le même port." : "Les worktrees tournent en parallèle.")
@@ -324,11 +346,11 @@ struct ProjectForm: View {
         return await Task.detached { Discovery.completeProject(at: project.root, subfolder: project.subfolder) }.value
     }
 
-    /// Name, address and attached folders are the user's: nothing in the repository tells them.
+    /// Name, address, attached folders and other commands are the user's: nothing in the repository tells them.
     private var resetDraft: ProjectDraft? {
         detected.map { detected in
             var result = ProjectDraft(detected)
-            (result.name, result.url, result.folders) = (draft.name, draft.url, draft.folders)
+            (result.name, result.url, result.folders, result.commands) = (draft.name, draft.url, draft.folders, draft.commands)
             return result
         }
     }

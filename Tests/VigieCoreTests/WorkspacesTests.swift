@@ -45,7 +45,11 @@ final class WorkspacesTests: XCTestCase {
         try write("front/package.json", #"{"name":"@x/front","scripts":{"dev":"vite --port 4000"}}"#)
         try write("libs/ui/package.json", #"{"name":"@x/ui","scripts":{"dev":"tsc --watch"}}"#)
         try write("libs/front/package.json", #"{"name":"@x/other","scripts":{"dev":"vite"}}"#)
-        let project = try XCTUnwrap(Discovery.project(at: folder))
+        var project = try XCTUnwrap(Discovery.project(at: folder))
         XCTAssertEqual(Discovery.targets(of: project), [Target(name: "front", command: "npm run dev -w 'front'", ports: [4000])])
+        project.commands = [.init(name: "worker", command: "npm run jobs"), .init(name: "front", command: "npm run mine", port: 4001)]
+        XCTAssertEqual(Discovery.targets(of: project), [
+            Target(name: "worker", command: "npm run jobs", ports: [], isWorker: true), Target(name: "front", command: "npm run mine", ports: [4001])
+        ])
     }
 }
