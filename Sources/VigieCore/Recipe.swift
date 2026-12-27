@@ -11,21 +11,25 @@ struct Recipe {
     /// Frameworks that serve the app themselves. Looked at before `package.json`, which there only builds the assets.
     static func framework(in root: String) -> Recipe? {
         let has = has(in: root)
-        let assets = has("package.json") ? " && " + PackageManager(root: root).install(root: root) : ""
+        let assets = has("package.json") ? PackageManager(root: root).install(root: root) : nil
+        let both = { (own: String?) in
+            let steps = [own, assets].compactMap { $0 }
+            return steps.isEmpty ? nil : steps.joined(separator: " && ")
+        }
 
         if has("Gemfile"), has("bin/rails") {
-            return Recipe(command: has("bin/dev") ? "bin/dev" : "bin/rails server", install: "bundle install" + assets, port: 3000)
+            return Recipe(command: has("bin/dev") ? "bin/dev" : "bin/rails server", install: both("bundle install"), port: 3000)
         }
         if has("artisan"), has("composer.json") {
             let scripts = Support.json(root + "/composer.json")?["scripts"] as? [String: Any]
-            return Recipe(command: scripts?["dev"] != nil ? "composer run dev" : "php artisan serve", install: "composer install" + assets)
+            return Recipe(command: scripts?["dev"] != nil ? "composer run dev" : "php artisan serve", install: both("composer install"))
         }
         if has("manage.py") {
             let (python, install) = python(in: root)
-            return Recipe(command: python + " manage.py runserver", install: install, port: 8000)
+            return Recipe(command: python + " manage.py runserver", install: both(install), port: 8000)
         }
         if let mix = text(root + "/mix.exs"), mix.contains(":phoenix") {
-            return Recipe(command: "mix phx.server", install: "mix deps.get", port: 4000)
+            return Recipe(command: "mix phx.server", install: both("mix deps.get"), port: 4000)
         }
         return nil
     }
@@ -40,11 +44,21 @@ struct Recipe {
         if has("Procfile.dev") { return Recipe(command: "foreman start -f Procfile.dev") }
         if let tasks = ["deno.json", "deno.jsonc"].lazy.compactMap({ Support.json(root + "/" + $0)?["tasks"] as? [String: Any] }).first,
            let name = names.first(where: { tasks[$0] != nil }) { return Recipe(command: "deno task " + name) }
-        if let name = task(in: ["justfile", ".justfile"], { "^@?\($0)\\b[^:\\n]*:(?!=)" }) { return Recipe(command: "just " + name) }
-        if let name = task(in: ["Taskfile.yml", "Taskfile.yaml"], { "^  \($0):" }) { return Recipe(command: "task " + name) }
+        if let name = task(in: ["justfile", ".justfile"], { "^@?\($0)(?=[ :])[^:\\n]*:(?!=)" }) { return Recipe(command: "just " + name) }
+        if let tasks = ["Taskfile.yml", "Taskfile.yaml"].lazy.compactMap({ text(root + "/" + $0) }).first.map(taskfile),
+           let name = names.first(where: tasks.contains) { return Recipe(command: "task " + name) }
         if let name = task(in: ["GNUmakefile", "Makefile"], { "^\($0)\\s*:(?!=)" }) { return Recipe(command: "make " + name) }
         if has("Procfile") { return Recipe(command: "foreman start") }
         return nil
+    }
+
+    /// Names of the tasks: the keys right below `tasks:`.
+    private static func taskfile(_ text: String) -> Set<String> {
+        let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty && !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+        let tasks = lines.drop { !$0.hasPrefix("tasks:") }.dropFirst().prefix { $0.hasPrefix(" ") }
+        let indent = tasks.first?.prefix { $0 == " " } ?? ""
+        return Set(tasks.filter { $0.hasPrefix(indent) }.compactMap { $0.dropFirst(indent.count).split(separator: ":").first.map(String.init) })
     }
 
     static let names = ["dev", "start", "serve"]

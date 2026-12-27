@@ -6,16 +6,18 @@ import Foundation
 public enum Dependencies {
     /// What one tool installs.
     private struct Kit {
+        var root: String
         /// In the checkout; nil when it goes elsewhere on the Mac (gems, Poetry), where nothing tells it is there.
         var folder: String?
         var lockfiles: [String] = []
 
-        func lockfile(in root: String) -> String? {
+        var lockfile: String? {
             lockfiles.map { root + "/" + $0 }.first { FileManager.default.fileExists(atPath: $0) }
         }
 
-        func isPresent(in root: String) -> Bool {
-            folder.map { FileManager.default.fileExists(atPath: root + "/" + $0) } ?? false
+        /// Nil when nothing is there.
+        var place: String? {
+            folder.map { root + "/" + $0 }.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
         }
 
         var id: String { folder ?? lockfiles.first ?? "" }
@@ -39,26 +41,19 @@ public enum Dependencies {
 
     /// Whether launching has to install first.
     static func areMissing(_ project: Project, in worktree: String) -> Bool {
-        guard let install = project.install else { return false }
-        let root = project.workplace(in: worktree)
-        let kits = kits(of: install, in: root)
-        if kits.contains(where: { kit in
-            kit.folder.map { FileManager.default.fileExists(atPath: "\(root)/\($0)/\(incomplete)") } ?? false
-        }) { return true }
+        let kits = kits(of: project, in: worktree)
+        if kits.contains(where: { $0.place.map { FileManager.default.fileExists(atPath: "\($0)/\(incomplete)") } ?? false }) { return true }
         let known = record(of: worktree)
-        return kits.contains { !$0.isPresent(in: root) && known?.kits[$0.id] == nil }
+        return kits.contains { $0.place == nil && known?.kits[$0.id] == nil }
     }
 
     /// False when they are missing: launching installs them anyway.
     public static func areStale(_ project: Project, in worktree: String) -> Bool {
-        guard let install = project.install, !areMissing(project, in: worktree) else { return false }
-        let root = project.workplace(in: worktree)
-        let kits = kits(of: install, in: root)
+        guard !areMissing(project, in: worktree) else { return false }
         let known = record(of: worktree)
-        return kits.contains { kit in
-            guard let lockfile = kit.lockfile(in: root) else { return false }
-            guard let folder = kit.folder, kit.isPresent(in: root) else { return known?.kits[kit.id] != hash(lockfile) }
-            let place = root + "/" + folder
+        return kits(of: project, in: worktree).contains { kit in
+            guard let lockfile = kit.lockfile else { return false }
+            guard let place = kit.place else { return known?.kits[kit.id] != hash(lockfile) }
             guard let changed = Paths.modified(lockfile),
                   let installed = ([place] + installMarkers.map { place + "/" + $0 }).compactMap(Paths.modified).max(),
                   // An install writes the lockfile and its own marker a few seconds apart.
@@ -71,50 +66,49 @@ public enum Dependencies {
 
     /// "Already up to date" installs touch nothing: without this the lockfile would look newer forever.
     static func installed(_ project: Project, in worktree: String) {
-        let root = project.workplace(in: worktree)
-        let kits = kits(of: project.install ?? "", in: root)
         var elsewhere: [String: String] = [:]
-        for kit in kits {
-            let hash = kit.lockfile(in: root).flatMap(hash)
-            guard let folder = kit.folder, kit.isPresent(in: root) else {
+        for kit in kits(of: project, in: worktree) {
+            let hash = kit.lockfile.flatMap(hash)
+            guard let place = kit.place else {
                 elsewhere[kit.id] = hash ?? ""
                 continue
             }
-            try? FileManager.default.removeItem(atPath: "\(root)/\(folder)/\(incomplete)")
-            try? hash?.write(toFile: "\(root)/\(folder)/\(mark)", atomically: true, encoding: .utf8)
+            try? FileManager.default.removeItem(atPath: "\(place)/\(incomplete)")
+            try? hash?.write(toFile: "\(place)/\(mark)", atomically: true, encoding: .utf8)
         }
         note(elsewhere.isEmpty ? nil : Record(date: .now, kits: elsewhere), of: worktree)
     }
 
     static func failed(_ project: Project, in worktree: String) {
-        let root = project.workplace(in: worktree)
-        let kits = kits(of: project.install ?? "", in: root)
-        for case let folder? in kits.map(\.folder) {
-            FileManager.default.createFile(atPath: "\(root)/\(folder)/\(incomplete)", contents: nil)
+        for place in kits(of: project, in: worktree).compactMap(\.place) {
+            FileManager.default.createFile(atPath: "\(place)/\(incomplete)", contents: nil)
         }
         note(nil, of: worktree)
     }
 
     /// The command tells: a repository often holds the lockfiles of several tools.
-    private static func kits(of install: String, in root: String) -> [Kit] {
-        let node = Kit(folder: "node_modules", lockfiles: PackageManager(root: root).lockfiles)
+    private static func kits(of project: Project, in worktree: String) -> [Kit] {
+        guard let install = project.install else { return [] }
+        let root = project.workplace(in: worktree)
+        let home = PackageManager.home(of: root, upTo: worktree)
+        let node = Kit(root: home, folder: "node_modules", lockfiles: PackageManager(root: home).lockfiles)
         let tools = [
             ("npm|pnpm|yarn|bun", node),
-            ("composer", Kit(folder: "vendor", lockfiles: ["composer.lock"])),
-            ("mix", Kit(folder: "deps", lockfiles: ["mix.lock"])),
-            ("uv", Kit(folder: ".venv", lockfiles: ["uv.lock"])),
-            ("poetry", Kit(lockfiles: ["poetry.lock"])),
-            ("pipenv", Kit(lockfiles: ["Pipfile.lock"])),
-            ("bundle", Kit(lockfiles: ["Gemfile.lock"]))
+            ("composer", Kit(root: root, folder: "vendor", lockfiles: ["composer.lock"])),
+            ("mix", Kit(root: root, folder: "deps", lockfiles: ["mix.lock"])),
+            ("uv", Kit(root: root, folder: ".venv", lockfiles: ["uv.lock"])),
+            ("poetry", Kit(root: root, lockfiles: ["poetry.lock"])),
+            ("pipenv", Kit(root: root, lockfiles: ["Pipfile.lock"])),
+            ("bundle", Kit(root: root, lockfiles: ["Gemfile.lock"]))
         ]
         var kits = tools.filter { words, _ in
             install.range(of: #"(?<![\w./-])(?:"# + words + #")(?![\w-])"#, options: .regularExpression) != nil
         }.map(\.1)
         if let folder = install.firstMatch(of: #/-m venv ([\w.-]+)/#)?.1 {
-            kits.append(Kit(folder: String(folder), lockfiles: ["requirements.txt"]))
+            kits.append(Kit(root: root, folder: String(folder), lockfiles: ["requirements.txt"]))
         }
         guard kits.isEmpty else { return kits }
-        return [FileManager.default.fileExists(atPath: root + "/package.json") ? node : Kit()]
+        return [FileManager.default.fileExists(atPath: root + "/package.json") ? node : Kit(root: root)]
     }
 
     // MARK: Records

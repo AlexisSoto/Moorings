@@ -80,15 +80,23 @@ public struct Config: Codable, Hashable, Sendable {
         let real = Paths.real(folder)
         let checkouts = Git.worktrees(of: real).map(\.path)
         let main = checkouts.first ?? real
+        let top = Paths.deepest(checkouts, holding: real, folder: { $0 }) ?? main
+        let subfolder = real == top ? nil : String(real.dropFirst(top.count + 1))
+        let inside = subfolder.flatMap { Discovery.project(at: top, subfolder: $0) }
         if let index = projects.firstIndex(where: { $0.root == main || $0.root == real }) {
+            // One project per repository: its other apps would be left out without a word.
+            if let current = projects[index].subfolder, projects[index].hidden != true, let subfolder, inside != nil,
+               current != subfolder, command == nil {
+                throw LaunchError(message: "« \(projects[index].name) » est déjà suivi, lancé dans \(current). Pour lancer \(subfolder) à la place, change le sous-dossier dans ses réglages.")
+            }
             projects[index].hidden = nil
             if let command { projects[index].command = command }
             return projects[index]
         }
-        let top = Paths.deepest(checkouts, holding: real, folder: { $0 }) ?? main
-        let subfolder = real == top ? nil : String(real.dropFirst(top.count + 1))
-        guard var project = Discovery.project(at: main) ?? subfolder.flatMap({ Discovery.project(at: top, subfolder: $0) })
-            ?? command.map({ Project(name: "", path: main, command: $0) })
+        guard (try? FileManager.default.contentsOfDirectory(atPath: real)) != nil else {
+            throw LaunchError(message: "« \(folder) » n'est pas un dossier lisible.")
+        }
+        guard var project = Discovery.project(at: main) ?? inside ?? command.map({ Project(name: "", path: main, command: $0) })
         else { throw UnknownCommand(folder: main) }
         // The subfolder may have been read in another worktree.
         (project.name, project.path) = ((main as NSString).lastPathComponent, main)
@@ -176,6 +184,13 @@ public enum Paths {
     /// Among `items`, the one whose folder holds `path`. Agent worktrees live inside the main checkout: the deepest wins.
     public static func deepest<Item>(_ items: [Item], holding path: String, folder: (Item) -> String) -> Item? {
         items.filter { contains(folder($0), path) }.max { folder($0).count < folder($1).count }
+    }
+
+    /// `folder` and the ones above it, up to `top`.
+    static func ancestors(of folder: String, upTo top: String) -> [String] {
+        var found = [folder]
+        while let last = found.last, last != top, contains(top, last) { found.append((last as NSString).deletingLastPathComponent) }
+        return found
     }
 
     static func modified(_ path: String) -> Date? {

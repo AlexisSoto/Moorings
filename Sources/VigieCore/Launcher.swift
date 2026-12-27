@@ -125,7 +125,7 @@ public enum Launcher {
         let exit = exitURL(for: worktree.path, target: target?.name)
         try? FileManager.default.removeItem(at: exit)
         markers[exitVariable] = exit.path
-        return try spawn("trap 'echo $? > \"$\(exitVariable)\"' EXIT\n" + command, in: project.workplace(in: worktree.path), log: log, markers: markers)
+        return try spawn("trap 'echo $? > \"$\(exitVariable)\"' EXIT\n" + command, of: project, in: worktree.path, log: log, markers: markers)
     }
 
     private static let exitVariable = "SERVER_BAR_EXIT"
@@ -155,7 +155,7 @@ public enum Launcher {
             throw LaunchError(message: "Le dossier « \(subfolder) » n'existe pas dans \(worktree.name).")
         }
         guard let install = project.install, reinstall || Dependencies.areMissing(project, in: worktree.path) else { return }
-        let status = await waitForExit(try spawn(install, in: project.workplace(in: worktree.path), log: log, markers: [:]))
+        let status = await waitForExit(try spawn(install, of: project, in: worktree.path, log: log, markers: [:]))
         guard status == 0 else {
             Dependencies.failed(project, in: worktree.path)
             throw LaunchError(message: "« \(install) » a échoué (code \(status)).\n" + lastLines(of: log))
@@ -164,7 +164,12 @@ public enum Launcher {
     }
 
     /// Runs through the user's login shell, in its own session so that the server outlives Vigie.
-    private static func spawn(_ command: String, in directory: String, log: URL, markers: [String: String]) throws -> Int32 {
+    private static func spawn(
+        _ command: String, of project: Project, in checkout: String, log: URL, markers: [String: String]
+    ) throws -> Int32 {
+        let directory = project.workplace(in: checkout)
+        let usesNvmrc = Paths.ancestors(of: directory, upTo: checkout)
+            .contains { FileManager.default.fileExists(atPath: $0 + "/.nvmrc") }
         let shell = LoginShell()
         let env = shell.environment.merging([
             "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": NSTemporaryDirectory(),
@@ -184,7 +189,7 @@ public enum Launcher {
         defer { posix_spawnattr_destroy(&attributes) }
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
 
-        let arguments = [shell.path] + shell.arguments(command, usesNvmrc: true)
+        let arguments = [shell.path] + shell.arguments(command, usesNvmrc: usesNvmrc)
         var argv: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) }
         argv.append(nil)
         var envp: [UnsafeMutablePointer<CChar>?] = env.map { strdup("\($0.key)=\($0.value)") }

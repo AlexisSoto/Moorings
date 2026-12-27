@@ -43,6 +43,14 @@ enum PackageManager: String {
         self = has("pnpm-lock.yaml") ? .pnpm : has("yarn.lock") ? .yarn : has("bun.lock") || has("bun.lockb") ? .bun : .npm
     }
 
+    /// The folder that holds the lockfile and the packages of `folder`: the top of its workspace, when it is part of one.
+    static func home(of folder: String, upTo checkout: String) -> String {
+        let hasLockfile = { root in PackageManager(root: root).lockfiles.contains { FileManager.default.fileExists(atPath: root + "/" + $0) } }
+        guard !hasLockfile(folder) else { return folder }
+        return Paths.ancestors(of: folder, upTo: checkout).dropFirst()
+            .first { Discovery.Manifest(folder: $0)?.hasWorkspaces == true && hasLockfile($0) } ?? folder
+    }
+
     var lockfiles: [String] {
         switch self {
         case .npm: ["package-lock.json"]
@@ -88,7 +96,7 @@ public enum Discovery {
     public static func project(at folder: String, subfolder: String? = nil) -> Project? {
         let checkout = Paths.real(folder)
         let root = subfolder.map { checkout + "/" + $0 } ?? checkout
-        guard let recipe = Recipe.framework(in: root) ?? scripts(in: root) ?? Recipe.tasks(in: root) else { return nil }
+        guard let recipe = Recipe.framework(in: root) ?? scripts(in: root, of: checkout) ?? Recipe.tasks(in: root) else { return nil }
         var project = Project(
             name: (checkout as NSString).lastPathComponent, path: checkout, command: recipe.command, port: recipe.port,
             install: recipe.install)
@@ -97,9 +105,10 @@ public enum Discovery {
         return project
     }
 
-    private static func scripts(in root: String) -> Recipe? {
+    private static func scripts(in root: String, of checkout: String) -> Recipe? {
         guard let manifest = Manifest(folder: root) else { return nil }
-        let manager = PackageManager(root: root)
+        let home = PackageManager.home(of: root, upTo: checkout)
+        let manager = PackageManager(root: home)
         let apps = targets(in: root)
 
         let command: String
@@ -113,7 +122,7 @@ public enum Discovery {
             return nil
         }
 
-        var recipe = Recipe(command: command, install: manager.install(root: root))
+        var recipe = Recipe(command: command, install: manager.install(root: home))
         let config = viteConfig(in: root)
         // Without strictPort the framework moves to the next free port: worktrees can run side by side.
         if config.range(of: #"strictPort:\s*true"#, options: .regularExpression) != nil {

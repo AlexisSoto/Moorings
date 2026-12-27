@@ -95,5 +95,30 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertEqual(project.path, folder + "/app")
         XCTAssertEqual([project.name, project.subfolder, project.command, project.install], ["app", "it's back", "npm run dev", "npm install"])
         XCTAssertEqual(project.links, ["it's back/.env"])
+
+        // The other app is not silently left out; the rest of the repository is the same project.
+        try write("app/api/package.json", #"{"scripts":{"dev":"node ."}}"#)
+        try write("app/docs/a.md")
+        XCTAssertThrowsError(try config.follow(folder + "/app/api")) { XCTAssertTrue($0.localizedDescription.contains("it's back")) }
+        XCTAssertEqual(try config.follow(folder + "/app/docs").subfolder, "it's back")
+        config.unfollow(folder + "/app")
+        XCTAssertEqual(try config.follow(folder + "/app/it's back"), project)
+        XCTAssertThrowsError(try config.follow(folder + "/absent", command: "x"))
+    }
+
+    func testSubfolderOfAWorkspaceIsInstalledFromItsTop() throws {
+        try write("app/package.json", #"{"workspaces":["web"]}"#)
+        try write("app/yarn.lock")
+        try write("app/web/package.json", #"{"scripts":{"dev":"vite"}}"#)
+        var project = try XCTUnwrap(Discovery.project(at: folder + "/app", subfolder: "web"))
+        XCTAssertEqual([project.command, project.install], ["yarn run dev", "yarn install --frozen-lockfile"])
+        XCTAssertTrue(Dependencies.areMissing(project, in: folder + "/app"))
+        try write("app/node_modules/x")
+        XCTAssertFalse(Dependencies.areMissing(project, in: folder + "/app"))
+
+        // Not a workspace: each folder has its own packages.
+        try write("app/package.json", "{}")
+        project = try XCTUnwrap(Discovery.project(at: folder + "/app", subfolder: "web"))
+        XCTAssertEqual([project.command, project.install], ["npm run dev", "npm install"])
     }
 }

@@ -14,14 +14,14 @@ struct LoginShell {
     private var isFish: Bool { path.hasSuffix("/fish") }
 
     /// What to run it with so that it runs `command`, written for `sh` whatever the shell.
-    /// - Parameter usesNvmrc: switches to the Node version the folder asks for first.
+    /// - Parameter usesNvmrc: switches first to the Node version that the folder, or one above it, asks for.
     func arguments(_ command: String, usesNvmrc: Bool = false) -> [String] {
         guard isFish else {
-            let nvm = "if [ -f .nvmrc ] && type nvm >/dev/null 2>&1; then nvm use >/dev/null; fi\n"
+            let nvm = "if type nvm >/dev/null 2>&1; then nvm use >/dev/null; fi\n"
             return ["-ilc", (usesNvmrc ? nvm : "") + command]
         }
         // fish has a syntax of its own: it sets the environment up, then hands over.
-        let nvm = "test -f .nvmrc; and type -q nvm; and nvm use >/dev/null\n"
+        let nvm = "type -q nvm; and nvm use >/dev/null\n"
         return ["-ilc", (usesNvmrc ? nvm : "") + "exec /bin/sh -c $argv[1]", command]
     }
 
