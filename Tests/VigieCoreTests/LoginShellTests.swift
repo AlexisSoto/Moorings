@@ -28,7 +28,7 @@ final class LoginShellTests: XCTestCase {
     func testFish() throws {
         let places = [ProcessInfo.processInfo.environment["FISH"], "/opt/homebrew/bin/fish", "/usr/local/bin/fish"]
         guard let fish = places.compactMap({ $0 }).first(where: FileManager.default.isExecutableFile(atPath:)) else {
-            throw XCTSkip("fish n'est pas installé (FISH=/chemin/fish)")
+            throw XCTSkip("fish is not installed (FISH=/path/to/fish)")
         }
         let configuration = home + "/.config/fish"
         try FileManager.default.createDirectory(atPath: configuration, withIntermediateDirectories: true)

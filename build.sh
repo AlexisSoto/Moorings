@@ -12,11 +12,11 @@ cd "${0:A:h}"
 
 version=1.0
 mode="${1:-}"
-[[ "$mode" == (|dmg|install) ]] || { echo "Usage : ./build.sh [dmg|install]" >&2; exit 1 }
+[[ "$mode" == (|dmg|install) ]] || { echo "Usage: ./build.sh [dmg|install]" >&2; exit 1 }
 
 identity="${VIGIE_IDENTITY:-}"
 notary="${VIGIE_NOTARY:-}"
-[[ -z "$notary" || -n "$identity" ]] || { echo "✖ VIGIE_NOTARY demande aussi VIGIE_IDENTITY" >&2; exit 1 }
+[[ -z "$notary" || -n "$identity" ]] || { echo "✖ VIGIE_NOTARY also needs VIGIE_IDENTITY" >&2; exit 1 }
 
 # Both kinds of Mac for others, this one only when it is for here.
 build=(-c release --product Vigie)
@@ -36,7 +36,7 @@ cp -R Resources/*.lproj "$app/Contents/Resources/"
 xcrun actool "$PWD/Resources/Vigie.icon" --compile "$PWD/$app/Contents/Resources" --app-icon Vigie --platform macosx \
   --minimum-deployment-target 14.0 --output-partial-info-plist "$(mktemp)" --errors --warnings > /dev/null
 # actool succeeds even when it produced nothing.
-[[ -f "$app/Contents/Resources/Assets.car" && -f "$app/Contents/Resources/Vigie.icns" ]] || { echo "✖ Icône non compilée (Xcode 26 requis)" >&2; exit 1 }
+[[ -f "$app/Contents/Resources/Assets.car" && -f "$app/Contents/Resources/Vigie.icns" ]] || { echo "✖ Icon not compiled (needs Xcode 26)" >&2; exit 1 }
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -108,7 +108,7 @@ elif [[ "$mode" == install ]]; then
   command=~/.local/bin/vigie
   mkdir -p ~/.local/bin
   if [[ -e "$command" && ! -L "$command" ]]; then
-    echo "⚠ $command existe déjà : commande non installée"
+    echo "⚠ $command already exists: command not installed"
   else
     ln -sfn "$target/Contents/MacOS/Vigie" "$command"
     echo "✔ $command"
