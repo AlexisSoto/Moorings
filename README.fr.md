@@ -75,7 +75,7 @@ Le [guide](docs/guide.fr.md) détaille tout.
 
 ## Installer
 
-macOS 14 ou plus, Apple Silicon ou Intel. En français sur un Mac en français, en anglais ailleurs ; la langue se change dans **Réglages Système → Général → Langue et région → Applications**.
+macOS 14 ou plus, Apple Silicon ou Intel. En français, anglais, espagnol ou chinois : la langue de ton Mac, ou celle choisie dans les réglages.
 
 **Depuis une release** : télécharger le DMG sur la [page des releases](https://github.com/AlexisSoto/vigie/releases) et glisser Vigie dans Applications.
 

@@ -38,7 +38,7 @@ VIGIE_CONFIG=/tmp/vigie.json dist/Vigie.app/Contents/MacOS/Vigie list
 
 ## Rules of the code
 
-- **Texts are in French in the code**, the language Vigie was written in, and that text is the translation key: as is in a view (`Text("…")`), with `tr("…")` elsewhere. English goes in `Resources/en.lproj/Localizable.strings`. `build.sh` fails when a translation is missing or no longer used. If you do not speak French, write what you can and say so in the pull request.
+- **Texts are in French in the code**, the language Vigie was written in, and that text is the translation key: as is in a view (`Text("…")`), with `tr("…")` elsewhere. The other languages are in `Resources/{en,es,zh-Hans}.lproj/Localizable.strings`. `build.sh` fails when a translation is missing or no longer used. If you do not speak French, write what you can and say so in the pull request.
 - **Never lose the user's work.** No git command with `--force`, no `checkout`, `stash` or `fetch`. Stopping targets the processes of one server, not a process group.
 - **A repository is hostile until it is followed.** Read its files with `Support.contents`, which bounds the size and leaves out anything but plain files. Do not put a name found in it into a command without `isPlain`, and run nothing it contains.
 - Comments say why, not what. Keep them short.

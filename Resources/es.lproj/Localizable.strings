@@ -1,0 +1,479 @@
+/* French is written in the code. build.sh fails when a text is missing here. */
+
+/* ActivityPage */
+"Lecture de l'historique des agents…" = "Leyendo el historial de los agentes…";
+"Retour" = "Atrás";
+"coût API · travail des agents" = "costo de API · trabajo de los agentes";
+"Sans worktree" = "Sin worktree";
+"Voir les %lld autres" = "Mostrar %lld más";
+"Les PR et MR sont lues avec gh et glab, avec les comptes auxquels ils sont connectés." = "Las PR y MR se leen con gh y glab, con las cuentas con las que han iniciado sesión.";
+"Copié" = "Copiado";
+"Copier pour un agent (%lld)" = "Copiar para un agente (%lld)";
+"Une consigne à coller dans un agent : la liste des worktrees, leur état, et l'interdiction de perdre quoi que ce soit." = "Instrucciones para pegar en un agente: la lista de worktrees, su estado y la prohibición de perder nada.";
+"Supprimer les %lld terminés…" = "Eliminar los %lld terminados…";
+"Supprimer le terminé…" = "Eliminar el terminado…";
+"terminé" = "terminado";
+"aucun agent" = "ningún agente";
+"et %@ avant" = "y %@ antes";
+"Supprimer le worktree…" = "Eliminar el worktree…";
+"Copier pour un agent" = "Copiar para un agente";
+"Rien à perdre dans le dossier" = "Nada que perder en la carpeta";
+"1 commit sur aucun dépôt distant, dans la branche" = "1 commit en ningún repositorio remoto, en la rama";
+"%lld commits sur aucun dépôt distant, dans la branche" = "%lld commits en ningún repositorio remoto, en la rama";
+"Pas encore fusionnée" = "Aún sin fusionar";
+"commencée %@" = "empezada %@";
+"Session sans titre" = "Sesión sin título";
+"vers %@" = "hacia %@";
+"t'attend" = "te espera";
+"attend ta permission" = "espera tu permiso";
+"attend ta réponse" = "espera tu respuesta";
+"Prix inconnu pour une partie des modèles" = "Precio desconocido para algunos modelos";
+"%@ au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement%@\n%@ tokens : %@ lus, %@ écrits\nPlus %@ relus depuis le cache, environ dix fois moins chers\nTemps de travail des agents : %@, pauses de plus de 10 min exclues" = "%@ a precios públicos de la API: una medida, no tu factura si tienes una suscripción%@\n%@ tokens: %@ leídos, %@ escritos\nAdemás, %@ releídos de la caché, unas diez veces más baratos\nTiempo de trabajo de los agentes: %@, sin las pausas de más de 10 min";
+
+/* AgentSkill */
+"Ni Claude Code ni Codex sur ce Mac." = "Ni Claude Code ni Codex en este Mac.";
+"%@ existe déjà et ne vient pas de Vigie : skill non installée." = "%@ ya existe y no viene de Vigie: skill no instalada.";
+
+/* AppModel */
+"Arrêter le conteneur %@ ? Ses données sont conservées. Vigie ne sait pas le relancer : docker compose up, depuis %@." = "¿Detener el contenedor %@? Sus datos se conservan. Vigie no puede volver a iniciarlo: docker compose up, desde %@.";
+"Son %@ propose cette commande. Lis-la avant d'accepter : elle est lancée à la racine de chaque worktree." = "Su %@ propone este comando. Léelo antes de aceptarlo: se ejecuta en la raíz de cada worktree.";
+"Config illisible : %@" = "Configuración ilegible: %@";
+"« %@ » a fini" = "“%@” ha terminado";
+"« %@ » attend ta permission" = "“%@” espera tu permiso";
+"« %@ » attend ta réponse" = "“%@” espera tu respuesta";
+"a travaillé %@" = "trabajó %@";
+"Arrêté avec le code %d" = "Detenido con el código %d";
+"création…" = "creando…";
+"Basculer" = "Cambiar";
+"préparation…" = "preparando…";
+"installation…" = "instalando…";
+"arrêt…" = "deteniendo…";
+"Redémarrer" = "Reiniciar";
+"redémarrage…" = "reiniciando…";
+"Les dépendances de « %@ » ont changé depuis la dernière installation." = "Las dependencias de “%@” han cambiado desde la última instalación.";
+"Un serveur y tourne : réinstaller peut le perturber." = "Hay un servidor en marcha: reinstalar puede afectarlo.";
+"Réinstaller et lancer" = "Reinstalar e iniciar";
+"Lancer sans" = "Iniciar sin reinstalar";
+"Le serveur de « %@ » a été lancé par un agent Claude encore actif. L'arrêter peut interrompre ses tests." = "El servidor de “%@” lo inició un agente de Claude que sigue activo. Detenerlo puede interrumpir sus pruebas.";
+"Arrêter" = "Detener";
+"Supprimer le worktree %@ ? Sa branche et ses commits sont conservés." = "¿Eliminar el worktree %@? Su rama y sus commits se conservan.";
+"Supprimer les worktrees %@ ? Leurs branches et leurs commits sont conservés." = "¿Eliminar los worktrees %@? Sus ramas y sus commits se conservan.";
+"Les fichiers ignorés par git (dépendances, builds, logs) sont effacés." = "Los archivos ignorados por git (dependencias, builds, logs) se borran.";
+"Supprimer" = "Eliminar";
+"suppression…" = "eliminando…";
+"Suivre" = "Seguir";
+"Dossier du projet (ses worktrees sont trouvés automatiquement)" = "Carpeta del proyecto (sus worktrees se detectan automáticamente)";
+"Comment lancer « %@ » ?" = "¿Cómo se inicia “%@”?";
+"Rien dans le dépôt ne le dit. La commande est lancée à la racine de chaque worktree ; elle se change dans les réglages." = "Nada en el repositorio lo indica. El comando se ejecuta en la raíz de cada worktree; puedes cambiarlo en los ajustes.";
+"Annuler" = "Cancelar";
+"Ouverture au login : %@" = "Abrir al iniciar sesión: %@";
+
+/* CLI */
+"conteneur" = "contenedor";
+"%@, dans le dépôt, propose ces réglages. Pour les accepter : vigie follow <dossier> --shared" = "%@, en el repositorio, propone estos ajustes. Para aceptarlos: vigie follow <carpeta> --shared";
+"vigie list [--json]\nvigie start [projet][:app] [worktree] [--install] [--force]\nvigie restart [projet][:app] [worktree] [--force]\nvigie stop [projet][:app] [worktree]\nvigie open [projet][:app] [worktree]\nvigie logs [projet][:app] [worktree] [-f] [-n lignes]\nvigie new [projet][:app] <branche> [--from base] [--start]\nvigie activity [projet] [worktree] [--days jours] [--json]\nvigie discover\nvigie follow [dossier] [--command commande] [--shared]\nvigie unfollow [projet]\n\nSans projet : celui du dossier courant, et son worktree.\nactivity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de\nl'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.\nstart ne relance pas un serveur déjà lancé : il affiche son adresse.\nnew crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.\nfollow déduit la commande du dépôt ; --command la donne, ou la remplace.\n--shared   accepte les réglages que le dépôt propose dans .vigie.json ; sans elle, follow les affiche\n--from     d'où part la nouvelle branche ; sinon develop, main ou master\n--start    lance aussi le serveur\n--install  réinstalle les dépendances d'abord\n--force    remplace aussi le serveur d'un agent encore actif" = "vigie list [--json]\nvigie start [proyecto][:app] [worktree] [--install] [--force]\nvigie restart [proyecto][:app] [worktree] [--force]\nvigie stop [proyecto][:app] [worktree]\nvigie open [proyecto][:app] [worktree]\nvigie logs [proyecto][:app] [worktree] [-f] [-n líneas]\nvigie new [proyecto][:app] <rama> [--from base] [--start]\nvigie activity [proyecto] [worktree] [--days días] [--json]\nvigie discover\nvigie follow [carpeta] [--command comando] [--shared]\nvigie unfollow [proyecto]\n\nSin proyecto: el de la carpeta actual, y su worktree.\nactivity, sin proyecto: todos. Lo que hicieron los agentes por funcionalidad (sesiones, tiempo, tokens, costo a\nprecios de la API), PR y MR con su CI, worktrees por limpiar, agentes en curso. --days 7: solo los últimos 7 días.\nstart no vuelve a iniciar un servidor que ya está en marcha: muestra su dirección.\nnew crea un worktree en una rama, nueva o existente, con los archivos compartidos, y muestra su carpeta.\nfollow deduce el comando a partir del repositorio; --command lo indica, o lo reemplaza.\n--shared   acepta los ajustes que el repositorio propone en .vigie.json; sin ella, follow los muestra\n--from     desde dónde parte la nueva rama; si no, develop, main o master\n--start    inicia también el servidor\n--install  reinstala primero las dependencias\n--force    reemplaza también el servidor de un agente que sigue activo";
+"-n attend un nombre de lignes" = "-n espera un número de líneas";
+"--days attend un nombre de jours" = "--days espera un número de días";
+"--from attend une branche" = "--from espera una rama";
+"--command attend une commande" = "--command espera un comando";
+"Option inconnue : %@" = "Opción desconocida: %@";
+"Commande inconnue : %@" = "Comando desconocido: %@";
+"Donne la commande : vigie follow <dossier> --command \"…\"" = "Indica el comando: vigie follow <carpeta> --command \"…\"";
+"worktree supprimé" = "worktree eliminado";
+"rattaché" = "vinculado";
+"autre" = "otro";
+"Aucun projet suivi dans ce dossier. « vigie follow » pour le suivre, ou choisis : %@" = "No hay ningún proyecto seguido en esta carpeta. Síguelo con “vigie follow”, o elige: %@";
+"Projet inconnu. Disponibles : %@" = "Proyecto desconocido. Disponibles: %@";
+"Worktree inconnu. Disponibles : %@" = "Worktree desconocido. Disponibles: %@";
+"App inconnue. Disponibles : %@" = "App desconocida. Disponibles: %@";
+"%@ déjà lancé" = "%@ ya está en marcha";
+"pid %@ laissé : lancé par un agent encore actif (--force pour le remplacer)" = "pid %@ sin tocar: lo inició un agente que sigue activo (--force para reemplazarlo)";
+"pid %@ laissé : lancé par un agent encore actif" = "pid %@ sin tocar: lo inició un agente que sigue activo";
+"pid %@ arrêté" = "pid %@ detenido";
+"Aucun serveur lancé. « vigie start » d'abord." = "No hay ningún servidor en marcha. Ejecuta primero “vigie start”.";
+"--command et --shared décident de ce qui peut être lancé : à taper soi-même dans un terminal." = "--command y --shared deciden qué se puede ejecutar: escríbelos tú mismo en una terminal.";
+"Aucun log : Vigie n'a pas lancé ce serveur." = "No hay logs: Vigie no inició este servidor.";
+"vigie new [projet][:app] <branche> [--from base] [--start]" = "vigie new [proyecto][:app] <rama> [--from base] [--start]";
+"(dans %@)" = "(en %@)";
+"démarrage" = "iniciando";
+"depuis %@" = "desde hace %@";
+"Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)" = "Las dependencias han cambiado desde la última instalación (--install para reinstalarlas)";
+"Le port est tenu par le serveur d'un agent encore actif (pid %@). --force pour le remplacer." = "El puerto lo ocupa el servidor de un agente que sigue activo (pid %@). --force para reemplazarlo.";
+
+/* Cleaner */
+"Un agent y travaille" = "Un agente está trabajando en él";
+"Un serveur y tourne" = "Hay un servidor en marcha en él";
+"Verrouillé (git worktree lock)" = "Bloqueado (git worktree lock)";
+"Une opération git y est en cours (rebase, merge…)" = "Hay una operación git en curso (rebase, merge…)";
+"Non commité : %@" = "Sin commit: %@";
+"Modifications masquées à git : %@" = "Cambios ocultos a git: %@";
+"Ignoré par git, sans copie identique dans le checkout principal : %@" = "Ignorado por git, sin copia idéntica en el checkout principal: %@";
+"Ses commits ne sont dans aucune branche" = "Sus commits no están en ninguna rama";
+"Son état git est illisible" = "No se puede leer su estado de git";
+"%@ et %lld de plus" = "%@ y %lld más";
+"git n'a pas supprimé « %@ »." = "git no eliminó “%@”.";
+"« %@ » conservé." = "“%@” se conservó.";
+"Nettoie ces worktrees du projet %@ sans perdre aucune donnée. Checkout principal : `%@`.\n\n%@\n\nCes informations ont pu changer. Pour chaque worktree, un par un :\n\n1. Revérifie son état : `git status --porcelain --untracked-files=all`, `git ls-files --others --ignored --exclude-standard --directory`, `git log --oneline HEAD --not --remotes`, et qu'aucun agent ni serveur n'y tourne. Si l'un y tourne, passe au suivant.\n2. S'il reste des modifications non commitées, des fichiers ignorés utiles (`.env`, notes, données) ou des commits hors de toute branche, montre-les-moi et demande-moi quoi en faire. Ne commite, ne déplace et ne jette rien sans mon accord.\n3. Quand il n'y a plus rien à perdre, supprime-le depuis le checkout principal avec `git worktree remove <chemin>`.\n\nInterdits : `--force`, `rm -rf`, `git clean`, `git reset --hard`, `git checkout -- .`, `git stash drop`, `git branch -D`, et tout push.\nGarde les branches. À la fin, résume ce qui a été supprimé, ce qui a été conservé et pourquoi, et liste les branches fusionnées que je pourrais supprimer avec `git branch -d`." = "Limpia estos worktrees del proyecto %@ sin perder ningún dato. Checkout principal: `%@`.\n\n%@\n\nEsta información puede haber cambiado. Para cada worktree, uno por uno:\n\n1. Vuelve a comprobar su estado: `git status --porcelain --untracked-files=all`, `git ls-files --others --ignored --exclude-standard --directory`, `git log --oneline HEAD --not --remotes`, y que no haya ningún agente ni servidor en marcha en él. Si hay alguno, pasa al siguiente.\n2. Si quedan cambios sin commit, archivos ignorados útiles (`.env`, notas, datos) o commits fuera de toda rama, muéstramelos y pregúntame qué hacer con ellos. No hagas commit, ni muevas ni descartes nada sin mi permiso.\n3. Cuando ya no haya nada que perder, elimínalo desde el checkout principal con `git worktree remove <ruta>`.\n\nProhibido: `--force`, `rm -rf`, `git clean`, `git reset --hard`, `git checkout -- .`, `git stash drop`, `git branch -D` y cualquier push.\nConserva las ramas. Al final, resume qué se eliminó, qué se conservó y por qué, y enumera las ramas fusionadas que podría eliminar con `git branch -d`.";
+"fusionnée dans %@" = "fusionada en %@";
+"branche distante supprimée, sans doute fusionnée : à vérifier" = "rama remota eliminada, probablemente fusionada: por comprobar";
+"pas fusionnée" = "sin fusionar";
+"branche `%@` : %@" = "rama `%@`: %@";
+"ouverte" = "abierta";
+"en brouillon" = "en borrador";
+"fermée sans fusion" = "cerrada sin fusionar";
+"1 commit absent de tout dépôt distant" = "1 commit ausente de todos los repositorios remotos";
+"%lld commits absents de tout dépôt distant" = "%lld commits ausentes de todos los repositorios remotos";
+"rien à perdre d'après Vigie" = "nada que perder según Vigie";
+"à régler : %@" = "por resolver: %@";
+
+/* Config */
+"Pas de %@ dans %@." = "No hay %@ en %@.";
+"Rien dans « %@ » ne dit comment le lancer." = "Nada en “%@” indica cómo iniciarlo.";
+"« %@ » est déjà suivi, lancé dans %@. Pour lancer %@ à la place, change le sous-dossier dans ses réglages." = "“%@” ya está en seguimiento y se inicia en %@. Para iniciar %@ en su lugar, cambia la subcarpeta en sus ajustes.";
+"« %@ » n'est pas un dossier lisible." = "“%@” no es una carpeta legible.";
+
+/* Creator */
+"La branche « %@ » est déjà dans %@." = "La rama “%@” ya está en %@.";
+"La branche « %@ » existe déjà : elle ne peut pas partir de %@." = "La rama “%@” ya existe: no puede partir de %@.";
+"La branche « %@ » est retenue par un worktree dont le dossier n'existe plus : « git worktree prune » la libère." = "La rama “%@” está retenida por un worktree cuya carpeta ya no existe: “git worktree prune” la libera.";
+"Le worktree est créé, mais git signale une erreur, d'un hook sans doute." = "El worktree se creó, pero git informa de un error, probablemente de un hook.";
+"git n'a pas créé le worktree." = "git no creó el worktree.";
+"Le dossier %@ existe déjà." = "La carpeta %@ ya existe.";
+"« %@ » n'est pas un nom de branche valide." = "“%@” no es un nombre de rama válido.";
+"« %@ » n'existe pas dans ce dépôt." = "“%@” no existe en este repositorio.";
+
+/* Docker */
+"Docker n'a pas arrêté « %@ »." = "Docker no detuvo “%@”.";
+
+/* Forge */
+"accès refusé à %@" = "acceso denegado a %@";
+"%@ n'a pas répondu" = "%@ no respondió";
+"projet introuvable avec ce compte glab" = "proyecto no encontrado con esta cuenta de glab";
+"compte gh %@ déconnecté" = "la cuenta de gh %@ no ha iniciado sesión";
+"aucun compte gh n'y a accès" = "ninguna cuenta de gh tiene acceso";
+"%@ n'est pas installé" = "%@ no está instalado";
+"dépôt introuvable avec ce compte gh" = "repositorio no encontrado con esta cuenta de gh";
+
+/* Format */
+"%lld j %lld h" = "%lld d %lld h";
+"%lld j" = "%lld d";
+"%lld h %@" = "%lld h %@ min";
+"à l'instant" = "ahora mismo";
+"il y a %@" = "hace %@";
+"%lld h" = "%lld h";
+"%@ M" = "%@ M";
+"%@ k" = "%@ k";
+"à %@" = "a las %@";
+"%@ à %@" = "el %@ a las %@";
+"Limite atteinte" = "Límite alcanzado";
+"Pas encore entamée" = "Aún sin usar";
+"À ce rythme, limite atteinte %@" = "A este ritmo, límite alcanzado %@";
+"À ce rythme, %@ à la remise à zéro" = "A este ritmo, %@ al reiniciarse";
+"Trop tôt pour estimer le rythme" = "Demasiado pronto para estimar el ritmo";
+"session" = "sesión";
+"semaine" = "semana";
+"1 agent a fini" = "1 agente ha terminado";
+"1 agent t'attend" = "1 agente te espera";
+"%lld agents t'attendent" = "%lld agentes te esperan";
+"%lld agents ont fini" = "%lld agentes han terminado";
+"approuvée" = "aprobada";
+"fusionnée" = "fusionada";
+"fermée" = "cerrada";
+"conflits" = "conflictos";
+"CI échouée" = "CI fallida";
+"CI en cours" = "CI en curso";
+"CI ok" = "CI ok";
+"%lld %@ ouvertes" = "%lld %@ abiertas";
+"%lld %@ closes" = "%lld %@ cerradas";
+"%lld session" = "%lld sesión";
+"%lld sessions" = "%lld sesiones";
+"Fusionnée dans %@" = "Fusionada en %@";
+"Branche distante supprimée" = "Rama remota eliminada";
+"%@ Go" = "%@ GB";
+"%lld Mo" = "%lld MB";
+"checkout principal" = "checkout principal";
+"1 modif" = "1 cambio";
+"%lld modifs" = "%lld cambios";
+"agent actif" = "agente activo";
+"agent terminé" = "agente terminado";
+
+/* Git */
+"HEAD détachée" = "HEAD desacoplada";
+
+/* Launcher */
+"Arrêté (code %d)." = "Detenido (código %d).";
+"Port %@ déjà pris par « %@ » (%@, pid %@)." = "El puerto %@ ya lo ocupa “%@” (%@, pid %@).";
+"Le dossier « %@ » n'existe pas dans %@." = "La carpeta “%@” no existe en %@.";
+"« %@ » a échoué (code %d)." = "“%@” falló (código %d).";
+"Le serveur (pid %@) refuse de s'arrêter." = "El servidor (pid %@) se niega a detenerse.";
+"Lancement impossible : %@" = "No se puede iniciar: %@";
+"« %@ » manque dans %@ et n'y est pas ignoré par git : lien non créé pour qu'un agent ne le commite pas. Mets la branche à jour ou ajoute-le à .git/info/exclude." = "“%@” falta en %@ y git no lo ignora ahí: no se creó el enlace para que ningún agente le haga commit. Actualiza la rama o añádelo a .git/info/exclude.";
+
+/* MenuView */
+"Ouvrir :%@" = "Abrir :%@";
+"%@, dans le dépôt, propose ces réglages. Une commande acceptée pourra être lancée sur ce Mac." = "%@, en el repositorio, propone estos ajustes. Un comando que aceptes podrá ejecutarse en este Mac.";
+"Ignorer" = "Ignorar";
+"Utiliser" = "Usar";
+"1 serveur tournait avant le redémarrage du Mac" = "Había 1 servidor en marcha antes de reiniciar el Mac";
+"%lld serveurs tournaient avant le redémarrage du Mac" = "Había %lld servidores en marcha antes de reiniciar el Mac";
+"1 serveur laissé par un agent terminé" = "1 servidor que dejó un agente terminado";
+"%lld serveurs laissés par des agents terminés" = "%lld servidores que dejaron agentes terminados";
+"Ignorer" = "Ignorar";
+"Relancer" = "Reiniciar";
+"Tout arrêter" = "Detener todo";
+"Rien ne correspond à « %@ »" = "Nada coincide con “%@”";
+"Lancer ou ouvrir un serveur" = "Iniciar o abrir un servidor";
+"Suivre un projet" = "Seguir un proyecto";
+"Réglages" = "Ajustes";
+"Réglages…" = "Ajustes…";
+"Quitter (les serveurs continuent)" = "Salir (los servidores siguen en marcha)";
+"Aucun projet suivi" = "No sigues ningún proyecto";
+"Suivre un projet…" = "Seguir un proyecto…";
+"Rechercher un projet à suivre" = "Buscar un proyecto para seguir";
+"Aucun projet trouvé" = "No se encontró ningún proyecto";
+"Projets de %@" = "Proyectos en %@";
+"Choisir un dossier…" = "Elegir una carpeta…";
+"Ne plus suivre" = "Dejar de seguir";
+"Temps et coût des agents par feature, PR et MR, worktrees à supprimer" = "Tiempo y costo de los agentes por funcionalidad, PR y MR, worktrees por eliminar";
+"Sur une nouvelle branche ou une existante, avec les fichiers partagés" = "En una rama nueva o existente, con los archivos compartidos";
+"replier" = "contraer";
+"déplier" = "expandir";
+"Un seul worktree à la fois, port %@" = "Un solo worktree a la vez, puerto %@";
+"Activité et nettoyage" = "Actividad y limpieza";
+"Ouvrir dans l'éditeur" = "Abrir en el editor";
+"Nouveau worktree…" = "Nuevo worktree…";
+"Réglages du projet…" = "Ajustes del proyecto…";
+"Monter" = "Subir";
+"Descendre" = "Bajar";
+"Nouveau worktree" = "Nuevo worktree";
+"1 terminé" = "1 terminado";
+"%lld terminés" = "%lld terminados";
+"Lancer" = "Iniciar";
+"Lancer aussi" = "Iniciar también";
+"Choisir quoi lancer" = "Elegir qué iniciar";
+"tout le projet" = "todo el proyecto";
+"%@\nBranche %@" = "%@\nRama %@";
+"Tout le projet" = "Todo el proyecto";
+"Activité" = "Actividad";
+"Ouvrir la %@" = "Abrir la %@";
+"Afficher dans le Finder" = "Mostrar en el Finder";
+"Copier le chemin" = "Copiar la ruta";
+"Voir les logs" = "Ver logs";
+"Voir les logs du lancement précédent" = "Ver los logs de la ejecución anterior";
+"démarre…" = "iniciando…";
+"Lancé le %@, pid %@" = "Iniciado %@, pid %@";
+"Masquer les logs" = "Ocultar logs";
+"Logs" = "Logs";
+"Éditeur" = "Editor";
+"Ouvrir le worktree dans l'éditeur" = "Abrir el worktree en el editor";
+"Autres serveurs" = "Otros servidores";
+"Suivre ce projet, ou le rattacher à un autre" = "Seguir este proyecto o vincularlo a otro";
+"Suivre ou rattacher" = "Seguir o vincular";
+"Suivre ce projet" = "Seguir este proyecto";
+"Rattacher à" = "Vincular a";
+"lancé" = "en marcha";
+"démarre" = "iniciando";
+"arrêté" = "detenido";
+"en échec" = "con error";
+"Ouvrir dans le navigateur. Clic droit pour copier l'adresse." = "Abrir en el navegador. Clic derecho para copiar la dirección.";
+"Injoignable depuis un téléphone : n'écoute que sur localhost" = "No accesible desde un teléfono: solo escucha en localhost";
+"Copier %@" = "Copiar %@";
+"Copier %@ (même Wi-Fi)" = "Copiar %@ (misma red Wi-Fi)";
+"Mémoire du serveur et de ses processus. Processeur : %@ d'un cœur." = "Memoria del servidor y sus procesos. CPU: %@ de un núcleo.";
+"Aucun log pour l'instant" = "Aún no hay logs";
+"Tout voir" = "Ver todo";
+"Copier" = "Copiar";
+"Ouvrir" = "Abrir";
+"en cours…" = "en curso…";
+"Masquer" = "Ocultar";
+"Aller à la conversation" = "Ir a la conversación";
+
+/* NewWorktreePage */
+"« %@ » a déjà un worktree" = "“%@” ya tiene un worktree";
+"Nouvelle branche de %@, ou une existante" = "Nueva rama de %@, o una existente";
+"à partir de %@" = "a partir de %@";
+"Tape le nom d'une branche" = "Escribe el nombre de una rama";
+"Basculer le serveur" = "Cambiar el servidor";
+"Lancer le serveur" = "Iniciar el servidor";
+"Arrête celui qui tient le port" = "Detiene el que ocupa el puerto";
+"Créer « %@ »" = "Crear “%@”";
+
+/* Notifier */
+"Y aller" = "Ir";
+"%@ est prêt" = "%@ está listo";
+"%@ sur %@" = "%@ en %@";
+"%@ a planté" = "%@ ha fallado";
+
+/* ProjectDraft */
+"Le nom est obligatoire." = "El nombre es obligatorio.";
+"Un dossier du dépôt, par exemple apps/web." = "Una carpeta del repositorio, por ejemplo apps/web.";
+"La commande est obligatoire." = "El comando es obligatorio.";
+"Un port entre 1 et 65535." = "Un puerto entre 1 y 65535.";
+"{port} demande un port fixe." = "{port} requiere un puerto fijo.";
+"Des ports séparés par des virgules, par exemple 3000, 5173." = "Puertos separados por comas, por ejemplo 3000, 5173.";
+"Une adresse complète, par exemple https://app.localhost:{port}." = "Una dirección completa, por ejemplo https://app.localhost:{port}.";
+
+/* Quota */
+"Claude Code n'a pas donné de limites : abonnement non connecté, ou trop de demandes" = "Claude Code no dio límites: la suscripción no ha iniciado sesión o hay demasiadas solicitudes";
+"Claude Code a refusé de répondre" = "Claude Code se negó a responder";
+"Claude Code n'a pas répondu" = "Claude Code no respondió";
+"Claude Code n'est pas installé" = "Claude Code no está instalado";
+"Codex n'a pas donné de limites : abonnement ChatGPT non connecté" = "Codex no dio límites: la suscripción a ChatGPT no ha iniciado sesión";
+"Codex n'a pas répondu" = "Codex no respondió";
+"Codex n'est pas installé" = "Codex no está instalado";
+
+/* QuotaView */
+"Session" = "Sesión";
+"Semaine" = "Semana";
+"lecture…" = "leyendo…";
+"Trait : consommation d'un rythme régulier · lu %@" = "Marca: consumo a ritmo constante · leído %@";
+"Semaine, %@" = "Semana, %@";
+"Remise à zéro %@, dans %@" = "Se reinicia %@, en %@";
+"pour %@ du temps" = "para %@ del tiempo";
+
+/* Report */
+"agent en attente" = "agente en espera";
+"Agents ouverts" = "Agentes abiertos";
+"travaille" = "trabajando";
+
+/* SettingsView */
+"Créer" = "Crear";
+"Remplacer" = "Reemplazar";
+"Réglages communs" = "Ajustes compartidos";
+"Un fichier du dépôt, à commiter : Vigie propose ces réglages à qui suit le projet, sans rien lancer avant son accord." = "Un archivo del repositorio, para hacer commit: Vigie propone estos ajustes a quien sigue el proyecto y no ejecuta nada sin su permiso.";
+"Remplacer %@…" = "Reemplazar %@…";
+"Créer %@…" = "Crear %@…";
+"Remplacer %@ ?" = "¿Reemplazar %@?";
+"Créer %@ ?" = "¿Crear %@?";
+"Il est écrit dans %@, avec les commandes, les ports, l'adresse et les noms des fichiers partagés de ce projet. Relis-le avant de le commiter : il sera visible de tous ceux qui ont accès au dépôt." = "Se escribe en %@, con los comandos, los puertos, la dirección y los nombres de los archivos compartidos de este proyecto. Revísalo antes de hacer commit: lo verán todas las personas con acceso al repositorio.";
+"Général" = "General";
+"Projets" = "Proyectos";
+"Plus suivis" = "Ya no se siguen";
+"Suivre à nouveau %@" = "Volver a seguir %@";
+"Ajouter un projet…" = "Añadir un proyecto…";
+"Garde un œil sur tes serveurs de dev. Version %@" = "Vigila tus servidores de desarrollo. Versión %@";
+"Ouvrir au démarrage du Mac" = "Abrir al iniciar el Mac";
+"Notifications des serveurs" = "Notificaciones de servidores";
+"Serveur prêt ou planté, quand le menu est fermé." = "Servidor listo o caído, cuando el menú está cerrado.";
+"Notifications des agents" = "Notificaciones de agentes";
+"Agent qui a fini après 30 s de travail ou plus, ou qui attend ta permission ou ta réponse." = "Un agente que terminó tras 30 s de trabajo o más, o que espera tu permiso o tu respuesta.";
+"Raccourci clavier" = "Función rápida de teclado";
+"Déjà pris par une autre app." = "Ya la usa otra app.";
+"Ouvre le menu : tape un nom, puis ↩ pour lancer ou ouvrir." = "Abre el menú: escribe un nombre y pulsa ↩ para iniciar o abrir.";
+"Claude dans le menu" = "Claude en el menú";
+"ChatGPT dans le menu" = "ChatGPT en el menú";
+"Dans la barre de menus" = "En la barra de menús";
+"Chaque abonnement compte pour moitié. Session, ou semaine si elle est plus proche de sa limite." = "Cada suscripción cuenta la mitad. La sesión, o la semana si está más cerca de su límite.";
+"Session, ou semaine si elle est plus proche de sa limite." = "La sesión, o la semana si está más cerca de su límite.";
+"Quotas d'abonnement" = "Cuotas de suscripción";
+"Lus avec les commandes claude et codex, avec le compte auquel elles sont connectées. Ne consomme pas de quota." = "Se leen con los comandos claude y codex, con la cuenta con la que han iniciado sesión. No consume cuota.";
+"Ajouter un dossier…" = "Añadir una carpeta…";
+"Retirer %@" = "Quitar %@";
+"Ajouter" = "Añadir";
+"Dossiers de projets" = "Carpetas de proyectos";
+"Les projets à suivre et les « Autres serveurs » sont cherchés ici." = "Aquí se buscan los proyectos para seguir y los “Otros servidores”.";
+"Installée" = "Instalada";
+"Installer" = "Instalar";
+"Skill pour les agents" = "Skill para agentes";
+"Claude Code et Codex passent par la commande vigie au lieu de lancer un second serveur." = "Claude Code y Codex usan el comando vigie en lugar de iniciar un segundo servidor.";
+"Commande terminal" = "Comando de terminal";
+"vigie list, start, stop, logs… dans ~/.local/bin" = "vigie list, start, stop, logs… en ~/.local/bin";
+"Fichier de config" = "Archivo de configuración";
+"Nom" = "Nombre";
+"Dossier" = "Carpeta";
+"Sous-dossier" = "Subcarpeta";
+"racine du dépôt" = "raíz del repositorio";
+"Commande" = "Comando";
+"Installation" = "Instalación";
+"Lancée une fois par worktree, puis proposée si le lockfile a changé." = "Se ejecuta una vez por worktree y se vuelve a proponer si el lockfile ha cambiado.";
+"aucune" = "ninguna";
+"Lancement" = "Ejecución";
+"Port" = "Puerto";
+"Ports habituels" = "Puertos habituales";
+"aucun" = "ninguno";
+"Pour un projet à plusieurs serveurs. Lancer un worktree reprend ces ports à l'autre." = "Para un proyecto con varios servidores. Al iniciar un worktree, recupera estos puertos del otro.";
+"Adresse" = "Dirección";
+"{port} est remplacé par le port du serveur, {worktree} par le nom du dossier du worktree." = "{port} se reemplaza por el puerto del servidor y {worktree} por el nombre de la carpeta del worktree.";
+"Worktrees" = "Worktrees";
+"En parallèle" = "En paralelo";
+"Un seul à la fois" = "Uno a la vez";
+"En parallèle, un port fixe chacun" = "En paralelo, cada uno con un puerto fijo";
+"Le projet choisit ses ports." = "El proyecto elige sus puertos.";
+"En lancer un autre bascule sur le même port." = "Al iniciar otro, se cambia en el mismo puerto.";
+"Le checkout principal garde ce port. Chaque autre worktree reçoit le sien dans la variable PORT, ou à la place de {port} dans la commande." = "El checkout principal conserva este puerto. Cada uno de los demás worktrees recibe el suyo en la variable PORT, o en lugar de {port} en el comando.";
+"Autres commandes" = "Otros comandos";
+"Un worker, une base de données… Sans port, elle tourne en arrière-plan." = "Un worker, una base de datos… Sin puerto, se ejecuta en segundo plano.";
+"sans port" = "sin puerto";
+"Lancer et arrêter avec le projet" = "Iniciar y detener con el proyecto";
+"Ajouter une commande…" = "Añadir un comando…";
+"Un nom sans / ni :, par exemple worker." = "Un nombre sin / ni :, por ejemplo worker.";
+"Ce nom est déjà pris." = "Ese nombre ya está en uso.";
+"Ports et adresse" = "Puertos y dirección";
+"Ajouter un fichier…" = "Añadir un archivo…";
+"Absent du checkout principal" = "No está en el checkout principal";
+"Partager" = "Compartir";
+"Choisis un fichier du projet : %@" = "Elige un archivo del proyecto: %@";
+"Fichiers partagés" = "Archivos compartidos";
+"Ignorés par git, liés depuis le checkout principal quand un worktree ne les a pas." = "Ignorados por git, se enlazan desde el checkout principal cuando un worktree no los tiene.";
+"Rattacher un dossier…" = "Vincular una carpeta…";
+"Ce dossier n'existe plus" = "Esta carpeta ya no existe";
+"Détacher %@" = "Desvincular %@";
+"Rattacher" = "Vincular";
+"Dossiers rattachés" = "Carpetas vinculadas";
+"Autres dépôts du même produit (un back séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet." = "Otros repositorios del mismo producto (un back-end aparte, por ejemplo): sus servidores y la actividad de los agentes aparecen en este proyecto.";
+"Revenir aux réglages détectés" = "Volver a los ajustes detectados";
+"Les réglages sont conservés" = "Los ajustes se conservan";
+
+/* Shortcut */
+"Supprimer le raccourci" = "Eliminar la función rápida";
+"Tape le raccourci…" = "Escribe la función rápida…";
+"Aucun" = "Ninguna";
+
+/* SharedSettings */
+"%@ n'est pas un fichier lisible." = "%@ no es un archivo legible.";
+"%@ n'a pas le format attendu." = "%@ no tiene el formato esperado.";
+"un texte est trop long, ou contient des retours à la ligne ou des caractères invisibles." = "un texto es demasiado largo o contiene saltos de línea o caracteres invisibles.";
+"« %@ » n'est pas un fichier du dépôt." = "“%@” no es un archivo del repositorio.";
+"une commande n'a pas de nom." = "un comando no tiene nombre.";
+"Commande « %@ »" = "Comando “%@”";
+"avec le projet" = "con el proyecto";
+"Un port par worktree" = "Un puerto por worktree";
+"oui" = "sí";
+"non" = "no";
+"port %@" = "puerto %@";
+
+/* Stored */
+"Moyenne des deux" = "Promedio de las dos";
+
+/* TerminalCommand */
+"%@ existe déjà et n'est pas un lien : commande non installée." = "%@ ya existe y no es un enlace: comando no instalado.";
+"Glisse d'abord Vigie dans le dossier Applications, puis rouvre l'app depuis là." = "Primero arrastra Vigie a la carpeta Aplicaciones y vuelve a abrir la app desde ahí.";
+
+/* VigieApp */
+"Masquer %@" = "Ocultar %@";
+"Édition" = "Edición";
+"Annuler la modification" = "Deshacer";
+"Rétablir" = "Rehacer";
+"Couper" = "Cortar";
+"Coller" = "Pegar";
+"Tout sélectionner" = "Seleccionar todo";
+"Fenêtre" = "Ventana";
+"Fermer" = "Cerrar";
+"Réglages de %@" = "Ajustes de %@";
+"%lld serveur lancé" = "%lld servidor en marcha";
+"%lld serveurs lancés" = "%lld servidores en marcha";
+", dont %lld hors projets suivis" = ", incluidos %lld fuera de los proyectos seguidos";
+
+/* Punctuation only */
+"« %@ »" = "“%@”";
+"%@ : %@" = "%@: %@";
+"%@ %@ : %@" = "%@ %@: %@";
+"+ %@ : %@" = "+ %@: %@";
+"%@ $" = "%@ $";
+
+/* Language setting */
+"Comme le Mac" = "Igual que el Mac";
+"Langue" = "Idioma";
+"Relancer Vigie" = "Reiniciar Vigie";
+"La langue change au prochain lancement." = "El idioma cambia en el próximo arranque.";
+"Les serveurs continuent." = "Los servidores siguen en marcha.";

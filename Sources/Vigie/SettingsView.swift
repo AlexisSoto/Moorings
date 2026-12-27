@@ -88,6 +88,7 @@ struct GeneralForm: View {
     @State private var editors: [(id: String, url: URL)] = []
     @State private var hasCommand = TerminalCommand.isInstalled
     @State private var hasSkill = false
+    @State private var language = Stored.language
 
     var body: some View {
         Form {
@@ -116,6 +117,22 @@ struct GeneralForm: View {
                         get: { Stored.editor(editor, among: editors)?.id ?? "" }, set: { editor = $0 })
                     ) {
                         ForEach(editors, id: \.id) { Text($0.url.deletingPathExtension().lastPathComponent).tag($0.id) }
+                    }
+                }
+                Picker(selection: $language) {
+                    Text("Comme le Mac").tag("")
+                    Divider()
+                    ForEach(Language.all, id: \.0) { Text(verbatim: $0.1).tag($0.0) }
+                } label: {
+                    Text("Langue")
+                }
+                .onChange(of: language) { Stored.language = language }
+                if Stored.nextLanguage(language) != Language.code {
+                    LabeledContent {
+                        Button("Relancer Vigie", action: relaunch)
+                    } label: {
+                        Text("La langue change au prochain lancement.")
+                        Text("Les serveurs continuent.")
                     }
                 }
                 LabeledContent {
@@ -196,6 +213,19 @@ struct GeneralForm: View {
             editors = Stored.installedEditors
             hasSkill = AgentSkill.isInstalled()
         }
+    }
+
+    /// Opens the app again once this one is gone: two would fight over the shortcut.
+    private func relaunch() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [
+            "-c", #"while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; open "$1""#, String(getpid()), Bundle.main.bundlePath
+        ]
+        do {
+            try process.run()
+            NSApp.terminate(nil)
+        } catch { model.configError = error.localizedDescription }
     }
 
     private func installCommand() {

@@ -75,7 +75,7 @@ The [guide](docs/guide.md) covers everything in detail.
 
 ## Install
 
-macOS 14 or later, Apple Silicon or Intel. In English, or in French on a Mac in French.
+macOS 14 or later, Apple Silicon or Intel. In English, French, Spanish or Chinese: the one of your Mac, or the one picked in the settings.
 
 **From a release**: download the DMG from the [releases page](https://github.com/AlexisSoto/vigie/releases) and drag Vigie to Applications.
 

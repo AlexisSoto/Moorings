@@ -470,3 +470,10 @@
 "%@ %@ : %@" = "%@ %@: %@";
 "+ %@ : %@" = "+ %@: %@";
 "%@ $" = "$%@";
+
+/* Language setting */
+"Comme le Mac" = "Same as the Mac";
+"Langue" = "Language";
+"Relancer Vigie" = "Relaunch Vigie";
+"La langue change au prochain lancement." = "The language changes at the next launch.";
+"Les serveurs continuent." = "Servers keep running.";

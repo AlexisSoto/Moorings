@@ -43,6 +43,28 @@ enum Stored {
     static let notifiesAgentsKey = "notifiesAgents"
     static var notifiesAgents: Bool { UserDefaults.standard.object(forKey: notifiesAgentsKey) as? Bool ?? true }
 
+    /// The language picked for the app, empty to follow the Mac. Kept where the system settings keep it too.
+    static var language: String {
+        get {
+            let own = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }
+            return (own?["AppleLanguages"] as? [String]).map(Language.resolved) ?? ""
+        }
+        set {
+            if newValue.isEmpty {
+                UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+            } else {
+                UserDefaults.standard.set([newValue], forKey: "AppleLanguages")
+            }
+        }
+    }
+
+    /// The language of the next launch.
+    static func nextLanguage(_ picked: String) -> String {
+        let system = CFPreferencesCopyValue(
+            "AppleLanguages" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String]
+        return Language.resolved(picked.isEmpty ? system ?? [] : [picked])
+    }
+
     static let editorKey = "editor"
     /// Nil when no editor we know of is installed.
     static var editor: URL? { editor(UserDefaults.standard.string(forKey: editorKey), among: installedEditors)?.url }

@@ -18,4 +18,4 @@ First public version.
 - Activity per branch: time and cost of agents, state of PRs and MRs, cleanup of finished worktrees.
 - Claude and ChatGPT quotas in the menu and the menu bar.
 - `vigie` command, and a skill that teaches agents to use it.
-- English and French, Apple Silicon and Intel.
+- English, French, Spanish and Chinese, picked in the settings or from the Mac. Apple Silicon and Intel.

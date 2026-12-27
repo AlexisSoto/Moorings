@@ -26,7 +26,11 @@ build=(-c release --product Vigie)
 [[ "$mode" == dmg ]] && texts="$PWD/.build/texts/universal" || texts="$PWD/.build/texts/native"
 mkdir -p "$texts"
 xcrun swift build $build -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$texts"
-xcrun python3 scripts/check-strings.py "$texts" Resources/en.lproj/Localizable.strings
+# French is the language of the code.
+for strings in Resources/*.lproj/Localizable.strings(N); do
+  [[ "$strings" != Resources/fr.lproj/* ]] || continue
+  xcrun python3 scripts/check-strings.py "$texts" "$strings"
+done
 app=dist/Vigie.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

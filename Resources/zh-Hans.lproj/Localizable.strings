@@ -1,0 +1,479 @@
+/* French is written in the code. build.sh fails when a text is missing here. */
+
+/* ActivityPage */
+"Lecture de l'historique des agents…" = "正在读取 agent 历史记录…";
+"Retour" = "返回";
+"coût API · travail des agents" = "API 费用 · agent 工作时间";
+"Sans worktree" = "无 worktree";
+"Voir les %lld autres" = "再显示 %lld 项";
+"Les PR et MR sont lues avec gh et glab, avec les comptes auxquels ils sont connectés." = "PR 和 MR 通过 gh 和 glab 读取，使用它们已登录的账户。";
+"Copié" = "已拷贝";
+"Copier pour un agent (%lld)" = "拷贝给 agent（%lld）";
+"Une consigne à coller dans un agent : la liste des worktrees, leur état, et l'interdiction de perdre quoi que ce soit." = "粘贴给 agent 的指令：worktree 列表及其状态，并要求不得丢失任何内容。";
+"Supprimer les %lld terminés…" = "删除 %lld 个已完成的…";
+"Supprimer le terminé…" = "删除已完成的那个…";
+"terminé" = "已完成";
+"aucun agent" = "无 agent";
+"et %@ avant" = "此前还有 %@";
+"Supprimer le worktree…" = "删除 worktree…";
+"Copier pour un agent" = "拷贝给 agent";
+"Rien à perdre dans le dossier" = "文件夹中没有会丢失的内容";
+"1 commit sur aucun dépôt distant, dans la branche" = "分支中有 1 个提交不在任何远程仓库";
+"%lld commits sur aucun dépôt distant, dans la branche" = "分支中有 %lld 个提交不在任何远程仓库";
+"Pas encore fusionnée" = "尚未合并";
+"commencée %@" = "开始于 %@";
+"Session sans titre" = "未命名会话";
+"vers %@" = "合并到 %@";
+"t'attend" = "正在等你";
+"attend ta permission" = "等待你授权";
+"attend ta réponse" = "等待你回复";
+"Prix inconnu pour une partie des modèles" = "部分模型价格未知";
+"%@ au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement%@\n%@ tokens : %@ lus, %@ écrits\nPlus %@ relus depuis le cache, environ dix fois moins chers\nTemps de travail des agents : %@, pauses de plus de 10 min exclues" = "按 API 公开价格计为 %@：仅供衡量，订阅用户的账单并非此金额%@\n%@ 个 token：读取 %@，写入 %@\n另有 %@ 个从缓存重新读取，价格约为十分之一\nagent 工作时间：%@，不含超过 10 分钟的停顿";
+
+/* AgentSkill */
+"Ni Claude Code ni Codex sur ce Mac." = "这台 Mac 上没有 Claude Code，也没有 Codex。";
+"%@ existe déjà et ne vient pas de Vigie : skill non installée." = "%@ 已存在且并非来自 Vigie：未安装 skill。";
+
+/* AppModel */
+"Arrêter le conteneur %@ ? Ses données sont conservées. Vigie ne sait pas le relancer : docker compose up, depuis %@." = "要停止容器 %@ 吗？其数据会保留。Vigie 无法重新启动它：请在 %@ 中运行 docker compose up。";
+"Son %@ propose cette commande. Lis-la avant d'accepter : elle est lancée à la racine de chaque worktree." = "它的 %@ 建议使用此命令。接受前请先阅读：该命令会在每个 worktree 的根目录运行。";
+"Config illisible : %@" = "无法读取配置：%@";
+"« %@ » a fini" = "“%@”已完成";
+"« %@ » attend ta permission" = "“%@”等待你授权";
+"« %@ » attend ta réponse" = "“%@”等待你回复";
+"a travaillé %@" = "工作了 %@";
+"Arrêté avec le code %d" = "已停止，退出代码 %d";
+"création…" = "正在创建…";
+"Basculer" = "切换";
+"préparation…" = "正在准备…";
+"installation…" = "正在安装…";
+"arrêt…" = "正在停止…";
+"Redémarrer" = "重新启动";
+"redémarrage…" = "正在重新启动…";
+"Les dépendances de « %@ » ont changé depuis la dernière installation." = "“%@”的依赖项自上次安装后已更改。";
+"Un serveur y tourne : réinstaller peut le perturber." = "其中有服务器正在运行：重新安装可能会影响它。";
+"Réinstaller et lancer" = "重新安装并启动";
+"Lancer sans" = "直接启动";
+"Le serveur de « %@ » a été lancé par un agent Claude encore actif. L'arrêter peut interrompre ses tests." = "“%@”的服务器由一个仍在活动的 Claude agent 启动。停止它可能会中断其测试。";
+"Arrêter" = "停止";
+"Supprimer le worktree %@ ? Sa branche et ses commits sont conservés." = "要删除 worktree %@ 吗？其分支和提交会保留。";
+"Supprimer les worktrees %@ ? Leurs branches et leurs commits sont conservés." = "要删除这些 worktree（%@）吗？其分支和提交会保留。";
+"Les fichiers ignorés par git (dépendances, builds, logs) sont effacés." = "被 git 忽略的文件（依赖项、构建产物、日志）会被抹掉。";
+"Supprimer" = "删除";
+"suppression…" = "正在删除…";
+"Suivre" = "关注";
+"Dossier du projet (ses worktrees sont trouvés automatiquement)" = "项目文件夹（会自动查找其 worktree）";
+"Comment lancer « %@ » ?" = "如何启动“%@”？";
+"Rien dans le dépôt ne le dit. La commande est lancée à la racine de chaque worktree ; elle se change dans les réglages." = "仓库中没有相关说明。该命令会在每个 worktree 的根目录运行，可在设置中修改。";
+"Annuler" = "取消";
+"Ouverture au login : %@" = "登录时打开：%@";
+
+/* CLI */
+"conteneur" = "容器";
+"%@, dans le dépôt, propose ces réglages. Pour les accepter : vigie follow <dossier> --shared" = "仓库中的 %@ 建议使用这些设置。如需接受：vigie follow <文件夹> --shared";
+"vigie list [--json]\nvigie start [projet][:app] [worktree] [--install] [--force]\nvigie restart [projet][:app] [worktree] [--force]\nvigie stop [projet][:app] [worktree]\nvigie open [projet][:app] [worktree]\nvigie logs [projet][:app] [worktree] [-f] [-n lignes]\nvigie new [projet][:app] <branche> [--from base] [--start]\nvigie activity [projet] [worktree] [--days jours] [--json]\nvigie discover\nvigie follow [dossier] [--command commande] [--shared]\nvigie unfollow [projet]\n\nSans projet : celui du dossier courant, et son worktree.\nactivity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de\nl'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.\nstart ne relance pas un serveur déjà lancé : il affiche son adresse.\nnew crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.\nfollow déduit la commande du dépôt ; --command la donne, ou la remplace.\n--shared   accepte les réglages que le dépôt propose dans .vigie.json ; sans elle, follow les affiche\n--from     d'où part la nouvelle branche ; sinon develop, main ou master\n--start    lance aussi le serveur\n--install  réinstalle les dépendances d'abord\n--force    remplace aussi le serveur d'un agent encore actif" = "vigie list [--json]\nvigie start [项目][:app] [worktree] [--install] [--force]\nvigie restart [项目][:app] [worktree] [--force]\nvigie stop [项目][:app] [worktree]\nvigie open [项目][:app] [worktree]\nvigie logs [项目][:app] [worktree] [-f] [-n 行数]\nvigie new [项目][:app] <分支> [--from base] [--start]\nvigie activity [项目] [worktree] [--days 天数] [--json]\nvigie discover\nvigie follow [文件夹] [--command 命令] [--shared]\nvigie unfollow [项目]\n\n不指定项目：使用当前文件夹所属的项目及其 worktree。\nactivity 不指定项目：显示全部。按功能列出 agent 所做的工作（会话、时间、token、按 API 价格计算的\n费用）、PR 和 MR 及其 CI、待清理的 worktree、运行中的 agent。--days 7：仅最近 7 天。\nstart 不会重新启动已在运行的服务器，只显示其地址。\nnew 在新分支或现有分支上创建 worktree，附带共享文件，并显示其文件夹。\nfollow 从仓库推断命令；--command 用于指定或替换命令。\n--shared   接受仓库在 .vigie.json 中建议的设置；不带此选项时，follow 只显示这些设置\n--from     新分支的起点；默认为 develop、main 或 master\n--start    同时启动服务器\n--install  先重新安装依赖项\n--force    同时替换仍在活动的 agent 的服务器";
+"-n attend un nombre de lignes" = "-n 需要指定行数";
+"--days attend un nombre de jours" = "--days 需要指定天数";
+"--from attend une branche" = "--from 需要指定分支";
+"--command attend une commande" = "--command 需要指定命令";
+"Option inconnue : %@" = "未知选项：%@";
+"Commande inconnue : %@" = "未知命令：%@";
+"Donne la commande : vigie follow <dossier> --command \"…\"" = "请指定命令：vigie follow <文件夹> --command \"…\"";
+"worktree supprimé" = "已删除的 worktree";
+"rattaché" = "已附加";
+"autre" = "其他";
+"Aucun projet suivi dans ce dossier. « vigie follow » pour le suivre, ou choisis : %@" = "此文件夹中没有已关注的项目。运行“vigie follow”进行关注，或从中选择：%@";
+"Projet inconnu. Disponibles : %@" = "未知项目。可用项目：%@";
+"Worktree inconnu. Disponibles : %@" = "未知 worktree。可用：%@";
+"App inconnue. Disponibles : %@" = "未知 app。可用：%@";
+"%@ déjà lancé" = "%@ 已在运行";
+"pid %@ laissé : lancé par un agent encore actif (--force pour le remplacer)" = "保留 pid %@：由仍在活动的 agent 启动（使用 --force 替换）";
+"pid %@ laissé : lancé par un agent encore actif" = "保留 pid %@：由仍在活动的 agent 启动";
+"pid %@ arrêté" = "已停止 pid %@";
+"Aucun serveur lancé. « vigie start » d'abord." = "没有正在运行的服务器。请先运行“vigie start”。";
+"--command et --shared décident de ce qui peut être lancé : à taper soi-même dans un terminal." = "--command 和 --shared 决定哪些内容可以运行：请你自己在终端中输入。";
+"Aucun log : Vigie n'a pas lancé ce serveur." = "没有日志：此服务器并非由 Vigie 启动。";
+"vigie new [projet][:app] <branche> [--from base] [--start]" = "vigie new [项目][:app] <分支> [--from base] [--start]";
+"(dans %@)" = "（位于 %@）";
+"démarrage" = "正在启动";
+"depuis %@" = "已持续 %@";
+"Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)" = "依赖项自上次安装后已更改（使用 --install 重新安装）";
+"Le port est tenu par le serveur d'un agent encore actif (pid %@). --force pour le remplacer." = "端口被一个仍在活动的 agent 的服务器占用（pid %@）。使用 --force 替换。";
+
+/* Cleaner */
+"Un agent y travaille" = "有 agent 正在其中工作";
+"Un serveur y tourne" = "有服务器正在其中运行";
+"Verrouillé (git worktree lock)" = "已锁定（git worktree lock）";
+"Une opération git y est en cours (rebase, merge…)" = "其中有 git 操作正在进行（rebase、merge…）";
+"Non commité : %@" = "未提交：%@";
+"Modifications masquées à git : %@" = "对 git 隐藏的更改：%@";
+"Ignoré par git, sans copie identique dans le checkout principal : %@" = "被 git 忽略且主 checkout 中没有相同副本：%@";
+"Ses commits ne sont dans aucune branche" = "其提交不在任何分支中";
+"Son état git est illisible" = "无法读取其 git 状态";
+"%@ et %lld de plus" = "%@ 和另外 %lld 项";
+"git n'a pas supprimé « %@ »." = "git 未删除“%@”。";
+"« %@ » conservé." = "已保留“%@”。";
+"Nettoie ces worktrees du projet %@ sans perdre aucune donnée. Checkout principal : `%@`.\n\n%@\n\nCes informations ont pu changer. Pour chaque worktree, un par un :\n\n1. Revérifie son état : `git status --porcelain --untracked-files=all`, `git ls-files --others --ignored --exclude-standard --directory`, `git log --oneline HEAD --not --remotes`, et qu'aucun agent ni serveur n'y tourne. Si l'un y tourne, passe au suivant.\n2. S'il reste des modifications non commitées, des fichiers ignorés utiles (`.env`, notes, données) ou des commits hors de toute branche, montre-les-moi et demande-moi quoi en faire. Ne commite, ne déplace et ne jette rien sans mon accord.\n3. Quand il n'y a plus rien à perdre, supprime-le depuis le checkout principal avec `git worktree remove <chemin>`.\n\nInterdits : `--force`, `rm -rf`, `git clean`, `git reset --hard`, `git checkout -- .`, `git stash drop`, `git branch -D`, et tout push.\nGarde les branches. À la fin, résume ce qui a été supprimé, ce qui a été conservé et pourquoi, et liste les branches fusionnées que je pourrais supprimer avec `git branch -d`." = "清理项目 %@ 的这些 worktree，不得丢失任何数据。主 checkout：`%@`。\n\n%@\n\n这些信息可能已经发生变化。请逐个处理每个 worktree：\n\n1. 重新检查其状态：`git status --porcelain --untracked-files=all`、`git ls-files --others --ignored --exclude-standard --directory`、`git log --oneline HEAD --not --remotes`，并确认其中没有 agent 或服务器在运行。如果有，请跳到下一个。\n2. 如果仍有未提交的更改、有用的被忽略文件（`.env`、笔记、数据）或不属于任何分支的提交，请展示给我并询问我如何处理。未经我同意，不得提交、移动或丢弃任何内容。\n3. 当不再有任何会丢失的内容时，在主 checkout 中使用 `git worktree remove <路径>` 删除它。\n\n禁止：`--force`、`rm -rf`、`git clean`、`git reset --hard`、`git checkout -- .`、`git stash drop`、`git branch -D` 以及任何 push。\n保留分支。最后，总结删除了什么、保留了什么及原因，并列出我可以用 `git branch -d` 删除的已合并分支。";
+"fusionnée dans %@" = "已合并到 %@";
+"branche distante supprimée, sans doute fusionnée : à vérifier" = "远程分支已删除，可能已合并：请核实";
+"pas fusionnée" = "未合并";
+"branche `%@` : %@" = "分支 `%@`：%@";
+"ouverte" = "打开";
+"en brouillon" = "草稿";
+"fermée sans fusion" = "已关闭但未合并";
+"1 commit absent de tout dépôt distant" = "1 个提交不在任何远程仓库";
+"%lld commits absents de tout dépôt distant" = "%lld 个提交不在任何远程仓库";
+"rien à perdre d'après Vigie" = "Vigie 判断没有会丢失的内容";
+"à régler : %@" = "待处理：%@";
+
+/* Config */
+"Pas de %@ dans %@." = "%2$@ 中没有 %1$@。";
+"Rien dans « %@ » ne dit comment le lancer." = "“%@”中没有说明如何启动它。";
+"« %@ » est déjà suivi, lancé dans %@. Pour lancer %@ à la place, change le sous-dossier dans ses réglages." = "“%@”已被关注，在 %@ 中启动。如要改为启动 %@，请在其设置中更改子文件夹。";
+"« %@ » n'est pas un dossier lisible." = "“%@”不是可读取的文件夹。";
+
+/* Creator */
+"La branche « %@ » est déjà dans %@." = "分支“%@”已在 %@ 中。";
+"La branche « %@ » existe déjà : elle ne peut pas partir de %@." = "分支“%@”已存在：无法从 %@ 创建。";
+"La branche « %@ » est retenue par un worktree dont le dossier n'existe plus : « git worktree prune » la libère." = "分支“%@”被一个文件夹已不存在的 worktree 占用：运行“git worktree prune”可释放它。";
+"Le worktree est créé, mais git signale une erreur, d'un hook sans doute." = "worktree 已创建，但 git 报告了错误，可能来自某个 hook。";
+"git n'a pas créé le worktree." = "git 未创建 worktree。";
+"Le dossier %@ existe déjà." = "文件夹 %@ 已存在。";
+"« %@ » n'est pas un nom de branche valide." = "“%@”不是有效的分支名称。";
+"« %@ » n'existe pas dans ce dépôt." = "此仓库中不存在“%@”。";
+
+/* Docker */
+"Docker n'a pas arrêté « %@ »." = "Docker 未停止“%@”。";
+
+/* Forge */
+"accès refusé à %@" = "访问 %@ 被拒绝";
+"%@ n'a pas répondu" = "%@ 没有响应";
+"projet introuvable avec ce compte glab" = "使用此 glab 账户找不到项目";
+"compte gh %@ déconnecté" = "gh 账户 %@ 已退出登录";
+"aucun compte gh n'y a accès" = "没有任何 gh 账户可以访问";
+"%@ n'est pas installé" = "%@ 未安装";
+"dépôt introuvable avec ce compte gh" = "使用此 gh 账户找不到仓库";
+
+/* Format */
+"%lld j %lld h" = "%lld天%lld小时";
+"%lld j" = "%lld天";
+"%lld h %@" = "%lld小时%@分";
+"à l'instant" = "刚刚";
+"il y a %@" = "%@前";
+"%lld h" = "%lld小时";
+"%@ M" = "%@M";
+"%@ k" = "%@k";
+"à %@" = "于 %@";
+"%@ à %@" = "%@ %@";
+"Limite atteinte" = "已达上限";
+"Pas encore entamée" = "尚未开始使用";
+"À ce rythme, limite atteinte %@" = "按此速度，%@达到上限";
+"À ce rythme, %@ à la remise à zéro" = "按此速度，重置时将达 %@";
+"Trop tôt pour estimer le rythme" = "时间尚短，无法估算速度";
+"session" = "会话";
+"semaine" = "周";
+"1 agent a fini" = "1 个 agent 已完成";
+"1 agent t'attend" = "1 个 agent 正在等你";
+"%lld agents t'attendent" = "%lld 个 agent 正在等你";
+"%lld agents ont fini" = "%lld 个 agent 已完成";
+"approuvée" = "已批准";
+"fusionnée" = "已合并";
+"fermée" = "已关闭";
+"conflits" = "有冲突";
+"CI échouée" = "CI 失败";
+"CI en cours" = "CI 运行中";
+"CI ok" = "CI 通过";
+"%lld %@ ouvertes" = "%lld 个打开的 %@";
+"%lld %@ closes" = "%lld 个已关闭的 %@";
+"%lld session" = "%lld 个会话";
+"%lld sessions" = "%lld 个会话";
+"Fusionnée dans %@" = "已合并到 %@";
+"Branche distante supprimée" = "远程分支已删除";
+"%@ Go" = "%@ GB";
+"%lld Mo" = "%lld MB";
+"checkout principal" = "主 checkout";
+"1 modif" = "1 处更改";
+"%lld modifs" = "%lld 处更改";
+"agent actif" = "agent 活动中";
+"agent terminé" = "agent 已结束";
+
+/* Git */
+"HEAD détachée" = "分离 HEAD";
+
+/* Launcher */
+"Arrêté (code %d)." = "已停止（代码 %d）。";
+"Port %@ déjà pris par « %@ » (%@, pid %@)." = "端口 %@ 已被“%@”占用（%@，pid %@）。";
+"Le dossier « %@ » n'existe pas dans %@." = "文件夹“%@”在 %@ 中不存在。";
+"« %@ » a échoué (code %d)." = "“%@”失败（代码 %d）。";
+"Le serveur (pid %@) refuse de s'arrêter." = "服务器（pid %@）无法停止。";
+"Lancement impossible : %@" = "无法启动：%@";
+"« %@ » manque dans %@ et n'y est pas ignoré par git : lien non créé pour qu'un agent ne le commite pas. Mets la branche à jour ou ajoute-le à .git/info/exclude." = "%2$@ 中缺少“%1$@”，且 git 在那里未忽略它：为避免 agent 将其提交，未创建链接。请更新分支，或将它添加到 .git/info/exclude。";
+
+/* MenuView */
+"Ouvrir :%@" = "打开 :%@";
+"%@, dans le dépôt, propose ces réglages. Une commande acceptée pourra être lancée sur ce Mac." = "仓库中的 %@ 建议使用这些设置。接受的命令将可以在这台 Mac 上运行。";
+"Ignorer" = "忽略";
+"Utiliser" = "使用";
+"1 serveur tournait avant le redémarrage du Mac" = "Mac 重新启动前有 1 个服务器在运行";
+"%lld serveurs tournaient avant le redémarrage du Mac" = "Mac 重新启动前有 %lld 个服务器在运行";
+"1 serveur laissé par un agent terminé" = "已结束的 agent 遗留了 1 个服务器";
+"%lld serveurs laissés par des agents terminés" = "已结束的 agent 遗留了 %lld 个服务器";
+"Ignorer" = "忽略";
+"Relancer" = "重新启动";
+"Tout arrêter" = "全部停止";
+"Rien ne correspond à « %@ »" = "没有与“%@”匹配的内容";
+"Lancer ou ouvrir un serveur" = "启动或打开服务器";
+"Suivre un projet" = "关注项目";
+"Réglages" = "设置";
+"Réglages…" = "设置…";
+"Quitter (les serveurs continuent)" = "退出（服务器继续运行）";
+"Aucun projet suivi" = "没有关注的项目";
+"Suivre un projet…" = "关注项目…";
+"Rechercher un projet à suivre" = "搜索要关注的项目";
+"Aucun projet trouvé" = "未找到项目";
+"Projets de %@" = "%@ 中的项目";
+"Choisir un dossier…" = "选取文件夹…";
+"Ne plus suivre" = "取消关注";
+"Temps et coût des agents par feature, PR et MR, worktrees à supprimer" = "按功能统计 agent 时间和费用、PR 和 MR、待删除的 worktree";
+"Sur une nouvelle branche ou une existante, avec les fichiers partagés" = "基于新分支或现有分支，附带共享文件";
+"replier" = "折叠";
+"déplier" = "展开";
+"Un seul worktree à la fois, port %@" = "一次仅一个 worktree，端口 %@";
+"Activité et nettoyage" = "活动与清理";
+"Ouvrir dans l'éditeur" = "在编辑器中打开";
+"Nouveau worktree…" = "新建 worktree…";
+"Réglages du projet…" = "项目设置…";
+"Monter" = "上移";
+"Descendre" = "下移";
+"Nouveau worktree" = "新建 worktree";
+"1 terminé" = "1 个已完成";
+"%lld terminés" = "%lld 个已完成";
+"Lancer" = "启动";
+"Lancer aussi" = "同时启动";
+"Choisir quoi lancer" = "选取要启动的内容";
+"tout le projet" = "整个项目";
+"%@\nBranche %@" = "%@\n分支 %@";
+"Tout le projet" = "整个项目";
+"Activité" = "活动";
+"Ouvrir la %@" = "打开 %@";
+"Afficher dans le Finder" = "在访达中显示";
+"Copier le chemin" = "拷贝路径";
+"Voir les logs" = "显示日志";
+"Voir les logs du lancement précédent" = "显示上次运行的日志";
+"démarre…" = "正在启动…";
+"Lancé le %@, pid %@" = "启动时间：%@，pid %@";
+"Masquer les logs" = "隐藏日志";
+"Logs" = "日志";
+"Éditeur" = "编辑器";
+"Ouvrir le worktree dans l'éditeur" = "在编辑器中打开 worktree";
+"Autres serveurs" = "其他服务器";
+"Suivre ce projet, ou le rattacher à un autre" = "关注此项目，或将其附加到其他项目";
+"Suivre ou rattacher" = "关注或附加";
+"Suivre ce projet" = "关注此项目";
+"Rattacher à" = "附加到";
+"lancé" = "运行中";
+"démarre" = "启动中";
+"arrêté" = "已停止";
+"en échec" = "失败";
+"Ouvrir dans le navigateur. Clic droit pour copier l'adresse." = "在浏览器中打开。右键点按可拷贝地址。";
+"Injoignable depuis un téléphone : n'écoute que sur localhost" = "手机无法访问：仅监听 localhost";
+"Copier %@" = "拷贝 %@";
+"Copier %@ (même Wi-Fi)" = "拷贝 %@（同一 Wi-Fi）";
+"Mémoire du serveur et de ses processus. Processeur : %@ d'un cœur." = "服务器及其进程占用的内存。CPU：单核的 %@。";
+"Aucun log pour l'instant" = "暂无日志";
+"Tout voir" = "显示全部";
+"Copier" = "拷贝";
+"Ouvrir" = "打开";
+"en cours…" = "进行中…";
+"Masquer" = "隐藏";
+"Aller à la conversation" = "前往对话";
+
+/* NewWorktreePage */
+"« %@ » a déjà un worktree" = "“%@”已有 worktree";
+"Nouvelle branche de %@, ou une existante" = "基于 %@ 新建分支，或选用现有分支";
+"à partir de %@" = "基于 %@";
+"Tape le nom d'une branche" = "输入分支名称";
+"Basculer le serveur" = "切换服务器";
+"Lancer le serveur" = "启动服务器";
+"Arrête celui qui tient le port" = "停止占用该端口的服务器";
+"Créer « %@ »" = "创建“%@”";
+
+/* Notifier */
+"Y aller" = "前往";
+"%@ est prêt" = "%@ 已就绪";
+"%@ sur %@" = "%@ 位于 %@";
+"%@ a planté" = "%@ 已崩溃";
+
+/* ProjectDraft */
+"Le nom est obligatoire." = "名称为必填项。";
+"Un dossier du dépôt, par exemple apps/web." = "仓库中的文件夹，例如 apps/web。";
+"La commande est obligatoire." = "命令为必填项。";
+"Un port entre 1 et 65535." = "端口需在 1 到 65535 之间。";
+"{port} demande un port fixe." = "{port} 需要固定端口。";
+"Des ports séparés par des virgules, par exemple 3000, 5173." = "用逗号分隔的端口，例如 3000, 5173。";
+"Une adresse complète, par exemple https://app.localhost:{port}." = "完整地址，例如 https://app.localhost:{port}。";
+
+/* Quota */
+"Claude Code n'a pas donné de limites : abonnement non connecté, ou trop de demandes" = "Claude Code 未提供限额：订阅未登录，或请求过多";
+"Claude Code a refusé de répondre" = "Claude Code 拒绝响应";
+"Claude Code n'a pas répondu" = "Claude Code 没有响应";
+"Claude Code n'est pas installé" = "未安装 Claude Code";
+"Codex n'a pas donné de limites : abonnement ChatGPT non connecté" = "Codex 未提供限额：ChatGPT 订阅未登录";
+"Codex n'a pas répondu" = "Codex 没有响应";
+"Codex n'est pas installé" = "未安装 Codex";
+
+/* QuotaView */
+"Session" = "会话";
+"Semaine" = "周";
+"lecture…" = "正在读取…";
+"Trait : consommation d'un rythme régulier · lu %@" = "刻度线：匀速使用的消耗量 · 读取于 %@";
+"Semaine, %@" = "周，%@";
+"Remise à zéro %@, dans %@" = "%@重置，还有 %@";
+"pour %@ du temps" = "时间已过 %@";
+
+/* Report */
+"agent en attente" = "agent 等待中";
+"Agents ouverts" = "打开的 agent";
+"travaille" = "工作中";
+
+/* SettingsView */
+"Créer" = "创建";
+"Remplacer" = "替换";
+"Réglages communs" = "共享设置";
+"Un fichier du dépôt, à commiter : Vigie propose ces réglages à qui suit le projet, sans rien lancer avant son accord." = "仓库中需提交的文件：Vigie 会向关注该项目的人建议这些设置，在对方同意前不会运行任何内容。";
+"Remplacer %@…" = "替换 %@…";
+"Créer %@…" = "创建 %@…";
+"Remplacer %@ ?" = "要替换 %@ 吗？";
+"Créer %@ ?" = "要创建 %@ 吗？";
+"Il est écrit dans %@, avec les commandes, les ports, l'adresse et les noms des fichiers partagés de ce projet. Relis-le avant de le commiter : il sera visible de tous ceux qui ont accès au dépôt." = "该文件写入 %@，包含此项目的命令、端口、地址和共享文件名称。提交前请先检查：所有能访问仓库的人都能看到它。";
+"Général" = "通用";
+"Projets" = "项目";
+"Plus suivis" = "已取消关注";
+"Suivre à nouveau %@" = "重新关注 %@";
+"Ajouter un projet…" = "添加项目…";
+"Garde un œil sur tes serveurs de dev. Version %@" = "帮你盯着开发服务器。版本 %@";
+"Ouvrir au démarrage du Mac" = "Mac 启动时打开";
+"Notifications des serveurs" = "服务器通知";
+"Serveur prêt ou planté, quand le menu est fermé." = "菜单关闭时，通知服务器就绪或崩溃。";
+"Notifications des agents" = "agent 通知";
+"Agent qui a fini après 30 s de travail ou plus, ou qui attend ta permission ou ta réponse." = "agent 工作 30 秒以上后完成，或正在等待你授权或回复。";
+"Raccourci clavier" = "键盘快捷键";
+"Déjà pris par une autre app." = "已被其他 app 占用。";
+"Ouvre le menu : tape un nom, puis ↩ pour lancer ou ouvrir." = "打开菜单：输入名称，然后按 ↩ 启动或打开。";
+"Claude dans le menu" = "在菜单中显示 Claude";
+"ChatGPT dans le menu" = "在菜单中显示 ChatGPT";
+"Dans la barre de menus" = "在菜单栏中";
+"Chaque abonnement compte pour moitié. Session, ou semaine si elle est plus proche de sa limite." = "每个订阅各占一半。显示会话用量；若周用量更接近上限，则显示周用量。";
+"Session, ou semaine si elle est plus proche de sa limite." = "显示会话用量；若周用量更接近上限，则显示周用量。";
+"Quotas d'abonnement" = "订阅配额";
+"Lus avec les commandes claude et codex, avec le compte auquel elles sont connectées. Ne consomme pas de quota." = "通过 claude 和 codex 命令读取，使用它们已登录的账户。不消耗配额。";
+"Ajouter un dossier…" = "添加文件夹…";
+"Retirer %@" = "移除 %@";
+"Ajouter" = "添加";
+"Dossiers de projets" = "项目文件夹";
+"Les projets à suivre et les « Autres serveurs » sont cherchés ici." = "在此查找可关注的项目和“其他服务器”。";
+"Installée" = "已安装";
+"Installer" = "安装";
+"Skill pour les agents" = "agent 的 skill";
+"Claude Code et Codex passent par la commande vigie au lieu de lancer un second serveur." = "Claude Code 和 Codex 会使用 vigie 命令，而不是另外启动一个服务器。";
+"Commande terminal" = "终端命令";
+"vigie list, start, stop, logs… dans ~/.local/bin" = "~/.local/bin 中的 vigie list、start、stop、logs…";
+"Fichier de config" = "配置文件";
+"Nom" = "名称";
+"Dossier" = "文件夹";
+"Sous-dossier" = "子文件夹";
+"racine du dépôt" = "仓库根目录";
+"Commande" = "命令";
+"Installation" = "安装";
+"Lancée une fois par worktree, puis proposée si le lockfile a changé." = "每个 worktree 运行一次，之后在 lockfile 变更时建议运行。";
+"aucune" = "无";
+"Lancement" = "启动";
+"Port" = "端口";
+"Ports habituels" = "常用端口";
+"aucun" = "无";
+"Pour un projet à plusieurs serveurs. Lancer un worktree reprend ces ports à l'autre." = "适用于含多个服务器的项目。启动某个 worktree 时会从另一个 worktree 收回这些端口。";
+"Adresse" = "地址";
+"{port} est remplacé par le port du serveur, {worktree} par le nom du dossier du worktree." = "{port} 替换为服务器端口，{worktree} 替换为 worktree 的文件夹名称。";
+"Worktrees" = "Worktree";
+"En parallèle" = "并行";
+"Un seul à la fois" = "一次一个";
+"En parallèle, un port fixe chacun" = "并行，各用固定端口";
+"Le projet choisit ses ports." = "由项目自行选择端口。";
+"En lancer un autre bascule sur le même port." = "启动另一个时会在同一端口上切换。";
+"Le checkout principal garde ce port. Chaque autre worktree reçoit le sien dans la variable PORT, ou à la place de {port} dans la commande." = "主 checkout 保留此端口。其他每个 worktree 通过 PORT 变量或命令中的 {port} 获得自己的端口。";
+"Autres commandes" = "其他命令";
+"Un worker, une base de données… Sans port, elle tourne en arrière-plan." = "worker、数据库等。不设端口时在后台运行。";
+"sans port" = "无端口";
+"Lancer et arrêter avec le projet" = "随项目启动和停止";
+"Ajouter une commande…" = "添加命令…";
+"Un nom sans / ni :, par exemple worker." = "名称不能包含 / 或 :，例如 worker。";
+"Ce nom est déjà pris." = "此名称已被使用。";
+"Ports et adresse" = "端口和地址";
+"Ajouter un fichier…" = "添加文件…";
+"Absent du checkout principal" = "主 checkout 中缺失";
+"Partager" = "共享";
+"Choisis un fichier du projet : %@" = "请选取项目中的文件：%@";
+"Fichiers partagés" = "共享文件";
+"Ignorés par git, liés depuis le checkout principal quand un worktree ne les a pas." = "被 git 忽略的文件；worktree 中缺少时从主 checkout 链接。";
+"Rattacher un dossier…" = "附加文件夹…";
+"Ce dossier n'existe plus" = "此文件夹已不存在";
+"Détacher %@" = "分离 %@";
+"Rattacher" = "附加";
+"Dossiers rattachés" = "附加的文件夹";
+"Autres dépôts du même produit (un back séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet." = "同一产品的其他仓库（例如独立的后端）：其服务器和 agent 活动会显示在此项目中。";
+"Revenir aux réglages détectés" = "恢复为检测到的设置";
+"Les réglages sont conservés" = "设置会保留";
+
+/* Shortcut */
+"Supprimer le raccourci" = "删除快捷键";
+"Tape le raccourci…" = "键入快捷键…";
+"Aucun" = "无";
+
+/* SharedSettings */
+"%@ n'est pas un fichier lisible." = "%@ 不是可读取的文件。";
+"%@ n'a pas le format attendu." = "%@ 的格式不符合预期。";
+"un texte est trop long, ou contient des retours à la ligne ou des caractères invisibles." = "某段文本过长，或包含换行符或不可见字符。";
+"« %@ » n'est pas un fichier du dépôt." = "“%@”不是仓库中的文件。";
+"une commande n'a pas de nom." = "有一个命令没有名称。";
+"Commande « %@ »" = "命令“%@”";
+"avec le projet" = "随项目";
+"Un port par worktree" = "每个 worktree 一个端口";
+"oui" = "是";
+"non" = "否";
+"port %@" = "端口 %@";
+
+/* Stored */
+"Moyenne des deux" = "两者平均";
+
+/* TerminalCommand */
+"%@ existe déjà et n'est pas un lien : commande non installée." = "%@ 已存在且不是链接：未安装命令。";
+"Glisse d'abord Vigie dans le dossier Applications, puis rouvre l'app depuis là." = "请先将 Vigie 拖到“应用程序”文件夹，再从那里重新打开。";
+
+/* VigieApp */
+"Masquer %@" = "隐藏 %@";
+"Édition" = "编辑";
+"Annuler la modification" = "撤销";
+"Rétablir" = "重做";
+"Couper" = "剪切";
+"Coller" = "粘贴";
+"Tout sélectionner" = "全选";
+"Fenêtre" = "窗口";
+"Fermer" = "关闭";
+"Réglages de %@" = "%@ 设置";
+"%lld serveur lancé" = "%lld 个服务器运行中";
+"%lld serveurs lancés" = "%lld 个服务器运行中";
+", dont %lld hors projets suivis" = "，其中 %lld 个不属于关注的项目";
+
+/* Punctuation only */
+"« %@ »" = "“%@”";
+"%@ : %@" = "%@：%@";
+"%@ %@ : %@" = "%@ %@：%@";
+"+ %@ : %@" = "+ %@：%@";
+"%@ $" = "$%@";
+
+/* Language setting */
+"Comme le Mac" = "跟随系统";
+"Langue" = "语言";
+"Relancer Vigie" = "重新启动 Vigie";
+"La langue change au prochain lancement." = "语言将在下次启动时更改。";
+"Les serveurs continuent." = "服务器会继续运行。";
