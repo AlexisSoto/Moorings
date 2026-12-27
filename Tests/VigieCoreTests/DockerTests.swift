@@ -8,7 +8,8 @@ final class DockerTests: XCTestCase {
             "b2\t0.0.0.0:8000-8002->8000-8002/tcp, 9000/tcp, 0.0.0.0:53->53/udp\tapi\t/p/app",
             "c3\t\tworker\t/p/app",
             "d4\t127.0.0.1:6343->6333/tcp\t\t",
-            "nonsense"
+            "nonsense",
+            "--time=0\t\tforged by a label\t/p/app"
         ].joined(separator: "\n")
         let containers = Docker.parse(list + "\n")
         XCTAssertEqual(containers.map(\.name), ["api", "postgres", "worker"])

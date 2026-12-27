@@ -235,9 +235,24 @@ enum Support {
         (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
+    /// A file of a repository, which may be anything: a committed link to `/dev/zero` would be read for ever, and repositories
+    /// are looked at before the user follows them.
+    static func contents(_ path: String, upTo limit: Int = 1 << 20) -> Data? {
+        // Without waiting for the other end of a pipe.
+        let descriptor = open(path, O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        var status = stat()
+        guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG, status.st_size <= limit else { return nil }
+        guard let data = try? file.read(upToCount: limit) else { return status.st_size == 0 ? Data() : nil }
+        return data
+    }
+
+    static func text(_ path: String) -> String? { contents(path).flatMap { String(data: $0, encoding: .utf8) } }
+
     /// Files people write, comments included.
     static func json(_ path: String) -> [String: Any]? {
-        FileManager.default.contents(atPath: path)
+        contents(path)
             .flatMap { try? JSONSerialization.jsonObject(with: $0, options: .json5Allowed) } as? [String: Any]
     }
 

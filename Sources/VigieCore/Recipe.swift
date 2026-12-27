@@ -78,5 +78,5 @@ struct Recipe {
         { FileManager.default.fileExists(atPath: root + "/" + $0) }
     }
 
-    private static func text(_ path: String) -> String? { try? String(contentsOfFile: path, encoding: .utf8) }
+    private static func text(_ path: String) -> String? { Support.text(path) }
 }

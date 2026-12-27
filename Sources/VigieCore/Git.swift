@@ -44,7 +44,8 @@ public enum Git {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         // By default git checks the files on many threads: several times the processor time, for no gain on a local disk.
-        process.arguments = ["-c", "core.preloadIndex=false", "-C", directory] + args
+        // A bare repository can be committed in a folder of another, with programs to run in its configuration: only a `.git` counts.
+        process.arguments = ["-c", "core.preloadIndex=false", "-c", "safe.bareRepository=explicit", "-C", directory] + args
         process.environment = ProcessInfo.processInfo.environment
             .filter { !$0.key.hasPrefix("GIT_") }
             .merging(environment) { $1 }

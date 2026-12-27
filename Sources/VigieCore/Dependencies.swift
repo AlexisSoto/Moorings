@@ -130,6 +130,6 @@ public enum Dependencies {
     }
 
     private static func hash(_ file: String) -> String? {
-        FileManager.default.contents(atPath: file).map(Support.sha256)
+        Support.contents(file, upTo: 1 << 26).map(Support.sha256)
     }
 }

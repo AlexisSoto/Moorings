@@ -258,7 +258,7 @@ public actor Forge {
             default: node["isDraft"] as? Bool == true ? .draft : .open
             }
             return ChangeRequest(
-                label: "PR #\(node["number"] as? Int ?? 0)", repository: remote.path, title: text(node["title"]), url: text(node["url"]),
+                label: "PR #\(node["number"] as? Int ?? 0)", repository: remote.path, title: text(node["title"]), url: page(node["url"]),
                 state: state, branch: text(node["headRefName"]), base: text(node["baseRefName"]), head: text(node["headRefOid"]),
                 checks: checks.flatMap { ["SUCCESS": .passed, "FAILURE": .failed, "ERROR": .failed][$0] ?? .running },
                 isApproved: node["reviewDecision"] as? String == "APPROVED", hasConflicts: node["mergeable"] as? String == "CONFLICTING",
@@ -276,7 +276,7 @@ public actor Forge {
             default: node["draft"] as? Bool == true ? .draft : .open
             }
             return ChangeRequest(
-                label: "MR !" + text(node["iid"]), repository: remote.path, title: text(node["title"]), url: text(node["webUrl"]),
+                label: "MR !" + text(node["iid"]), repository: remote.path, title: text(node["title"]), url: page(node["webUrl"]),
                 state: state, branch: text(node["sourceBranch"]), base: text(node["targetBranch"]), head: text(node["diffHeadSha"]),
                 checks: checks.flatMap { status in
                     // Neither good nor bad news.
@@ -292,6 +292,11 @@ public actor Forge {
 
     private static func nodes(_ list: Any?) -> [[String: Any]] { (list as? [String: Any])?["nodes"] as? [[String: Any]] ?? [] }
     private static func text(_ value: Any?) -> String { value as? String ?? "" }
+    /// It is opened on a click: another scheme than the web's would start any app.
+    private static func page(_ value: Any?) -> String {
+        let address = text(value)
+        return ["http", "https"].contains(URL(string: address)?.scheme?.lowercased()) ? address : ""
+    }
     private static func date(_ value: Any?) -> Date? { Transcript.date(value).map { Date(timeIntervalSince1970: Double($0)) } }
 }
 

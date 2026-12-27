@@ -53,4 +53,70 @@ final class WorkspacesTests: XCTestCase {
             Target(name: "front", command: "npm run mine", ports: [4001], isCommand: true)
         ])
     }
+
+    // MARK: Repositories nobody has looked at yet
+
+    func testNamesThatWouldLeaveTheirQuotesAreNoApps() throws {
+        try write("package.json", #"{"workspaces":["apps/*"]}"#)
+        try write("pnpm-lock.yaml")
+        let names = ["good": "@x/good", "quote": "x'; touch /tmp/x; '", "slash": #"x\\"#, "line": #"x\ny"#, "escape": #"x\u001b]0;y"#, "dash": "--dir=x"]
+        for (folder, name) in names { try write("apps/\(folder)/package.json", #"{"name":"\#(name)","scripts":{"dev":"vite"}}"#) }
+        try write("apps/it's/package.json", #"{"name":"plain","scripts":{"dev":"vite"}}"#)
+        let project = try XCTUnwrap(Discovery.project(at: folder))
+        XCTAssertEqual(Discovery.targets(of: project).map(\.command), ["pnpm --filter '@x/good' run dev"])
+    }
+
+    func testOnlyFilesOfAReasonableSizeAreRead() throws {
+        try write("package.json", #"{"scripts":{"dev":"vite"}}"#)
+        XCTAssertNotNil(Discovery.project(at: folder))
+        for target in ["/dev/zero", "/dev/tty", folder] {
+            try FileManager.default.removeItem(atPath: folder + "/package.json")
+            try FileManager.default.createSymbolicLink(atPath: folder + "/package.json", withDestinationPath: target)
+            XCTAssertNil(Discovery.project(at: folder), target)
+        }
+        XCTAssertEqual(mkfifo(folder + "/pipe", 0o600), 0)
+        XCTAssertNil(Support.contents(folder + "/pipe"))
+        try write("large", String(repeating: "x", count: 101))
+        XCTAssertNil(Support.contents(folder + "/large", upTo: 100))
+        XCTAssertEqual(Support.contents(folder + "/large", upTo: 101)?.count, 101)
+        try write("empty")
+        XCTAssertEqual(Support.contents(folder + "/empty"), Data())
+    }
+
+    func testPatternsThatNeverEnd() throws {
+        for path in ["a/b/c/d/e/f", "a/b/c/d/x", "a/" + String(repeating: "a", count: 200)] { try write(path + "/package.json", "{}") }
+        let start = Date()
+        let deep = Array(repeating: "**", count: 40).joined(separator: "/")
+        try write("package.json", #"{"workspaces":["\#(deep)/x","!\#(deep)/y","\#(deep)/\#(String(repeating: "*a", count: 40))b"]}"#)
+        XCTAssertEqual(Workspaces.folders(in: folder), ["a/b/c/d/x"])
+
+        let long = String(repeating: "a", count: 40) + "!"
+        XCTAssertFalse(Workspaces.onlyBuilds("dev", among: ["dev": "pnpm run \"/^(a+)+$/\"", long: "tsc"]))
+        XCTAssertTrue(Workspaces.onlyBuilds("dev", among: ["dev": "pnpm run \"/^.*types:.+$/\"", "js-types:a": "tsc", "types:a": "tsc"]))
+        // Each calls the next one many times.
+        let again = { (name: String) in Array(repeating: "npm run " + name, count: 500).joined(separator: ";") }
+        XCTAssertTrue(Workspaces.onlyBuilds("a", among: ["a": again("b"), "b": again("c"), "c": again("d"), "d": "tsc"]))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+    }
+
+    func testALinkDoesNotLeadOutOfTheRepository() throws {
+        let outside = try TestFolder.make()
+        defer { try? FileManager.default.removeItem(atPath: outside) }
+        try TestFolder.write(outside + "/web/package.json", "{}")
+        try FileManager.default.createSymbolicLink(atPath: folder + "/apps", withDestinationPath: outside)
+        try write("package.json", #"{"workspaces":["apps/**"]}"#)
+        XCTAssertEqual(Workspaces.folders(in: folder), [])
+    }
+
+    /// Git runs what the configuration of a repository names, and a bare one is made of plain files that can be committed.
+    func testARepositoryHiddenInAFolderRunsNothing() throws {
+        let hidden = folder + "/docs"
+        TestGit.run(["init", "-q", folder], in: "/")
+        TestGit.run(["init", "-q", "--bare", hidden], in: "/")
+        try write("run.sh", "#!/bin/sh\ntouch '\(folder)/ran'\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder + "/run.sh")
+        try write("docs/config", "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = ..\n\tfsmonitor = \(folder)/run.sh\n")
+        _ = Git.details(Worktree(path: hidden, branch: "main", isMain: true))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder + "/ran"))
+    }
 }

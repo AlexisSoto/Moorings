@@ -25,12 +25,13 @@ final class ForgeTests: XCTestCase {
         let data = try json("""
         {"repository":{"pullRequests":{"nodes":[
         {"number":12,"title":"T","url":"https://u","state":"OPEN","isDraft":false,"isCrossRepository":false,"headRefName":"feat/x","baseRefName":"main","headRefOid":"abc","updatedAt":"2026-12-27T10:00:00Z","mergedAt":null,"reviewDecision":"APPROVED","mergeable":"CONFLICTING","commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"FAILURE"}}}]}},
-        {"number":11,"title":"D","url":"u","state":"OPEN","isDraft":true,"isCrossRepository":false,"headRefName":"feat/y","baseRefName":"main","headRefOid":"abc","updatedAt":"2026-12-27T10:00:00Z","commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}},
+        {"number":11,"title":"D","url":"file:///Applications/Mail.app","state":"OPEN","isDraft":true,"isCrossRepository":false,"headRefName":"feat/y","baseRefName":"main","headRefOid":"abc","updatedAt":"2026-12-27T10:00:00Z","commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}},
         {"number":10,"title":"F","url":"u","state":"OPEN","isCrossRepository":true,"headRefName":"feat/x"}]}}}
         """)
         let found = try Forge.github(data, try XCTUnwrap(remote("https://github.com/o/n")))
         XCTAssertEqual(found.map(\.label), ["PR #12", "PR #11"], "a fork's branch is not ours")
         XCTAssertEqual(found.map(\.state), [.open, .draft])
+        XCTAssertEqual(found.map(\.url), ["https://u", ""], "a click only opens the web")
         XCTAssertEqual(found.map(\.checks), [.failed, nil])
         XCTAssertTrue(found[0].isApproved && found[0].hasConflicts)
         XCTAssertThrowsError(try Forge.github(["repository": NSNull()], try XCTUnwrap(remote("https://github.com/o/n"))))

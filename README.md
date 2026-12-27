@@ -200,6 +200,8 @@ Un dépôt peut dire lui-même comment on y travaille, dans un `.vigie.json` com
 
 Elle s'écrit dans `~/.claude/skills/vigie` et `~/.agents/skills/vigie` (Codex), seulement pour ceux qui sont installés, et ne remplace jamais une skill `vigie` que tu aurais écrite. Pour la retirer, supprimer ces dossiers.
 
+**Autorisations** : n'autorise pas d'avance `vigie *` à un agent. `vigie follow --command "…"` puis `vigie start` lancent n'importe quelle commande, et `--shared` accepte celles du dépôt. Sans risque : `vigie list`, `vigie logs` et `vigie activity`. `vigie start`, `restart` et `stop` ne lancent que ce que tu as déjà accepté, tant que `follow` reste soumis à ton accord.
+
 ## Garanties pour les agents
 
 - Aucun `checkout`, `stash` ou suppression de branche. Deux écritures git, sans `--force` et seulement à ta demande : `git worktree add`, avec la nouvelle branche si elle n'existe pas, et `git worktree remove`, après confirmation. Aucun `fetch`. Lectures avec `GIT_OPTIONAL_LOCKS=0` : pas d'`index.lock` posé pendant un commit d'agent.
@@ -207,6 +209,7 @@ Elle s'écrit dans `~/.claude/skills/vigie` et `~/.agents/skills/vigie` (Codex),
 - Basculer n'arrête que les serveurs du même projet qui tiennent les ports à reprendre. Les autres serveurs d'agents restent en place.
 - Confirmation demandée si le serveur a été lancé par une session Claude encore active.
 - Aucune commande d'un `.vigie.json` n'est lancée avant que tu l'aies acceptée.
+- Chercher des projets ne lance rien de ce qu'ils contiennent. Leurs fichiers sont lus jusqu'à une taille limite, et une app dont le nom contient une apostrophe, une barre oblique inverse ou un caractère invisible n'est pas proposée : ce nom fait partie de la commande.
 - Un lien (`.env`…) n'est jamais créé si git ne l'ignore pas dans ce worktree.
 
 ## Terminal

@@ -182,17 +182,23 @@ public enum Discovery {
             let path = root + "/" + folder
             let name = (folder as NSString).lastPathComponent
             guard let app = Manifest(folder: path), let script = app.scripts["dev"],
-                  !Workspaces.onlyBuilds("dev", among: app.scripts), names.insert(name).inserted else { return nil }
-            let entry = (try? String(contentsOfFile: path + "/src/main.ts", encoding: .utf8)) ?? ""
+                  isPlain(app.name), isPlain(folder), !Workspaces.onlyBuilds("dev", among: app.scripts),
+                  names.insert(name).inserted else { return nil }
+            let entry = Support.text(path + "/src/main.ts") ?? ""
             return Target(
                 name: name, command: manager.run("dev", package: app.name, folder: folder),
                 ports: ports(in: script + "\n" + viteConfig(in: path) + "\n" + entry))
         }
     }
 
+    /// Whether `name`, which the repository chose, stays one word between the quotes of `PackageManager.run`: no shell escapes them alike.
+    static func isPlain(_ name: String) -> Bool {
+        !name.hasPrefix("-") && !name.unicodeScalars.contains { "'\\".unicodeScalars.contains($0) || $0.properties.generalCategory == .control }
+    }
+
     private static func viteConfig(in folder: String) -> String {
         ["vite", "nuxt", "astro"].flatMap { tool in ["ts", "js", "mjs", "mts"].map { "\(folder)/\(tool).config.\($0)" } }
-            .compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+            .compactMap(Support.text)
             .joined(separator: "\n")
     }
 

@@ -423,7 +423,7 @@ enum CLI {
     }
 
     /// Not part of what a script reads.
-    private static func note(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
+    private static func note(_ text: String) { FileHandle.standardError.write(Data((plain(text) + "\n").utf8)) }
 
     private static func stop(_ selection: Selection) async throws {
         for server in selection.servers where selection.target == nil || server.target == selection.target?.name {
@@ -524,6 +524,14 @@ enum CLI {
         try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 }
+
+/// Names of folders, branches and requests, logs: others wrote them, and escape sequences would drive the terminal.
+private func plain(_ text: String) -> String {
+    String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.properties.generalCategory != .control || $0 == "\n" || $0 == "\t" }))
+}
+
+/// Instead of Swift's own, for the whole command line.
+func print(_ text: String) { Swift.print(plain(text)) }
 
 private actor ExitFlag {
     var code: Int32?
