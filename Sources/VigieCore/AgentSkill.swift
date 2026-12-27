@@ -2,22 +2,28 @@ import Foundation
 
 /// Teaches agents to go through `vigie` rather than launch a second server on a port already taken.
 public enum AgentSkill {
-    /// Where the agents used on this Mac look for the user's skills. Codex has no folder of its own for them.
-    private static func files(_ home: URL) -> [URL] {
-        [(".claude", ".claude/skills"), (".codex", ".agents/skills")]
-            .filter { FileManager.default.fileExists(atPath: home.appendingPathComponent($0.0).path) }
-            .map { home.appendingPathComponent($0.1 + "/vigie/SKILL.md") }
+    /// Where the agents look for the user's skills: Claude Code in its own folder, the others in the one they share.
+    private static func files(_ home: URL, _ agents: [CodingAgent]) -> [URL] {
+        Set(agents.map { $0.id == "claude" ? ".claude/skills" : ".agents/skills" }).sorted()
+            .map { home.appendingPathComponent($0 + "/vigie/SKILL.md") }
+    }
+
+    /// Those found on this Mac.
+    public static func installedAgents(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser, root: URL = URL(fileURLWithPath: "/")
+    ) -> [CodingAgent] {
+        CodingAgent.all.filter { $0.isInstalled(home: home, root: root) }
     }
 
     /// Up to date for every agent.
-    public static func isInstalled(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
-        let files = files(home)
+    public static func isInstalled(home: URL = FileManager.default.homeDirectoryForCurrentUser, agents: [CodingAgent]) -> Bool {
+        let files = files(home, agents)
         return !files.isEmpty && files.allSatisfy { (try? String(contentsOf: $0, encoding: .utf8)) == text }
     }
 
-    public static func install(home: URL = FileManager.default.homeDirectoryForCurrentUser) throws {
-        let files = files(home)
-        guard !files.isEmpty else { throw LaunchError(message: tr("Ni Claude Code ni Codex sur ce Mac.")) }
+    public static func install(home: URL = FileManager.default.homeDirectoryForCurrentUser, agents: [CodingAgent]) throws {
+        let files = files(home, agents)
+        guard !files.isEmpty else { throw LaunchError(message: tr("Aucun agent activé sur ce Mac.")) }
         for file in files {
             // One the user wrote, or keeps elsewhere behind a link, is theirs.
             guard let type = try? FileManager.default.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType else { continue }

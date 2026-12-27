@@ -188,7 +188,9 @@ final class AppModel: ObservableObject {
             let snapshot = ProcessSnapshot.current()
             let servers = Detector.servers(in: snapshot, worktrees: paths, scanRoots: roots.map(Paths.real))
             let usages = isMeasuring ? servers.map { ($0.id, Usage.read(snapshot.tree(of: $0.root.pid))) } : []
-            return (servers, Dictionary(uniqueKeysWithValues: usages), LiveSession.all(in: snapshot))
+            let off = Stored.disabledAgents
+            let sessions = LiveSession.all(in: snapshot).filter { !off.contains($0.agent.lowercased()) }
+            return (servers, Dictionary(uniqueKeysWithValues: usages), sessions)
         }.value
         noticeAgents(live)
         let previous = servers

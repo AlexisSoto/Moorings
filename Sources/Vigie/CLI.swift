@@ -521,7 +521,7 @@ enum CLI {
                 if let project { ProjectForm(model: model, project: project) } else {
                     GeneralForm(model: model, hotKey: HotKey {})
                 }
-            }.frame(width: 570, height: 1050))
+            }.frame(width: 570, height: 1400))
         default: root = AnyView(MenuView(model: model))
         }
         root = AnyView(root.background(Color(nsColor: .windowBackgroundColor)))

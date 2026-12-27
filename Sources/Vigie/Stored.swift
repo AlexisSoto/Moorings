@@ -78,6 +78,12 @@ enum Stored {
         }
     }
 
+    /// The agents the user turned off: the ones found on this Mac are on until then.
+    static var disabledAgents: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "disabledAgents") ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: "disabledAgents") }
+    }
+
     static let showsClaudeKey = "showsClaudeQuota"
     static let showsChatGPTKey = "showsChatGPTQuota"
     static let barQuotaKey = "barQuota"

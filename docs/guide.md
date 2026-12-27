@@ -184,9 +184,11 @@ A repository can tell by itself how to work in it, in a `.vigie.json` committed 
 
 ## Skill for agents
 
-**Settings → General → Skill for agents** teaches Claude Code and Codex to go through the `vigie` command: look at what is running before starting a server, read its logs, not take the port of another worktree without asking, not use `--force` on their own.
+**Settings → General → Agents** lists the coding agents found on the Mac, all turned on until you turn one off: Claude Code, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Kimi Code, OpenCode, GitHub Copilot CLI, CodeBuddy, Qoder, iFlow, Crush, Goose and Aider. Notifications, activity and costs exist for Claude Code and Codex only. Vigie never stops the process of an agent, on or off.
 
-It is written to `~/.claude/skills/vigie` and `~/.agents/skills/vigie` (Codex), only for those that are installed, and never replaces a `vigie` skill you wrote yourself. To remove it, delete these folders.
+**Skill for agents**, in the same place, teaches them to go through the `vigie` command: look at what is running before starting a server, read its logs, not take the port of another worktree without asking, not use `--force` on their own.
+
+It is written to `~/.claude/skills/vigie` for Claude Code and `~/.agents/skills/vigie`, the folder the others share, only for those turned on, and never replaces a `vigie` skill you wrote yourself. To remove it, delete these folders.
 
 **Permissions**: you can allow `vigie list`, `vigie logs` and `vigie activity` in advance, which start nothing. Not `vigie *`: `start`, `restart` and `new --start` run the `dev` script as it is written in the worktree, which an agent or a remote branch may have changed. It is the same trust as for `npm run dev`. `follow --command` and `follow --shared`, which choose the commands, are refused outside a terminal; an agent that has a real terminal can get around it.
 

@@ -37,6 +37,13 @@ final class DetectorTests: XCTestCase {
         XCTAssertEqual(found.first?.needsConfirmation, true)
     }
 
+    func testServerOfAnotherAgentIsActiveWhileItsAppRuns() {
+        let server = proc(9, 1, "/bin/node", main, env: ["CURSOR_AGENT": "1"], ports: [5173])
+        XCTAssertEqual(servers([server]).first?.origin, .agent(active: false))
+        let cursor = proc(5, 1, "/Applications/Cursor.app/Contents/MacOS/Cursor", "/", start: 1)
+        XCTAssertEqual(servers([cursor, server]).first?.origin, .agent(active: true))
+    }
+
     func testOnlyAppOfAnAgentServerIsWhatItRuns() {
         let targets = ["web", "docs"].map { Target(name: $0, command: "", ports: []) }
         let env = ["CLAUDECODE": "1", "CLAUDE_PID": "5"]

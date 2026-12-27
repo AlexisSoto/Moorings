@@ -14,28 +14,43 @@ final class AgentSkillTests: XCTestCase {
         try FileManager.default.createDirectory(atPath: path(folder), withIntermediateDirectories: true)
     }
 
+    private var agents: [CodingAgent] { AgentSkill.installedAgents(home: home, root: home) }
+
     func testOnlyTheAgentsOfThisMacLearnIt() throws {
-        XCTAssertThrowsError(try AgentSkill.install(home: home))
+        XCTAssertThrowsError(try AgentSkill.install(home: home, agents: agents))
         try make(".claude")
-        try AgentSkill.install(home: home)
-        XCTAssertTrue(AgentSkill.isInstalled(home: home))
+        try AgentSkill.install(home: home, agents: agents)
+        XCTAssertTrue(AgentSkill.isInstalled(home: home, agents: agents))
         XCTAssertFalse(FileManager.default.fileExists(atPath: path(".agents")))
         try make(".codex")
-        XCTAssertFalse(AgentSkill.isInstalled(home: home))
-        try AgentSkill.install(home: home)
+        XCTAssertFalse(AgentSkill.isInstalled(home: home, agents: agents))
+        try AgentSkill.install(home: home, agents: agents)
         XCTAssertEqual(try String(contentsOfFile: path(".agents/skills/vigie/SKILL.md"), encoding: .utf8), AgentSkill.text)
         XCTAssertTrue(AgentSkill.text.hasPrefix("---\nname: vigie\ndescription: "))
+    }
+
+    func testFindsAgentsByTheirCommandTheirAppOrTheirUse() throws {
+        // A settings folder alone, as a skill installer leaves it.
+        try make(".qwen/skills")
+        XCTAssertEqual(agents, [])
+        try make("Applications/Cursor.app")
+        try make(".local/bin/kimi")
+        try make(".gemini/tmp")
+        XCTAssertEqual(agents.map(\.id), ["cursor", "gemini", "kimi"])
+        try AgentSkill.install(home: home, agents: agents)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: path(".agents/skills/vigie/SKILL.md")))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path(".claude")))
     }
 
     func testReplacesItsOwnFileOnly() throws {
         let file = path(".claude/skills/vigie/SKILL.md")
         try make(".claude/skills/vigie")
         try (AgentSkill.text + "old").write(toFile: file, atomically: true, encoding: .utf8)
-        XCTAssertFalse(AgentSkill.isInstalled(home: home))
-        try AgentSkill.install(home: home)
-        XCTAssertTrue(AgentSkill.isInstalled(home: home))
+        XCTAssertFalse(AgentSkill.isInstalled(home: home, agents: agents))
+        try AgentSkill.install(home: home, agents: agents)
+        XCTAssertTrue(AgentSkill.isInstalled(home: home, agents: agents))
         try "mine".write(toFile: file, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try AgentSkill.install(home: home))
+        XCTAssertThrowsError(try AgentSkill.install(home: home, agents: agents))
         XCTAssertEqual(try String(contentsOfFile: file, encoding: .utf8), "mine")
     }
 }

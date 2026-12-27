@@ -88,6 +88,8 @@ struct GeneralForm: View {
     @State private var editors: [(id: String, url: URL)] = []
     @State private var hasCommand = TerminalCommand.isInstalled
     @State private var hasSkill = false
+    @State private var agents: [CodingAgent] = []
+    @State private var disabledAgents = Stored.disabledAgents
     @State private var language = Stored.language
 
     var body: some View {
@@ -164,6 +166,27 @@ struct GeneralForm: View {
             .onChange(of: [showsClaude, showsChatGPT]) { model.quotaSettingsChanged() }
             .onChange(of: barQuota) { model.quotaSettingsChanged() }
             Section {
+                ForEach(agents) { agent in
+                    Toggle(isOn: Binding(get: { !disabledAgents.contains(agent.id) }, set: { turn(agent, on: $0) })) {
+                        Text(verbatim: agent.name)
+                        Text(agent.hasSessions ? "Notifications, activité, skill" : "Skill")
+                    }
+                }
+                LabeledContent {
+                    if hasSkill {
+                        Label("Installée", systemImage: "checkmark").foregroundStyle(.secondary)
+                    } else {
+                        Button("Installer", action: installSkill).disabled(!hasCommand || enabledAgents.isEmpty)
+                    }
+                } label: {
+                    Text("Skill pour les agents")
+                    Text("Les agents activés passent par la commande vigie au lieu de lancer un second serveur.")
+                }
+            } header: {
+                Text("Agents")
+                Text("Ceux trouvés sur ce Mac. Vigie n'arrête jamais un agent, même désactivé.")
+            }
+            Section {
                 ForEach(model.config.scanRoots, id: \.self) { root in
                     HStack {
                         Label(root, systemImage: "folder")
@@ -190,16 +213,6 @@ struct GeneralForm: View {
                     Text("vigie list, start, stop, logs… dans ~/.local/bin")
                 }
                 LabeledContent {
-                    if hasSkill {
-                        Label("Installée", systemImage: "checkmark").foregroundStyle(.secondary)
-                    } else {
-                        Button("Installer", action: installSkill).disabled(!hasCommand)
-                    }
-                } label: {
-                    Text("Skill pour les agents")
-                    Text("Claude Code et Codex passent par la commande vigie au lieu de lancer un second serveur.")
-                }
-                LabeledContent {
                     Button("Afficher dans le Finder") { model.revealConfig() }
                 } label: {
                     Text("Fichier de config")
@@ -211,7 +224,8 @@ struct GeneralForm: View {
         .navigationTitle("Général")
         .task {
             editors = Stored.installedEditors
-            hasSkill = AgentSkill.isInstalled()
+            agents = AgentSkill.installedAgents()
+            hasSkill = AgentSkill.isInstalled(agents: enabledAgents)
         }
     }
 
@@ -234,8 +248,16 @@ struct GeneralForm: View {
     }
 
     private func installSkill() {
-        do { try AgentSkill.install() } catch { model.configError = error.localizedDescription }
-        hasSkill = AgentSkill.isInstalled()
+        do { try AgentSkill.install(agents: enabledAgents) } catch { model.configError = error.localizedDescription }
+        hasSkill = AgentSkill.isInstalled(agents: enabledAgents)
+    }
+
+    private var enabledAgents: [CodingAgent] { agents.filter { !disabledAgents.contains($0.id) } }
+
+    private func turn(_ agent: CodingAgent, on: Bool) {
+        if on { disabledAgents.remove(agent.id) } else { disabledAgents.insert(agent.id) }
+        Stored.disabledAgents = disabledAgents
+        hasSkill = AgentSkill.isInstalled(agents: enabledAgents)
     }
 
     private func addRoot() {

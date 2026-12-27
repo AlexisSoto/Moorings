@@ -18,4 +18,5 @@ First public version.
 - Activity per branch: time and cost of agents, state of PRs and MRs, cleanup of finished worktrees.
 - Claude and ChatGPT quotas in the menu and the menu bar.
 - `vigie` command, and a skill that teaches agents to use it.
+- Cursor, Gemini CLI, Antigravity, Qwen Code, Kimi Code, OpenCode, Copilot CLI and others: found on the Mac, never stopped, their servers marked as an agent's, and taught the skill.
 - English, French, Spanish and Chinese, picked in the settings or from the Mac. Apple Silicon and Intel.

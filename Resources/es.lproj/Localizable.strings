@@ -31,7 +31,6 @@
 "%@ au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement%@\n%@ tokens : %@ lus, %@ écrits\nPlus %@ relus depuis le cache, environ dix fois moins chers\nTemps de travail des agents : %@, pauses de plus de 10 min exclues" = "%@ a precios públicos de la API: una medida, no tu factura si tienes una suscripción%@\n%@ tokens: %@ leídos, %@ escritos\nAdemás, %@ releídos de la caché, unas diez veces más baratos\nTiempo de trabajo de los agentes: %@, sin las pausas de más de 10 min";
 
 /* AgentSkill */
-"Ni Claude Code ni Codex sur ce Mac." = "Ni Claude Code ni Codex en este Mac.";
 "%@ existe déjà et ne vient pas de Vigie : skill non installée." = "%@ ya existe y no viene de Vigie: skill no instalada.";
 
 /* AppModel */
@@ -375,7 +374,6 @@
 "Installée" = "Instalada";
 "Installer" = "Instalar";
 "Skill pour les agents" = "Skill para agentes";
-"Claude Code et Codex passent par la commande vigie au lieu de lancer un second serveur." = "Claude Code y Codex usan el comando vigie en lugar de iniciar un segundo servidor.";
 "Commande terminal" = "Comando de terminal";
 "vigie list, start, stop, logs… dans ~/.local/bin" = "vigie list, start, stop, logs… en ~/.local/bin";
 "Fichier de config" = "Archivo de configuración";
@@ -477,3 +475,11 @@
 "Relancer Vigie" = "Reiniciar Vigie";
 "La langue change au prochain lancement." = "El idioma cambia en el próximo arranque.";
 "Les serveurs continuent." = "Los servidores siguen en marcha.";
+
+/* Agents */
+"Aucun agent activé sur ce Mac." = "Ningún agente activado en este Mac.";
+"Notifications, activité, skill" = "Notificaciones, actividad, skill";
+"Skill" = "Skill";
+"Les agents activés passent par la commande vigie au lieu de lancer un second serveur." = "Los agentes activados usan el comando vigie en lugar de iniciar un segundo servidor.";
+"Agents" = "Agentes";
+"Ceux trouvés sur ce Mac. Vigie n'arrête jamais un agent, même désactivé." = "Los encontrados en este Mac. Vigie nunca detiene un agente, ni siquiera desactivado.";

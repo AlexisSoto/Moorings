@@ -2,7 +2,7 @@ import Foundation
 
 public enum Origin: Hashable, Sendable {
     case vigie
-    /// `active`: the Claude session that launched it is still running.
+    /// `active`: the agent that launched it is still running.
     case agent(active: Bool)
     case manual
 }
@@ -38,7 +38,7 @@ public struct DevServer: Identifiable, Hashable, Sendable {
 
 public enum Detector {
     static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish"]
-    static let agents: Set<String> = ["claude", "codex", "opencode", "gemini", "crush", "goose", "cursor-agent", "aider"]
+    static let agents = Set(CodingAgent.all.flatMap(\.processes))
     /// `adb` stays up for good, from whichever folder first needed it: a tool's daemon, not a dev server.
     static let hosts: Set<String> = ["tmux", "screen", "zellij", "login", "sshd", "Vigie", "vigie", "ssh-agent", "adb"]
     static let browsers: Set<String> = ["chrome-headless-shell", "chromium", "headless_shell", "firefox", "Playwright"]
@@ -48,9 +48,12 @@ public enum Detector {
     static let bundledTools: Set<String> = ["Python", "docker", "docker-compose"]
 
     static func isAgent(_ proc: Proc) -> Bool {
-        if agents.contains(proc.name) || proc.path.contains("/claude/versions/") { return true }
+        // Both are installed under a folder per version, and run under another name.
+        if agents.contains(proc.name) || proc.path.contains("/claude/versions/") || proc.path.contains("/cursor-agent/versions/") {
+            return true
+        }
         guard ["node", "bun", "Python", "python3"].contains(proc.name), proc.args.count > 1 else { return false }
-        return agents.contains((proc.args[1] as NSString).lastPathComponent)
+        return agents.contains((proc.args[1] as NSString).lastPathComponent) || proc.args[1].contains("/cursor-agent/versions/")
     }
 
     /// Runs containers: what they listen on is held by their engine, elsewhere.
@@ -132,8 +135,20 @@ public enum Detector {
 
     private static func origin(of proc: Proc, in snapshot: ProcessSnapshot) -> Origin {
         if proc.env[ProcessSnapshot.marker] != nil { return .vigie }
-        guard proc.env["CLAUDECODE"] != nil else { return .manual }
+        guard proc.env["CLAUDECODE"] != nil else { return other(of: proc, in: snapshot) }
         let session = proc.env["CLAUDE_PID"].flatMap { Int32($0) }.flatMap { snapshot.procs[$0] }
         return .agent(active: session.map { isAgent($0) && $0.start <= proc.start } ?? false)
+    }
+
+    /// The other agents do not say which of their processes runs the shell: one of theirs still above the server, in
+    /// its folder, or their app open, counts as at work. Too careful rather than stopping what one is using.
+    private static func other(of proc: Proc, in snapshot: ProcessSnapshot) -> Origin {
+        guard let agent = CodingAgent.all.first(where: { agent in agent.variables.contains { proc.env[$0] != nil } })
+        else { return .manual }
+        let above = snapshot.ancestors(of: proc.pid).compactMap { snapshot.procs[$0] }.contains(where: isAgent)
+        return .agent(active: above || snapshot.procs.values.contains { other in
+            if let app = agent.app, other.path.contains("/\(app)/Contents/MacOS/") { return true }
+            return agent.processes.contains(other.name) && Paths.contains(proc.cwd, other.cwd)
+        })
     }
 }

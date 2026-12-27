@@ -44,7 +44,7 @@ public struct ProcessSnapshot: Sendable {
     static let workerMarker = "SERVER_BAR_WORKER"
     /// The port a command of its own is expected on.
     static let portMarker = "SERVER_BAR_PORT"
-    static let trackedVariables: Set<String> = [marker, targetMarker, workerMarker, portMarker, "CLAUDECODE", "CLAUDE_PID"]
+    static let trackedVariables = Set([marker, targetMarker, workerMarker, portMarker, "CLAUDE_PID"] + CodingAgent.all.flatMap(\.variables))
 
     public let procs: [Int32: Proc]
     private let children: [Int32: [Int32]]
