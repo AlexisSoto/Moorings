@@ -4,18 +4,12 @@ import XCTest
 final class DiscoveryTests: XCTestCase {
     private var folder = ""
 
-    override func setUpWithError() throws {
-        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("discovery-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-        folder = Paths.real(temporary.path)
-    }
+    override func setUpWithError() throws { folder = try TestFolder.make() }
 
     override func tearDown() { try? FileManager.default.removeItem(atPath: folder) }
 
     private func write(_ path: String, _ text: String = "") throws {
-        let url = URL(fileURLWithPath: folder + "/" + path)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
+        try TestFolder.write(folder + "/" + path, text)
     }
 
     private func repository(_ name: String) { XCTAssertEqual(Git.run(["init", "-q", folder + "/" + name], in: folder).status, 0) }
@@ -39,7 +33,7 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertEqual(project.links, ["apps/play/.env.local"])
         XCTAssertNil(project.port)
         XCTAssertEqual(project.ports, [3001, 5173])
-        XCTAssertEqual(Discovery.targets(of: project.root), [
+        XCTAssertEqual(Discovery.targets(of: project), [
             Target(name: "api", command: "pnpm --filter '@x/api' run dev", ports: [3001]),
             Target(name: "play", command: "pnpm --filter '@x/play' run dev", ports: [5173])
         ])
@@ -91,7 +85,7 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertEqual(try config.follow(folder + "/go").command, "air")
     }
 
-    func testProjectInASubfolderIsLaunchedFromTheTop() throws {
+    func testProjectInASubfolder() throws {
         repository("app")
         try write("app/.gitignore", ".env\n")
         try write("app/it's back/.env")
@@ -99,8 +93,7 @@ final class DiscoveryTests: XCTestCase {
         var config = Config(projects: [])
         let project = try config.follow(folder + "/app/it's back")
         XCTAssertEqual(project.path, folder + "/app")
-        XCTAssertEqual(project.command, #"cd 'it'\''s back' && npm run dev"#)
-        XCTAssertEqual(project.install, #"cd 'it'\''s back' && npm install"#)
+        XCTAssertEqual([project.name, project.subfolder, project.command, project.install], ["app", "it's back", "npm run dev", "npm install"])
         XCTAssertEqual(project.links, ["it's back/.env"])
     }
 }

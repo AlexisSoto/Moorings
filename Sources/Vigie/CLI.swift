@@ -89,7 +89,7 @@ enum CLI {
             case "follow":
                 let project = try config.follow(options.names.first ?? ".", command: options.command)
                 try config.save()
-                print("+ \(project.name) : \(project.command)")
+                print("+ \(project.name) : \(project.command)" + (project.subfolder.map { " (dans \($0))" } ?? ""))
             case "unfollow":
                 let project = try find(config, options.names).project
                 config.unfollow(project.path)
@@ -100,11 +100,9 @@ enum CLI {
             default: throw LaunchError(message: "Commande inconnue : \(command)\n\n\(usage)")
             }
             return 0
-        } catch let error as UnknownCommand {
-            note("✖ \(error.localizedDescription) Donne la commande : vigie follow <dossier> --command \"…\"")
-            return 1
         } catch {
-            FileHandle.standardError.write(Data("✖ \(error.localizedDescription)\n".utf8))
+            let hint = error is UnknownCommand ? " Donne la commande : vigie follow <dossier> --command \"…\"" : ""
+            note("✖ \(error.localizedDescription)\(hint)")
             return 1
         }
     }
@@ -257,7 +255,7 @@ enum CLI {
             found.worktree = worktree
         }
         if parts.count > 1 {
-            let targets = Discovery.targets(of: found.project.root)
+            let targets = Discovery.targets(of: found.project)
             guard let target = targets.first(where: { $0.name == parts[1] }) else {
                 throw LaunchError(message: "App inconnue. Disponibles : \(targets.map(\.name).joined(separator: ", "))")
             }
@@ -275,7 +273,7 @@ enum CLI {
         guard let worktree = selection.worktree ?? selection.worktrees.first else { return }
         var here = selection
         here.worktree = worktree
-        let targets = Discovery.targets(of: selection.project.root)
+        let targets = Discovery.targets(of: selection.project)
         let running = here.servers.first { !$0.ports.isEmpty && $0.runs(selection.target, of: selection.project, among: targets) }
         if let running, !flags.contains("--install") {
             print("● \(worktree.name) déjà lancé → \(address(running, selection)?.absoluteString ?? "")")
@@ -309,7 +307,7 @@ enum CLI {
                 continue
             }
             var one = selection
-            one.target = selection.target ?? server.target(among: Discovery.targets(of: selection.project.root))
+            one.target = selection.target ?? server.target(among: Discovery.targets(of: selection.project))
             // Before stopping anything: a refusal must leave the server up.
             try checkObstacles(one, flags, restarting: server)
             try await Launcher.stop(server)
@@ -381,7 +379,7 @@ enum CLI {
         let server = selection.servers.first { $0.origin == .vigie }
         let worktree = selection.worktree?.path ?? server?.worktree ?? selection.worktrees.first?.path ?? ""
         let log = selection.target.map { Launcher.logURL(for: worktree, target: $0.name) }
-            ?? Launcher.latestLog(for: worktree, targets: Discovery.targets(of: selection.project.root))
+            ?? Launcher.latestLog(for: worktree, targets: Discovery.targets(of: selection.project))
         guard let log, FileManager.default.fileExists(atPath: log.path) else {
             throw LaunchError(message: "Aucun log : Vigie n'a pas lancé ce serveur.")
         }

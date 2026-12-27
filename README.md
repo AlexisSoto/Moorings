@@ -84,7 +84,8 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | Champ | Rôle |
 | --- | --- |
 | `path` | Checkout principal. Ses worktrees sont trouvés par `git worktree list`. |
-| `command` | Commande lancée à la racine du worktree, via le shell de login (nvm, `.nvmrc`). Toujours en syntaxe `sh`, même avec fish. |
+| `subfolder` | Dossier du dépôt où lancer et installer, quand ce n'est pas la racine (`web`). |
+| `command` | Commande lancée à la racine du worktree, ou dans `subfolder`, via le shell de login (nvm, `.nvmrc`). Toujours en syntaxe `sh`, même avec fish. |
 | `port` | Port fixe : un worktree à la fois, en lancer un autre bascule. Sans `port` : worktrees en parallèle. |
 | `ports` | Ports habituels d'un projet à plusieurs serveurs : lancer un worktree remplace ceux de l'autre qui les tiennent. |
 | `url` | Adresse à ouvrir, `{port}` est remplacé. Défaut : `http://localhost:{port}`. Avec un `port` fixe, elle ne vaut que pour lui. |
@@ -106,7 +107,7 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | `Procfile.dev`, `deno.json`, `justfile`, `Taskfile.yml`, `Makefile` | tâche `dev`, `start` ou `serve` |
 | `Procfile` | `foreman start` |
 
-Le premier de la liste l'emporte. Pour tout autre projet, ou un autre choix : la commande se tape au moment de le suivre, ou dans les réglages.
+Le premier de la liste l'emporte. Si la racine ne dit rien, choisir le sous-dossier du dépôt qui contient l'app : elle y est lancée. Pour tout autre projet, ou un autre choix : la commande se tape au moment de le suivre, ou dans les réglages.
 
 Shells reconnus : zsh, bash, ksh et fish. Avec un autre, les commandes passent par zsh.
 

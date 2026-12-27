@@ -125,7 +125,7 @@ public enum Launcher {
         let exit = exitURL(for: worktree.path, target: target?.name)
         try? FileManager.default.removeItem(at: exit)
         markers[exitVariable] = exit.path
-        return try spawn("trap 'echo $? > \"$\(exitVariable)\"' EXIT\n" + command, in: worktree.path, log: log, markers: markers)
+        return try spawn("trap 'echo $? > \"$\(exitVariable)\"' EXIT\n" + command, in: project.workplace(in: worktree.path), log: log, markers: markers)
     }
 
     private static let exitVariable = "SERVER_BAR_EXIT"
@@ -151,13 +151,16 @@ public enum Launcher {
 
     private static func prepare(_ project: Project, worktree: Worktree, log: URL, reinstall: Bool) async throws {
         try link(project, into: worktree)
+        if let subfolder = project.subfolder, !FileManager.default.fileExists(atPath: project.workplace(in: worktree.path)) {
+            throw LaunchError(message: "Le dossier « \(subfolder) » n'existe pas dans \(worktree.name).")
+        }
         guard let install = project.install, reinstall || Dependencies.areMissing(project, in: worktree.path) else { return }
-        let status = await waitForExit(try spawn(install, in: worktree.path, log: log, markers: [:]))
+        let status = await waitForExit(try spawn(install, in: project.workplace(in: worktree.path), log: log, markers: [:]))
         guard status == 0 else {
-            Dependencies.failed(install, in: worktree.path)
+            Dependencies.failed(project, in: worktree.path)
             throw LaunchError(message: "« \(install) » a échoué (code \(status)).\n" + lastLines(of: log))
         }
-        Dependencies.installed(install, in: worktree.path)
+        Dependencies.installed(project, in: worktree.path)
     }
 
     /// Runs through the user's login shell, in its own session so that the server outlives Vigie.

@@ -84,12 +84,15 @@ public enum Discovery {
         }
     }
 
-    /// Settings guessed from the folder; nil when nothing in it tells how to run it.
-    public static func project(at folder: String) -> Project? {
-        let root = Paths.real(folder)
+    /// Settings guessed from the files at the root of `folder`, or in its `subfolder`; nil when they do not tell how to run it.
+    public static func project(at folder: String, subfolder: String? = nil) -> Project? {
+        let checkout = Paths.real(folder)
+        let root = subfolder.map { checkout + "/" + $0 } ?? checkout
         guard let recipe = Recipe.framework(in: root) ?? scripts(in: root) ?? Recipe.tasks(in: root) else { return nil }
         var project = Project(
-            name: (root as NSString).lastPathComponent, path: root, command: recipe.command, port: recipe.port, install: recipe.install)
+            name: (checkout as NSString).lastPathComponent, path: checkout, command: recipe.command, port: recipe.port,
+            install: recipe.install)
+        project.subfolder = subfolder
         project.ports = recipe.ports
         return project
     }
@@ -97,7 +100,7 @@ public enum Discovery {
     private static func scripts(in root: String) -> Recipe? {
         guard let manifest = Manifest(folder: root) else { return nil }
         let manager = PackageManager(root: root)
-        let apps = targets(of: root)
+        let apps = targets(in: root)
 
         let command: String
         if let script = Recipe.names.first(where: { manifest.scripts[$0] != nil }) {
@@ -122,8 +125,12 @@ public enum Discovery {
     }
 
     /// Same as `project(at:)` plus the ignored files to share with worktrees, which costs a git call.
-    public static func completeProject(at folder: String) -> Project? {
-        guard var project = project(at: folder) else { return nil }
+    public static func completeProject(at folder: String, subfolder: String? = nil) -> Project? {
+        project(at: folder, subfolder: subfolder).map(withLinks)
+    }
+
+    static func withLinks(_ project: Project) -> Project {
+        var project = project
         let links = localFiles(in: project.path)
         project.links = links.isEmpty ? nil : links
         return project
@@ -141,8 +148,10 @@ public enum Discovery {
             .sorted()
     }
 
+    public static func targets(of project: Project) -> [Target] { targets(in: project.workplace(in: project.root)) }
+
     /// Apps of a monorepo: `apps/*` with a dev script.
-    public static func targets(of root: String) -> [Target] {
+    private static func targets(in root: String) -> [Target] {
         guard Manifest(folder: root)?.hasWorkspaces == true else { return [] }
         let manager = PackageManager(root: root)
         let folders = (try? FileManager.default.contentsOfDirectory(atPath: root + "/apps")) ?? []

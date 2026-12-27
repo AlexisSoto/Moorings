@@ -4,11 +4,7 @@ import XCTest
 final class LoginShellTests: XCTestCase {
     private var home = ""
 
-    override func setUpWithError() throws {
-        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("shell-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-        home = Paths.real(temporary.path)
-    }
+    override func setUpWithError() throws { home = try TestFolder.make() }
 
     override func tearDown() { try? FileManager.default.removeItem(atPath: home) }
 

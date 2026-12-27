@@ -10,7 +10,7 @@ public struct EditorWindow: Hashable, Sendable {
     ) -> EditorWindow? {
         let windows = ((try? FileManager.default.contentsOfDirectory(atPath: locks)) ?? []).compactMap { name -> (port: Int, window: EditorWindow)? in
             guard name.hasSuffix(".lock"), let port = Int(name.dropLast(5)),
-                  let folders = json(locks + "/" + name)?["workspaceFolders"] as? [String], !folders.isEmpty else { return nil }
+                  let folders = Support.json(locks + "/" + name)?["workspaceFolders"] as? [String], !folders.isEmpty else { return nil }
             return (port, EditorWindow(folders: folders))
         }
         // An agent in a tab is a child of the process of its window.
@@ -33,7 +33,7 @@ public struct EditorWindow: Hashable, Sendable {
             .map { ($0, Paths.modified("\(storage)/\($0)/state.vscdb") ?? .distantPast) }
         // The same folders may have been opened in several ways.
         for (entry, _) in entries.sorted(by: { $0.1 > $1.1 }) {
-            guard let known = Self.json("\(storage)/\(entry)/workspace.json"),
+            guard let known = Support.json("\(storage)/\(entry)/workspace.json"),
                   let address = (known["folder"] ?? known["workspace"]) as? String,
                   let url = URL(string: address), url.isFileURL else { continue }
             let folders = known["folder"] != nil ? [url.path] : Self.folders(ofWorkspace: url.path)
@@ -44,15 +44,9 @@ public struct EditorWindow: Hashable, Sendable {
 
     private static func folders(ofWorkspace file: String) -> [String] {
         let parent = URL(fileURLWithPath: file).deletingLastPathComponent()
-        return (json(file)?["folders"] as? [[String: Any]] ?? []).compactMap { folder in
+        return (Support.json(file)?["folders"] as? [[String: Any]] ?? []).compactMap { folder in
             if let path = folder["path"] as? String { return URL(fileURLWithPath: path, relativeTo: parent).standardizedFileURL.path }
             return (folder["uri"] as? String).flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0.path : nil }
         }
-    }
-
-    /// People write comments in workspace files.
-    private static func json(_ path: String) -> [String: Any]? {
-        FileManager.default.contents(atPath: path)
-            .flatMap { try? JSONSerialization.jsonObject(with: $0, options: .json5Allowed) } as? [String: Any]
     }
 }

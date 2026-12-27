@@ -166,7 +166,7 @@ final class AppModel: ObservableObject {
             publish(annexes, to: \.annexes)
             self.known = known
             publish(await Task.detached {
-                Dictionary(projects.map { ($0.path, Discovery.targets(of: $0.root)) }) { first, _ in first }
+                Dictionary(projects.map { ($0.path, Discovery.targets(of: $0)) }) { first, _ in first }
             }.value, to: \.targets)
         }
         let paths = projects.flatMap { (worktrees[$0.path] ?? []).map(\.path) + (annexes[$0.path] ?? []).map(\.path) }

@@ -4,6 +4,8 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     public var name: String
     /// Main checkout; its other worktrees are discovered through git.
     public var path: String
+    /// Where in a checkout it is launched and installed; nil at the root.
+    public var subfolder: String?
     public var command: String
     /// Fixed port. When set, one worktree is served at a time and launching another one switches to it.
     /// When absent, worktrees run side by side and the framework picks the ports.
@@ -40,6 +42,9 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
 
     public var root: String { Paths.real(path) }
 
+    /// Folder of a checkout that `command` runs in.
+    public func workplace(in checkout: String) -> String { subfolder.map { checkout + "/" + $0 } ?? checkout }
+
     public var reservedPorts: Set<Int> { Set((port.map { [$0] } ?? []) + (ports ?? [])) }
 
     /// The custom address is the main server's: a test server on another port has no reason to answer there.
@@ -68,31 +73,27 @@ public struct Config: Codable, Hashable, Sendable {
 
     /// Follows the repository `folder` belongs to, a worktree or a subfolder included. Following again a project that was
     /// unfollowed restores its settings.
+    /// A subfolder counts only when the root does not tell how to run it.
     /// - Parameter command: replaces the one guessed. Without it, a repository that does not tell throws `UnknownCommand`.
     @discardableResult
     public mutating func follow(_ folder: String, command: String? = nil) throws -> Project {
         let real = Paths.real(folder)
-        let main = Git.worktrees(of: real).first?.path ?? real
+        let checkouts = Git.worktrees(of: real).map(\.path)
+        let main = checkouts.first ?? real
         if let index = projects.firstIndex(where: { $0.root == main || $0.root == real }) {
             projects[index].hidden = nil
             if let command { projects[index].command = command }
             return projects[index]
         }
-        var project = Discovery.project(at: main)
-        if project == nil, real != main, let inside = Discovery.project(at: real) {
-            // Launched from the top of a worktree, as any other.
-            let top = Git.worktrees(of: real).map(\.path).filter { Paths.contains($0, real) }.max { $0.count < $1.count } ?? main
-            let subfolder = String(real.dropFirst(top.count + 1)).replacingOccurrences(of: "'", with: #"'\''"#)
-            let enter = "cd '\(subfolder)' && "
-            project = Project(
-                name: (main as NSString).lastPathComponent, path: main, command: enter + inside.command, port: inside.port,
-                install: inside.install.map { enter + $0 })
-        }
-        guard var project = project ?? command.map({ Project(name: (main as NSString).lastPathComponent, path: main, command: $0) })
+        let top = Paths.deepest(checkouts, holding: real, folder: { $0 }) ?? main
+        let subfolder = real == top ? nil : String(real.dropFirst(top.count + 1))
+        guard var project = Discovery.project(at: main) ?? subfolder.flatMap({ Discovery.project(at: top, subfolder: $0) })
+            ?? command.map({ Project(name: "", path: main, command: $0) })
         else { throw UnknownCommand(folder: main) }
-        if let command { project.command = command }
-        let links = Discovery.localFiles(in: main)
-        project.links = links.isEmpty ? nil : links
+        // The subfolder may have been read in another worktree.
+        (project.name, project.path) = ((main as NSString).lastPathComponent, main)
+        project.command = command ?? project.command
+        project = Discovery.withLinks(project)
         projects.append(project)
         return project
     }
@@ -145,6 +146,12 @@ enum Support {
 
     static func read<T: Decodable>(_ type: T.Type, from file: URL) -> T? {
         (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    /// Files people write, comments included.
+    static func json(_ path: String) -> [String: Any]? {
+        FileManager.default.contents(atPath: path)
+            .flatMap { try? JSONSerialization.jsonObject(with: $0, options: .json5Allowed) } as? [String: Any]
     }
 
     static func write<T: Encodable>(_ value: T, to file: URL) {

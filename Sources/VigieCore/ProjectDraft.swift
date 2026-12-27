@@ -3,6 +3,8 @@ import Foundation
 /// A project as typed in the settings form: free text, checked before it reaches the config.
 public struct ProjectDraft: Hashable, Sendable {
     public var name: String
+    /// Empty for the root.
+    public var subfolder: String
     public var command: String
     public var install: String
     /// One worktree at a time, on `port`.
@@ -15,6 +17,7 @@ public struct ProjectDraft: Hashable, Sendable {
 
     public init(_ project: Project) {
         name = project.name
+        subfolder = project.subfolder ?? ""
         command = project.command
         install = project.install ?? ""
         isExclusive = project.port != nil
@@ -26,6 +29,11 @@ public struct ProjectDraft: Hashable, Sendable {
     }
 
     public var nameError: String? { name.trimmed.isEmpty ? "Le nom est obligatoire." : nil }
+    public var subfolderError: String? {
+        // It has to exist in every worktree.
+        subfolder.trimmed.hasPrefix("/") || subfolder.trimmed.hasPrefix("~") || subfolder.split(separator: "/").contains("..")
+            ? "Un dossier du dépôt, par exemple apps/web." : nil
+    }
     public var commandError: String? { command.trimmed.isEmpty ? "La commande est obligatoire." : nil }
     public var portError: String? {
         isExclusive && Self.port(port) == nil ? "Un port entre 1 et 65535." : nil
@@ -40,7 +48,7 @@ public struct ProjectDraft: Hashable, Sendable {
             ? nil : "Une adresse complète, par exemple https://app.localhost:{port}."
     }
     public var isValid: Bool {
-        [nameError, commandError, portError, portsError, urlError].allSatisfy { $0 == nil }
+        [nameError, subfolderError, commandError, portError, portsError, urlError].allSatisfy { $0 == nil }
     }
 
     /// `project` with the typed settings; nil while one of them is invalid.
@@ -48,6 +56,8 @@ public struct ProjectDraft: Hashable, Sendable {
         guard isValid else { return nil }
         var result = project
         result.name = name.trimmed
+        let subfolder = subfolder.trimmed.trimmingCharacters(in: ["/"])
+        result.subfolder = subfolder.isEmpty ? nil : subfolder
         result.command = command.trimmed
         result.install = install.trimmed.isEmpty ? nil : install.trimmed
         result.port = isExclusive ? Self.port(port) : nil

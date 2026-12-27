@@ -45,9 +45,10 @@ enum Stored {
 
     static let editorKey = "editor"
     /// Nil when no editor we know of is installed.
-    static var editor: URL? {
-        let picked = UserDefaults.standard.string(forKey: editorKey)
-        return picked.flatMap(NSWorkspace.shared.urlForApplication(withBundleIdentifier:)) ?? installedEditors.first?.url
+    static var editor: URL? { editor(UserDefaults.standard.string(forKey: editorKey), among: installedEditors)?.url }
+    /// The one picked, as long as it is installed.
+    static func editor(_ picked: String?, among editors: [(id: String, url: URL)]) -> (id: String, url: URL)? {
+        editors.first { $0.id == picked } ?? editors.first
     }
     static var installedEditors: [(id: String, url: URL)] {
         Editor.all.compactMap { editor in

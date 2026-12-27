@@ -35,6 +35,8 @@ final class ProjectDraftTests: XCTestCase {
             XCTAssertNil(draft.applied(to: project))
         }
         check({ $0.name = " " }, \.nameError)
+        check({ $0.subfolder = "/web" }, \.subfolderError)
+        check({ $0.subfolder = "../web" }, \.subfolderError)
         check({ $0.command = "" }, \.commandError)
         check({ $0.port = "" }, \.portError)
         check({ $0.port = "70000" }, \.portError)

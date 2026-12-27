@@ -112,9 +112,9 @@ struct GeneralForm: View {
                 }
                 if !editors.isEmpty {
                     Picker("Éditeur", selection: Binding(
-                        get: { editors.contains { $0.id == editor } ? editor : editors[0].id }, set: { editor = $0 })
+                        get: { Stored.editor(editor, among: editors)?.id ?? "" }, set: { editor = $0 })
                     ) {
-                        ForEach(editors, id: \.id) { Text(FileManager.default.displayName(atPath: $0.url.path)).tag($0.id) }
+                        ForEach(editors, id: \.id) { Text($0.url.deletingPathExtension().lastPathComponent).tag($0.id) }
                     }
                 }
                 LabeledContent {
@@ -227,6 +227,7 @@ struct ProjectForm: View {
                 }
             }
             Section {
+                field("Sous-dossier", $draft.subfolder, prompt: "racine du dépôt", error: draft.subfolderError, isCode: true)
                 field("Commande", $draft.command, prompt: detected?.command ?? "npm run dev", error: draft.commandError, isCode: true)
                 field("Installation", $draft.install, prompt: detected?.install ?? "aucune", isCode: true,
                       note: "Lancée une fois par worktree, puis proposée si le lockfile a changé.")
@@ -296,7 +297,7 @@ struct ProjectForm: View {
         }
         .formStyle(.grouped)
         .navigationTitle(project.name)
-        .task { detected = await detect() }
+        .task(id: project.subfolder) { detected = await detect() }
         .task(id: draft) {
             // Restarted at each keystroke: saves once typing pauses.
             do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
@@ -319,8 +320,8 @@ struct ProjectForm: View {
     }
 
     private func detect() async -> Project? {
-        let root = project.root
-        return await Task.detached { Discovery.completeProject(at: root) }.value
+        let project = project
+        return await Task.detached { Discovery.completeProject(at: project.root, subfolder: project.subfolder) }.value
     }
 
     /// Name, address and attached folders are the user's: nothing in the repository tells them.

@@ -166,9 +166,9 @@ final class LauncherTests: XCTestCase {
 
         // Removed, then made again at the same place: nothing is installed there any more.
         try await Launcher.stop(waitForServer())
-        XCTAssertEqual(Git.run(["worktree", "remove", "--force", paths[1]], in: paths[0]).status, 0)
+        TestGit.run(["worktree", "remove", "--force", paths[1]], in: paths[0])
         try await Task.sleep(for: .milliseconds(20))
-        XCTAssertEqual(Git.run(["worktree", "add", "-q", paths[1], "feat"], in: paths[0]).status, 0)
+        TestGit.run(["worktree", "add", "-q", paths[1], "feat"], in: paths[0])
         XCTAssertTrue(Dependencies.areMissing(project, in: paths[1]))
     }
 
@@ -184,9 +184,28 @@ final class LauncherTests: XCTestCase {
         XCTAssertTrue(try isMissing("composer install && npm ci", with: "vendor"))
         XCTAssertFalse(try isMissing("composer install && npm ci", with: "vendor", "node_modules"))
         XCTAssertFalse(try isMissing("python3 -m venv venv && venv/bin/pip install -r requirements.txt", with: "venv"))
-        XCTAssertFalse(try isMissing("cd 'web' && pnpm install", with: "web/node_modules"))
-        XCTAssertTrue(try isMissing("cd 'web' && pnpm install", with: "node_modules"))
         XCTAssertTrue(try isMissing("make setup", with: "node_modules"))
+        project.subfolder = "web"
+        XCTAssertFalse(try isMissing("pnpm install", with: "web/node_modules"))
+        XCTAssertTrue(try isMissing("pnpm install", with: "node_modules"))
+    }
+
+    func testRunsInTheSubfolder() async throws {
+        var project = project
+        project.subfolder = "it's back"
+        (project.install, project.command) = ("mkdir node_modules", "npm run dev")
+        for file in ["package.json", "server.js"] {
+            try TestFolder.write(paths[1] + "/it's back/" + file, String(contentsOfFile: paths[1] + "/" + file, encoding: .utf8))
+        }
+        _ = try await Launcher.serve(project, worktree: worktrees[1], checkouts: paths)
+        let server = try await waitForServer()
+        XCTAssertEqual([server.worktree, server.root.cwd], [paths[1], paths[1] + "/it's back"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: paths[1] + "/it's back/node_modules"))
+        do {
+            _ = try await Launcher.serve(project, worktree: worktrees[0], checkouts: paths)
+            XCTFail("lancé dans un dossier absent")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("it's back")) }
+        XCTAssertEqual(running().count, 1, "l'autre worktree reste en place")
     }
 
     func testStaleDependenciesAreReinstalledOnDemand() async throws {

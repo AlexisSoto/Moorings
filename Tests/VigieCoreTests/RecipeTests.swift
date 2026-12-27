@@ -4,22 +4,14 @@ import XCTest
 final class RecipeTests: XCTestCase {
     private var folder = ""
 
-    override func setUpWithError() throws {
-        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("recipe-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-        folder = Paths.real(temporary.path)
-    }
+    override func setUpWithError() throws { folder = try TestFolder.make() }
 
     override func tearDown() { try? FileManager.default.removeItem(atPath: folder) }
 
     /// Command, install and port guessed for a repository made of `files`.
     private func guess(_ files: [String: String]) throws -> [String?] {
         let root = folder + "/" + UUID().uuidString
-        for (path, text) in files {
-            let url = URL(fileURLWithPath: root + "/" + path)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try text.write(to: url, atomically: true, encoding: .utf8)
-        }
+        for (path, text) in files { try TestFolder.write(root + "/" + path, text) }
         guard let project = Discovery.project(at: root) else { return [] }
         return [project.command, project.install, project.port.map(String.init)]
     }
