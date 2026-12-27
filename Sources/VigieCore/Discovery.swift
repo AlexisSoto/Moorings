@@ -159,17 +159,20 @@ public enum Discovery {
 
     public static func targets(of project: Project) -> [Target] { targets(in: project.workplace(in: project.root)) }
 
-    /// Apps of a monorepo: `apps/*` with a dev script.
+    /// Apps of a monorepo: its packages with a dev script, libraries that only rebuild themselves left out.
     private static func targets(in root: String) -> [Target] {
         guard Manifest(folder: root)?.hasWorkspaces == true else { return [] }
         let manager = PackageManager(root: root)
-        let folders = (try? FileManager.default.contentsOfDirectory(atPath: root + "/apps")) ?? []
-        return folders.sorted().compactMap { folder in
-            let path = root + "/apps/" + folder
-            guard let app = Manifest(folder: path), let script = app.scripts["dev"] else { return nil }
+        // A running app is recognised by the name of its folder: of two alike, only the first can be told.
+        var names = Set<String>()
+        return Workspaces.folders(in: root).compactMap { folder in
+            let path = root + "/" + folder
+            let name = (folder as NSString).lastPathComponent
+            guard let app = Manifest(folder: path), let script = app.scripts["dev"],
+                  !Workspaces.onlyBuilds("dev", among: app.scripts), names.insert(name).inserted else { return nil }
             let entry = (try? String(contentsOfFile: path + "/src/main.ts", encoding: .utf8)) ?? ""
             return Target(
-                name: folder, command: manager.run("dev", package: app.name, folder: "apps/" + folder),
+                name: name, command: manager.run("dev", package: app.name, folder: folder),
                 ports: ports(in: script + "\n" + viteConfig(in: path) + "\n" + entry))
         }
     }

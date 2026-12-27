@@ -127,7 +127,7 @@ Shells reconnus : zsh, bash, ksh et fish. Avec un autre, les commandes passent p
 
 ## Monorepos
 
-Les dossiers `apps/*` qui ont un script `dev` peuvent être lancés un par un ou tous ensemble, chacun depuis le worktree voulu. Lancer `play` depuis un autre worktree n'arrête que le serveur qui tient le port de `play`.
+Les apps du dépôt peuvent être lancées une par une ou toutes ensemble, chacune depuis le worktree voulu. Ce sont les paquets déclarés dans `workspaces` (`package.json`) ou `pnpm-workspace.yaml`, `apps/*` à défaut, qui ont un script `dev`. Ceux dont ce script ne fait que recompiler (`tsc --watch`, `tsup`…) sont laissés de côté : ce sont des bibliothèques. Lancer `play` depuis un autre worktree n'arrête que le serveur qui tient le port de `play`.
 
 Un serveur lancé depuis n'importe quel sous-dossier du dépôt ou d'un de ses worktrees appartient au projet, même si le worktree a été supprimé depuis. Un dépôt séparé se rattache avec `folders`.
 
