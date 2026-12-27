@@ -34,11 +34,11 @@ struct MenuView: View {
 
     private var servers: some View {
         FittingScroll(maxHeight: 620) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
                 if let error = model.configError { ErrorBox(text: error, dismiss: { model.configError = nil }) }
                 if search.allSatisfy(\.isWhitespace) { overview } else { results }
             }
-            .padding(12)
+            .padding(10)
         }
     }
 
@@ -80,10 +80,7 @@ struct MenuView: View {
         ForEach(model.config.followed) { project in
             ProjectSection(model: model, project: project) { page = .activity(project.path, worktree: $0) }
         }
-        if !model.otherServers.isEmpty {
-            if !model.config.followed.isEmpty { Divider() }
-            OtherServersSection(model: model)
-        }
+        if !model.otherServers.isEmpty { OtherServersSection(model: model) }
     }
 
     private func names(_ places: [(String, String?)]) -> String {
@@ -140,16 +137,13 @@ struct MenuView: View {
                 Button("Réglages…") { model.openSettings(nil) }
                 Divider()
                 Button("Quitter (les serveurs continuent)") { NSApp.terminate(nil) }
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("Réglages")
+            } label: { IconLabel(symbol: "gearshape") }
+                .modifier(PlainMenu())
+                .accessibilityLabel("Réglages")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.leading, 20)
+        .padding(.trailing, 14)
+        .padding(.vertical, 8)
     }
 
     private var emptyState: some View {
@@ -178,10 +172,10 @@ struct FollowPage: View {
             HStack(spacing: 8) {
                 IconButton("chevron.left", "Retour", action: close)
                 TextField("Rechercher un projet à suivre", text: $search)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
+                    .font(.rowTitle)
                     .focused($isSearching)
                     .onSubmit { if let first = found.first, !words.isEmpty { toggle(first) } }
-                Button("Terminé", action: close)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
@@ -210,7 +204,7 @@ struct FollowPage: View {
             Divider()
             HStack {
                 Text("Projets de \(model.config.scanRoots.joined(separator: ", "))")
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.rowDetail).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 Button("Choisir un dossier…") { model.chooseFolder() }.controlSize(.small)
             }
@@ -242,12 +236,12 @@ struct CandidateRow: View {
                 Image(systemName: isFollowed ? "checkmark.circle.fill" : "plus.circle")
                     .foregroundStyle(isFollowed ? Color.accentColor : .secondary)
                 Text(candidate.project.name).font(.system(size: 13, weight: isFollowed ? .medium : .regular)).lineLimit(1)
-                if !parent.isEmpty { Text(parent).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                if !parent.isEmpty { Text(parent).font(.rowDetail).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer(minLength: 4)
                 if candidate.hasActiveAgent {
                     AgentBadge(isActive: true)
                 } else {
-                    Text(Format.lastUse(candidate, now: now)).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
+                    Text(Format.lastUse(candidate, now: now)).font(.rowDetail).foregroundStyle(.secondary).fixedSize()
                 }
             }
             .padding(.horizontal, 8)
@@ -262,12 +256,15 @@ struct CandidateRow: View {
     }
 }
 
+/// A project, on one row as long as a single server runs: what runs, where, and what to do about it.
+/// Unfolded, it adds what is only needed now and then.
 struct ProjectSection: View {
     @ObservedObject var model: AppModel
     let project: Project
     /// Opens the activity page, on a worktree or on none.
     let showActivity: (String?) -> Void
     @AppStorage private var isExpanded: Bool
+    @State private var isHovered = false
 
     init(model: AppModel, project: Project, showActivity: @escaping (String?) -> Void) {
         self.model = model
@@ -279,56 +276,131 @@ struct ProjectSection: View {
     var body: some View {
         let servers = model.servers(of: project)
         let worktrees = model.worktrees[project.path] ?? []
-        // Collapsed: only what runs, is changing or failed, so that every project stays in sight.
+        let attached = model.attachedServers(of: project)
+        // Folded: only what runs, is changing or failed, so that every project stays in sight.
         let active = worktrees.filter { worktree in
             servers.contains { $0.worktree == worktree.path }
                 || model.busy[worktree.path] != nil || model.errors[worktree.path] != nil
         }
-        let visible = active + (isExpanded ? worktrees.filter { !active.contains($0) } : [])
+        // The only worktree there is something to say about shares the row of the project.
+        let solo = servers.count > 1 ? nil
+            : active.count == 1 ? active[0]
+            : isExpanded && worktrees.count == 1 ? worktrees[0] : nil
+        let rest = isExpanded ? worktrees.filter { !active.contains($0) && $0 != solo } : []
 
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
+        let server = solo == nil ? nil : servers.first
+        // An empty stack would still take its spacing.
+        let hasMore = isExpanded || !attached.isEmpty || model.confirmations[project.path] != nil
+            || (solo == nil ? !active.isEmpty : model.errors[solo!.path] != nil || server.map { Format.links($0).count > 1 } ?? false)
+
+        VStack(alignment: .leading, spacing: 8) {
+            header(solo: solo, server: server, active: active, worktrees: worktrees)
+            if hasMore {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let confirmation = model.confirmations[project.path] {
+                        ConfirmationBox(confirmation: confirmation) { model.confirmations[project.path] = nil }
+                    }
+                    if let solo {
+                        if let server {
+                            ServerPorts(model: model, project: project, server: server)
+                            if isExpanded { ServerDetails(model: model, worktree: solo, server: server) }
+                        }
+                        WorktreeError(model: model, project: project, worktree: solo)
+                    } else {
+                        ForEach(active) { worktree in
+                            ActiveWorktree(
+                                model: model, project: project, worktree: worktree, worktrees: worktrees,
+                                servers: servers.filter { $0.worktree == worktree.path }, isExpanded: isExpanded,
+                                showActivity: { showActivity(worktree.path) })
+                        }
+                    }
+                    ForEach(attached, id: \.server.id) { annex, server in
+                        LooseServerRow(
+                            model: model, server: server, title: Format.title(of: server, in: annex),
+                            note: annex.isDeleted ? "worktree supprimé" : nil, section: project.path)
+                    }
+                    if isExpanded {
+                        if !rest.isEmpty {
+                            if !active.isEmpty || !attached.isEmpty { Divider() }
+                            VStack(spacing: 0) {
+                                ForEach(rest) { worktree in
+                                    WorktreeRow(model: model, project: project, worktree: worktree) { showActivity(worktree.path) }
+                                }
+                            }
+                        }
+                        activityLink(worktrees)
+                    }
+                }
+                .padding(.leading, Metrics.indent)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .modifier(CardBackground(isRaised: !active.isEmpty || !attached.isEmpty || isExpanded, isHovered: isHovered))
+        .onHover { isHovered = $0 }
+    }
+
+    private func header(solo: Worktree?, server: DevServer?, active: [Worktree], worktrees: [Worktree]) -> some View {
+        HStack(spacing: 0) {
+            StatusDot(state: state(active)).frame(width: Metrics.indent, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
                 Button { isExpanded.toggle() } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                            .rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.secondary)
-                        Text(project.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        if worktrees.count > 1 {
-                            Text("\(worktrees.count) worktrees").font(.system(size: 11)).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 4)
-                        // What a click on the button launches.
-                        if !isExpanded, let last = model.lastChoice(of: project), worktrees.count > 1 || last.target != nil {
-                            Text(([worktrees.count > 1 ? last.worktree.name : nil, last.target?.name] as [String?]).compactMap { $0 }.joined(separator: " · "))
-                                .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        }
+                    HStack(spacing: 5) {
+                        Text(project.name).font(.rowTitle.weight(active.isEmpty ? .medium : .semibold)).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tertiary)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(project.port.map { "Un seul worktree à la fois, port \($0)" } ?? project.path)
                 .accessibilityLabel("\(project.name), \(isExpanded ? "replier" : "déplier")")
-                if !isExpanded { LaunchMenu(model: model, project: project, worktrees: worktrees) }
+                if let solo {
+                    HStack(spacing: 4) {
+                        PlaceMenu(model: model, project: project, worktree: solo, worktrees: worktrees)
+                        if let server {
+                            Text("·")
+                            ServerStatus(model: model, server: server)
+                        }
+                    }
+                    .font(.rowDetail).foregroundStyle(.secondary)
+                }
             }
-            .frame(minHeight: 24)
-            .contextMenu { projectActions }
-
-            if let confirmation = model.confirmations[project.path] {
-                ConfirmationBox(confirmation: confirmation) { model.confirmations[project.path] = nil }
+            Spacer(minLength: 8)
+            if let solo, let label = model.busy[solo.path] {
+                BusyLabel(text: label)
+            } else if let solo, let server {
+                ServerControls(model: model, project: project, worktree: solo, server: server)
+            } else if solo == nil, !active.isEmpty {
+                LaunchTextMenu(model: model, project: project, worktrees: worktrees)
+            } else if solo != nil || !isExpanded {
+                LaunchControl(model: model, project: project, worktrees: worktrees)
             }
-            ForEach(visible) { worktree in
-                WorktreeRow(
-                    model: model, project: project, worktree: worktree,
-                    servers: servers.filter { $0.worktree == worktree.path }, isProjectExpanded: isExpanded,
-                    showActivity: { showActivity(worktree.path) })
-            }
-            ForEach(model.attachedServers(of: project), id: \.server.id) { annex, server in
-                LooseServerRow(
-                    model: model, server: server, title: Format.title(of: server, in: annex),
-                    note: annex.isDeleted ? "worktree supprimé" : nil, section: project.path)
-            }
-            if isExpanded { activityLink(worktrees) }
         }
+        .frame(minHeight: Metrics.control)
+        .contentShape(Rectangle())
+        .onTapGesture { isExpanded.toggle() }
+        .help(solo?.path ?? project.port.map { "Un seul worktree à la fois, port \($0)" } ?? project.path)
+        .contextMenu {
+            if let solo {
+                WorktreeActions(model: model, project: project, worktree: solo) { showActivity(solo.path) }
+            } else {
+                Button("Activité et nettoyage") { showActivity(nil) }
+                Button("Ouvrir dans l'éditeur") { model.openInEditor(project.root) }
+            }
+            Divider()
+            Button("Réglages du projet…") { model.openSettings(project.path) }
+            Button("Monter") { model.move(project, by: -1) }.disabled(!model.canMove(project, by: -1))
+            Button("Descendre") { model.move(project, by: 1) }.disabled(!model.canMove(project, by: 1))
+            Divider()
+            Button("Ne plus suivre") { model.unfollow(project.path) }
+        }
+    }
+
+    private func state(_ active: [Worktree]) -> StatusDot.State {
+        let servers = model.servers(of: project)
+        if servers.contains(where: { !$0.ports.isEmpty }) { return .running }
+        if !servers.isEmpty || active.contains(where: { model.busy[$0.path] != nil }) { return .starting }
+        return active.isEmpty ? .stopped : .failed
     }
 
     private func activityLink(_ worktrees: [Worktree]) -> some View {
@@ -336,58 +408,106 @@ struct ProjectSection: View {
         return Button { showActivity(nil) } label: {
             HStack(spacing: 4) {
                 Text("Activité et nettoyage" + (finished > 0 ? " · " + Format.count(finished, "terminé") : ""))
-                Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
             }
-            .font(.system(size: 11)).foregroundStyle(.secondary)
-            .padding(.leading, 24).padding(.vertical, 3)
+            .font(.rowDetail).foregroundStyle(.secondary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help("Temps et coût des agents par feature, PR et MR, worktrees à supprimer")
     }
-
-    @ViewBuilder private var projectActions: some View {
-        Button("Activité et nettoyage") { showActivity(nil) }
-        Button("Ouvrir dans l'éditeur") { model.openInEditor(project.root) }
-        Button("Réglages du projet…") { model.openSettings(project.path) }
-        Divider()
-        Button("Monter") { model.move(project, by: -1) }.disabled(!model.canMove(project, by: -1))
-        Button("Descendre") { model.move(project, by: 1) }.disabled(!model.canMove(project, by: 1))
-        Divider()
-        Button("Ne plus suivre") { model.unfollow(project.path) }
-    }
 }
 
-/// Launches any of `worktrees`: a plain button when there is nothing to choose, else a menu of worktrees, then of apps.
-struct LaunchMenu: View {
+// MARK: Launching
+
+/// ▶ where a running project has ■. What it launches is written next to it when there is a choice, and changed there.
+struct LaunchControl: View {
     @ObservedObject var model: AppModel
     let project: Project
     let worktrees: [Worktree]
-    var isServing = false
 
     var body: some View {
         let targets = model.targets[project.path] ?? []
-        let title = isServing && !targets.isEmpty ? "Lancer aussi" : model.replaced(by: nil, of: project).isEmpty ? "Lancer" : "Basculer"
-        Group {
+        let title = LaunchChoices.title(model, project)
+        let symbol = title == "Basculer" ? "arrow.left.arrow.right" : "play.fill"
+        HStack(spacing: 4) {
             if worktrees.count == 1, targets.isEmpty {
-                if !model.isRunning(nil, in: worktrees[0], of: project) {
-                    Button(title) { model.serve(worktrees[0], of: project) }
+                IconButton(symbol, "\(title) \(Format.place(worktrees[0]))") { model.serve(worktrees[0], of: project) }
+            } else if let last = model.lastChoice(of: project), worktrees.contains(last.worktree) {
+                Menu { LaunchChoices(model: model, project: project, worktrees: worktrees) } label: {
+                    MenuLabel(text: name(of: last)).font(.rowDetail).foregroundStyle(.secondary)
                 }
+                .modifier(PlainMenu())
+                .help("Choisir quoi lancer")
+                IconButton(symbol, "\(title) \(name(of: last))") { model.pick(last) }
             } else if !worktrees.isEmpty {
-                if let last = model.lastChoice(of: project), worktrees.contains(last.worktree) {
-                    Menu(title) { menu(targets) } primaryAction: { model.pick(last) }
-                        .help("Relancer \(([last.target?.name, last.worktree.name] as [String?]).compactMap { $0 }.joined(separator: " depuis "))")
-                } else {
-                    Menu(title) { menu(targets) }
-                }
+                Menu { LaunchChoices(model: model, project: project, worktrees: worktrees) } label: { IconLabel(symbol: symbol) }
+                    .modifier(PlainMenu())
+                    .help(title + "…")
+                    .accessibilityLabel(title)
             }
         }
-        .controlSize(.small)
-        .fixedSize()
         .disabled(model.isBusy(project))
     }
 
-    @ViewBuilder private func menu(_ targets: [Target]) -> some View {
+    private func name(of choice: AppModel.Choice) -> String {
+        let parts = [worktrees.count > 1 ? Format.place(choice.worktree) : nil, choice.target?.name].compactMap { $0 }
+        return parts.isEmpty ? "tout le projet" : parts.joined(separator: " · ")
+    }
+}
+
+/// For a project where several things already run: ▶ would not say that it adds to them.
+struct LaunchTextMenu: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let worktrees: [Worktree]
+
+    var body: some View {
+        Menu { LaunchChoices(model: model, project: project, worktrees: worktrees) } label: {
+            MenuLabel(text: LaunchChoices.title(model, project)).font(.rowDetail).foregroundStyle(.secondary)
+        }
+        .modifier(PlainMenu())
+        .disabled(model.isBusy(project))
+    }
+}
+
+/// Where a server runs; opens the list of what can be launched instead, or as well.
+struct PlaceMenu: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let worktree: Worktree
+    let worktrees: [Worktree]
+
+    var body: some View {
+        // A side server (tests, preview) leaves the project itself to launch.
+        if worktrees.count > 1 || !(model.targets[project.path] ?? []).isEmpty || !model.isRunning(nil, in: worktree, of: project) {
+            Menu {
+                Section(LaunchChoices.title(model, project)) {
+                    LaunchChoices(model: model, project: project, worktrees: worktrees)
+                }
+            } label: { MenuLabel(text: Format.place(worktree)) }
+                .modifier(PlainMenu())
+                .disabled(model.isBusy(project))
+                .help("\(worktree.path)\nBranche \(worktree.branch)")
+        } else {
+            Text(Format.place(worktree)).lineLimit(1).truncationMode(.middle)
+        }
+    }
+}
+
+/// Worktrees, then apps, when there are several of them.
+struct LaunchChoices: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let worktrees: [Worktree]
+
+    @MainActor static func title(_ model: AppModel, _ project: Project) -> String {
+        if !model.replaced(by: nil, of: project).isEmpty { return "Basculer" }
+        return model.servers(of: project).isEmpty ? "Lancer" : "Lancer aussi"
+    }
+
+    var body: some View {
+        let targets = model.targets[project.path] ?? []
         if worktrees.count == 1 {
             choices(worktrees[0], targets)
         } else {
@@ -405,7 +525,7 @@ struct LaunchMenu: View {
     @ViewBuilder private func choices(_ worktree: Worktree, _ targets: [Target]) -> some View {
         Button("Tout le projet") { model.serve(worktree, of: project) }
             .disabled(model.isRunning(nil, in: worktree, of: project))
-        Divider()
+        if !targets.isEmpty { Divider() }
         ForEach(targets) { target in
             Button(target.name + target.ports.map { "  :\($0)" }.joined()) {
                 model.serve(worktree, target: target, of: project)
@@ -415,125 +535,209 @@ struct LaunchMenu: View {
     }
 
     private func label(_ worktree: Worktree) -> String {
-        let name = worktree.name == worktree.branch ? worktree.name : "\(worktree.name) (\(worktree.branch))"
-        return name + (worktree.lastActivity.map { " · " + Format.ago($0, now: model.now) } ?? "")
+        let detail = worktree.isMain ? "checkout principal" : worktree.name == worktree.branch ? nil : worktree.branch
+        return Format.place(worktree) + (detail.map { " (\($0))" } ?? "")
+            + (worktree.lastActivity.map { " · " + Format.ago($0, now: model.now) } ?? "")
     }
 }
 
+// MARK: Worktrees
+
+/// One that runs, is changing or failed, in a project where it is not the only one.
+struct ActiveWorktree: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let worktree: Worktree
+    let worktrees: [Worktree]
+    let servers: [DevServer]
+    let isExpanded: Bool
+    let showActivity: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if servers.isEmpty {
+                WorktreeRow(model: model, project: project, worktree: worktree, showActivity: showActivity)
+            }
+            ForEach(servers) { server in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            PlaceMenu(model: model, project: project, worktree: worktree, worktrees: worktrees)
+                                .font(.system(size: 13))
+                            ServerStatus(model: model, server: server).font(.rowDetail).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        if let label = model.busy[worktree.path] {
+                            BusyLabel(text: label)
+                        } else {
+                            ServerControls(model: model, project: project, worktree: worktree, server: server)
+                        }
+                    }
+                    ServerPorts(model: model, project: project, server: server)
+                    if isExpanded { ServerDetails(model: model, worktree: worktree, server: server) }
+                }
+                .contentShape(Rectangle())
+                .contextMenu { WorktreeActions(model: model, project: project, worktree: worktree, showActivity: showActivity) }
+            }
+            WorktreeError(model: model, project: project, worktree: worktree)
+        }
+    }
+}
+
+/// One where nothing runs.
 struct WorktreeRow: View {
     @ObservedObject var model: AppModel
     let project: Project
     let worktree: Worktree
-    let servers: [DevServer]
-    /// Collapsed, the project's own button launches; a failed worktree keeps one to retry.
-    let isProjectExpanded: Bool
     let showActivity: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                StatusDot(state: servers.isEmpty ? .stopped : servers.allSatisfy { $0.ports.isEmpty } ? .starting : .running)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(worktree.name).font(.system(size: 13, weight: servers.isEmpty ? .regular : .medium)).lineLimit(1)
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }
-                Spacer(minLength: 4)
-                if let label = model.busy[worktree.path] {
-                    Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
-                    ProgressView().controlSize(.small)
-                } else if isProjectExpanded || servers.isEmpty {
-                    LaunchMenu(model: model, project: project, worktrees: [worktree], isServing: !servers.isEmpty)
-                }
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Format.place(worktree)).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                Text(Format.details(worktree, now: model.now))
+                    .font(.rowDetail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
-            ForEach(servers) { ServerLine(model: model, project: project, worktree: worktree, server: $0) }
-            if let error = model.errors[worktree.path] {
-                ErrorBox(text: error, onLog: { model.openLog(model.latestLog(of: worktree.path, project: project)) }) { model.errors[worktree.path] = nil }
+            Spacer(minLength: 0)
+            if let label = model.busy[worktree.path] {
+                BusyLabel(text: label)
+            } else {
+                LaunchControl(model: model, project: project, worktrees: [worktree])
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(
-            RoundedRectangle(cornerRadius: 7)
-                .fill(Color.primary.opacity(servers.isEmpty ? (isHovered ? 0.05 : 0) : 0.07)))
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
-        .help(worktree.path)
-        .contextMenu {
-            Button(worktree.isMain ? "Activité" : "Activité et nettoyage", action: showActivity)
-            if let request = worktree.request, let url = URL(string: request.url) {
-                Button("Ouvrir la \(Format.state(request))") { NSWorkspace.shared.open(url) }
-            }
-            Divider()
-            Button("Ouvrir dans l'éditeur") { model.openInEditor(worktree.path) }
-            Button("Afficher dans le Finder") {
-                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: worktree.path)
-            }
-            Button("Copier le chemin") { copy(worktree.path) }
-            Divider()
-            Button("Voir les logs") { model.openLog(model.latestLog(of: worktree.path, project: project)) }
-                .disabled(model.latestLog(of: worktree.path, project: project) == nil)
-            Button("Voir les logs du lancement précédent") { model.openLog(model.previousLog(of: worktree.path, project: project)) }
-                .disabled(model.previousLog(of: worktree.path, project: project) == nil)
-        }
-    }
-
-    private var subtitle: String {
-        var parts = [worktree.branch]
-        if let date = worktree.lastActivity { parts.append(Format.ago(date, now: model.now)) }
-        if worktree.changes > 0 { parts.append("\(worktree.changes) modif\(worktree.changes > 1 ? "s" : "")") }
-        if worktree.outcome != nil { parts.append("terminé") }
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+        .help("\(worktree.path)\nBranche \(worktree.branch)")
+        .contextMenu { WorktreeActions(model: model, project: project, worktree: worktree, showActivity: showActivity) }
     }
 }
 
-struct ServerLine: View {
+struct WorktreeActions: View {
     @ObservedObject var model: AppModel
     let project: Project
+    let worktree: Worktree
+    let showActivity: () -> Void
+
+    var body: some View {
+        Button(worktree.isMain ? "Activité" : "Activité et nettoyage", action: showActivity)
+        if let request = worktree.request, let url = URL(string: request.url) {
+            Button("Ouvrir la \(Format.state(request))") { NSWorkspace.shared.open(url) }
+        }
+        Divider()
+        Button("Ouvrir dans l'éditeur") { model.openInEditor(worktree.path) }
+        Button("Afficher dans le Finder") { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: worktree.path) }
+        Button("Copier le chemin") { copy(worktree.path) }
+        Divider()
+        Button("Voir les logs") { model.openLog(model.latestLog(of: worktree.path, project: project)) }
+            .disabled(model.latestLog(of: worktree.path, project: project) == nil)
+        Button("Voir les logs du lancement précédent") { model.openLog(model.previousLog(of: worktree.path, project: project)) }
+            .disabled(model.previousLog(of: worktree.path, project: project) == nil)
+    }
+}
+
+struct WorktreeError: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let worktree: Worktree
+
+    var body: some View {
+        if let error = model.errors[worktree.path] {
+            ErrorBox(text: error, onLog: { model.openLog(model.latestLog(of: worktree.path, project: project)) }) {
+                model.errors[worktree.path] = nil
+            }
+        }
+    }
+}
+
+// MARK: Servers
+
+/// Since when, and what is out of the ordinary.
+struct ServerStatus: View {
+    @ObservedObject var model: AppModel
+    let server: DevServer
+    /// Without a place to unfold, the load is always shown.
+    var showsLoad = false
+
+    var body: some View {
+        let load = model.loads[server.id]
+        HStack(spacing: 4) {
+            Text(server.ports.isEmpty ? "démarre…" : "depuis " + Format.uptime(since: server.root.start, now: model.now))
+                .monospacedDigit().fixedSize()
+                .help("Lancé le \(server.root.start.formatted(date: .abbreviated, time: .shortened)), pid \(server.root.pid)")
+            if let load, showsLoad || load.isHigh {
+                Text("·")
+                LoadLabel(load: load)
+            }
+            if case .agent(let isActive) = server.origin { AgentBadge(isActive: isActive).padding(.leading, 2) }
+        }
+    }
+}
+
+/// Open, restart, stop. Several ports do not fit here: `ServerPorts` shows them below.
+struct ServerControls: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let worktree: Worktree
+    let server: DevServer
+
+    var body: some View {
+        let links = Format.links(server)
+        HStack(spacing: 2) {
+            if links.count == 1 {
+                PortButtons(server: server, links: links) { model.url(of: server, port: $0, project: project) }
+                    .fixedSize().padding(.trailing, 4)
+            }
+            if project.port == nil || server.ports.contains(project.port!) {
+                IconButton("arrow.clockwise", "Redémarrer") { model.restart(server, worktree, of: project) }
+            }
+            IconButton("stop.fill", "Arrêter") { model.stop(server, section: project.path) }
+        }
+        .disabled(model.isBusy(project))
+    }
+}
+
+struct ServerPorts: View {
+    @ObservedObject var model: AppModel
+    let project: Project
+    let server: DevServer
+
+    var body: some View {
+        let links = Format.links(server)
+        if links.count > 1 {
+            PortButtons(server: server, links: links) { model.url(of: server, port: $0, project: project) }
+        }
+    }
+}
+
+/// What an unfolded project adds about a server: state of its worktree, load, logs.
+struct ServerDetails: View {
+    @ObservedObject var model: AppModel
     let worktree: Worktree
     let server: DevServer
     @State private var showsLog = false
 
     var body: some View {
-        let links = Format.links(server)
-        VStack(alignment: .leading, spacing: 2) {
-            // Several named apps do not fit next to the controls.
-            if links.count > 2 { ports(links) }
-            HStack(spacing: 6) {
-                if links.count <= 2 { ports(links) }
-                details
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                // The date would be mistaken for the one of the launch, and a high load is already in the row.
+                let details = Format.details(worktree, now: nil)
+                if !details.isEmpty { Text(details).lineLimit(1).truncationMode(.middle) }
+                if let load = model.loads[server.id], !load.isHigh {
+                    if !details.isEmpty { Text("·") }
+                    LoadLabel(load: load)
+                }
+                Spacer(minLength: 8)
+                if server.origin == .vigie {
+                    Button(showsLog ? "Masquer les logs" : "Logs") { showsLog.toggle() }.controlSize(.small).fixedSize()
+                }
+                Button("Éditeur") { model.openInEditor(worktree.path) }.controlSize(.small).fixedSize()
+                    .help("Ouvrir le worktree dans l'éditeur")
             }
+            .font(.rowDetail).foregroundStyle(.secondary)
             if showsLog {
                 LogPanel(log: Launcher.logURL(for: worktree.path, target: server.target)) { model.openLog($0) }
             }
         }
-        .padding(.leading, 16)
-        .disabled(model.isBusy(project))
-    }
-
-    private func ports(_ links: [Format.Link]) -> some View {
-        PortButtons(server: server, links: links) { model.url(of: server, port: $0, project: project) }
-    }
-
-    @ViewBuilder private var details: some View {
-        if server.ports.isEmpty {
-            Text("\(server.target.map { $0 + " " } ?? "")démarre…").font(.system(size: 11)).foregroundStyle(.secondary)
-        }
-        Text(Format.uptime(since: server.root.start, now: model.now))
-            .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
-            .help("Lancé le \(server.root.start.formatted(date: .abbreviated, time: .shortened)), pid \(server.root.pid)")
-        LoadLabel(load: model.loads[server.id])
-        if case .agent(let active) = server.origin {
-            AgentBadge(isActive: active)
-        }
-        Spacer()
-        if server.origin == .vigie {
-            IconButton(showsLog ? "doc.text.fill" : "doc.text", showsLog ? "Masquer les logs" : "Voir les logs") { showsLog.toggle() }
-        }
-        if project.port == nil || server.ports.contains(project.port!) {
-            IconButton("arrow.clockwise", "Redémarrer") { model.restart(server, worktree, of: project) }
-        }
-        IconButton("stop.fill", "Arrêter") { model.stop(server, section: project.path) }
     }
 }
 
@@ -542,12 +746,21 @@ struct OtherServersSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Autres serveurs").font(.system(size: 12, weight: .semibold))
+            Text("Autres serveurs").font(.rowDetail.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.leading, 10).padding(.top, 6)
             if let confirmation = model.confirmations[""] {
                 ConfirmationBox(confirmation: confirmation) { model.confirmations[""] = nil }
             }
             ForEach(model.otherServers) { server in
-                LooseServerRow(model: model, server: server, title: Format.title(of: server), canAdopt: server.root.name != "kubectl", section: "")
+                HStack(alignment: .top, spacing: 0) {
+                    StatusDot(state: server.ports.isEmpty ? .starting : .running)
+                        .frame(width: Metrics.indent, height: Metrics.control, alignment: .leading)
+                    LooseServerRow(
+                        model: model, server: server, title: Format.title(of: server), canAdopt: server.root.name != "kubectl", section: "")
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .modifier(CardBackground(isRaised: true, isHovered: false))
             }
         }
     }
@@ -565,29 +778,36 @@ struct LooseServerRow: View {
 
     var body: some View {
         let key = server.worktree ?? server.id
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                StatusDot(state: server.ports.isEmpty ? .starting : .running)
-                Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
-                    .help("\(server.root.cwd)\n\(server.root.args.joined(separator: " "))")
-                PortButtons(server: server, links: Format.links(server).map { Format.Link(port: $0.port, label: ":\($0.port)") }) {
-                    model.url(of: server, port: $0, project: nil)
+        let links = Format.links(server).map { Format.Link(port: $0.port, label: ":\($0.port)") }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                        .help("\(server.root.cwd)\n\(server.root.args.joined(separator: " "))")
+                    HStack(spacing: 4) {
+                        ServerStatus(model: model, server: server, showsLoad: true)
+                        if let note { Text("· " + note).foregroundStyle(.orange).fixedSize() }
+                    }
+                    .font(.rowDetail).foregroundStyle(.secondary)
                 }
-                Text(Format.uptime(since: server.root.start, now: model.now))
-                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
-                if let note { Text(note).font(.system(size: 11)).foregroundStyle(.orange).fixedSize() }
-                LoadLabel(load: model.loads[server.id])
-                Spacer(minLength: 4)
-                if model.busy[key] != nil {
-                    ProgressView().controlSize(.small)
+                Spacer(minLength: 0)
+                if let label = model.busy[key] {
+                    BusyLabel(text: label)
                 } else {
-                    if canAdopt { adoptMenu }
-                    IconButton("stop.fill", "Arrêter") { model.stop(server, section: section) }
+                    HStack(spacing: 2) {
+                        if links.count == 1 { ports(links).fixedSize().padding(.trailing, 4) }
+                        if canAdopt { adoptMenu }
+                        IconButton("stop.fill", "Arrêter") { model.stop(server, section: section) }
+                    }
                 }
             }
-            .padding(.horizontal, 8)
+            if links.count > 1 { ports(links) }
             if let error = model.errors[key] { ErrorBox(text: error, dismiss: { model.errors[key] = nil }) }
         }
+    }
+
+    private func ports(_ links: [Format.Link]) -> some View {
+        PortButtons(server: server, links: links) { model.url(of: server, port: $0, project: nil) }
     }
 
     private var adoptMenu: some View {
@@ -600,29 +820,99 @@ struct LooseServerRow: View {
                     }
                 }
             }
-        } label: {
-            Image(systemName: "plus")
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Suivre ce projet, ou le rattacher à un autre")
-        .accessibilityLabel("Suivre ou rattacher")
+        } label: { IconLabel(symbol: "plus") }
+            .modifier(PlainMenu())
+            .help("Suivre ce projet, ou le rattacher à un autre")
+            .accessibilityLabel("Suivre ou rattacher")
     }
 }
 
 // MARK: Pieces
 
+enum Metrics {
+    /// From the status dot to the names: everything about a project lines up there.
+    static let indent: CGFloat = 18
+    /// Side of an icon button.
+    static let control: CGFloat = 26
+}
+
+extension Font {
+    static let rowTitle = Font.system(size: 14)
+    static let rowDetail = Font.system(size: 12)
+}
+
+/// Raised: something runs there, or it is unfolded.
+struct CardBackground: ViewModifier {
+    let isRaised: Bool
+    let isHovered: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10)
+        let fill = isRaised ? Color.white.opacity(scheme == .dark ? 0.09 : 0.75) : Color.primary.opacity(isHovered ? 0.05 : 0)
+        content.background(shape.fill(fill).overlay(shape.strokeBorder(Color.primary.opacity(isRaised ? 0.08 : 0))))
+    }
+}
+
+/// A menu that looks like its label only.
+struct PlainMenu: ViewModifier {
+    func body(content: Content) -> some View {
+        content.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+    }
+}
+
+struct MenuLabel: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(text).lineLimit(1).truncationMode(.middle)
+            Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct BusyLabel: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(text).font(.rowDetail).foregroundStyle(.secondary)
+            ProgressView().controlSize(.small)
+        }
+        .fixedSize()
+    }
+}
+
 struct StatusDot: View {
-    enum State { case running, starting, stopped }
+    enum State { case running, starting, stopped, failed }
     let state: State
 
     var body: some View {
         Circle()
-            .fill(state == .running ? Color.green : state == .starting ? .orange : .clear)
+            .fill(color)
             .overlay(Circle().strokeBorder(Color.secondary.opacity(state == .stopped ? 0.5 : 0)))
             .frame(width: 8, height: 8)
-            .accessibilityLabel(state == .running ? "lancé" : state == .starting ? "démarre" : "arrêté")
+            .accessibilityLabel(label)
+    }
+
+    private var color: Color {
+        switch state {
+        case .running: .green
+        case .starting: .orange
+        case .stopped: .clear
+        case .failed: .red
+        }
+    }
+
+    private var label: String {
+        switch state {
+        case .running: "lancé"
+        case .starting: "démarre"
+        case .stopped: "arrêté"
+        case .failed: "en échec"
+        }
     }
 }
 
@@ -632,7 +922,7 @@ struct AgentBadge: View {
 
     var body: some View {
         Text(text ?? (isActive ? "agent actif" : "agent terminé"))
-            .font(.system(size: 10, weight: .medium)).fixedSize()
+            .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.primary).fixedSize()
             .padding(.horizontal, 5).padding(.vertical, 1)
             .background(Capsule().fill((isActive ? Color.orange : Color.secondary).opacity(0.18)))
     }
@@ -644,13 +934,16 @@ struct PortButtons: View {
     let url: (Int) -> URL?
 
     var body: some View {
-        FlowLayout(spacing: 8) {
+        FlowLayout(spacing: 6) {
             ForEach(links.prefix(12), id: \.self) { link in
                 Button { url(link.port).map { _ = NSWorkspace.shared.open($0) } } label: {
-                    Text(link.label).font(.system(size: 11, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Color.accentColor).fixedSize()
+                    HStack(spacing: 4) {
+                        Text(link.label).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                        Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                    }
+                    .fixedSize()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PortStyle())
                 .help("Ouvrir dans le navigateur. Clic droit pour copier l'adresse.")
                 .contextMenu {
                     if let url = url(link.port) {
@@ -668,6 +961,19 @@ struct PortButtons: View {
     }
 }
 
+private struct PortStyle: ButtonStyle {
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 7)
+                .fill(Color.accentColor.opacity(configuration.isPressed ? 0.4 : isHovered ? 0.28 : 0.16)))
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+    }
+}
+
 @MainActor func copy(_ text: String) {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(text, forType: .string)
@@ -675,16 +981,14 @@ struct PortButtons: View {
 
 /// Memory, and processor when it is busy; orange when it is worth a restart.
 struct LoadLabel: View {
-    let load: AppModel.Load?
+    let load: AppModel.Load
 
     var body: some View {
-        if let load {
-            let processor = load.processor ?? 0
-            Text(Format.memory(load.memory) + (processor >= 50 ? " · \(processor) %" : ""))
-                .font(.system(size: 11)).monospacedDigit().fixedSize()
-                .foregroundStyle(load.memory >= 3_000_000_000 || processor >= 150 ? Color.orange : .secondary)
-                .help("Mémoire du serveur et de ses processus. Processeur : \(processor) % d'un cœur.")
-        }
+        let processor = load.processor ?? 0
+        Text(Format.memory(load.memory) + (processor >= 50 ? " · \(processor) %" : ""))
+            .monospacedDigit().fixedSize()
+            .foregroundStyle(load.isHigh ? Color.orange : .secondary)
+            .help("Mémoire du serveur et de ses processus. Processeur : \(processor) % d'un cœur.")
     }
 }
 
@@ -735,13 +1039,13 @@ struct ChoiceRow: View {
                 StatusDot(state: choice.server == nil ? .stopped : .running)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
-                        Text(choice.project.name).font(.system(size: 13, weight: .medium))
-                        if let target = choice.target { Text(target.name).font(.system(size: 13)) }
+                        Text(choice.project.name).font(.rowTitle.weight(.medium))
+                        if let target = choice.target { Text(target.name).font(.rowTitle) }
                     }
-                    Text(place).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Text(Format.place(choice.worktree)).font(.rowDetail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 4)
-                Text(action).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(action).font(.rowDetail).foregroundStyle(.secondary)
                 if isSelected { Image(systemName: "return").font(.system(size: 10)).foregroundStyle(.secondary) }
             }
             .padding(.horizontal, 8)
@@ -750,11 +1054,6 @@ struct ChoiceRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    private var place: String {
-        let worktree = choice.worktree
-        return worktree.name == worktree.branch || worktree.branch.isEmpty ? worktree.name : "\(worktree.name) · \(worktree.branch)"
     }
 
     private var action: String {
@@ -772,13 +1071,14 @@ struct Notice<Actions: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(.secondary)
+            Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 18)
             Text(text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             HStack(spacing: 6) { actions }.controlSize(.small).fixedSize()
         }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Color.accentColor.opacity(0.1)))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.1)))
     }
 }
 
@@ -801,7 +1101,7 @@ struct FlowLayout: Layout {
         var (x, y, lineHeight, maxX): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         for size in subviews.map({ $0.sizeThatFits(.unspecified) }) {
             if x > 0, x + size.width > width + 0.5 {
-                (x, y, lineHeight) = (0, y + lineHeight + 3, 0)
+                (x, y, lineHeight) = (0, y + lineHeight + 6, 0)
             }
             points.append(CGPoint(x: x, y: y))
             maxX = max(maxX, x + size.width)
@@ -824,12 +1124,27 @@ struct IconButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 11)).frame(width: 22, height: 20).contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .help(label)
-        .accessibilityLabel(label)
+        Button(action: action) { IconLabel(symbol: symbol) }
+            .buttonStyle(.plain)
+            .help(label)
+            .accessibilityLabel(label)
+    }
+}
+
+/// The look of an icon button, for menus as well.
+struct IconLabel: View {
+    let symbol: String
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+            .foregroundStyle(isHovered && isEnabled ? .primary : .secondary)
+            .opacity(isEnabled ? 1 : 0.4)
+            .frame(width: Metrics.control, height: Metrics.control)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(isHovered && isEnabled ? 0.09 : 0)))
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
     }
 }
 
@@ -856,8 +1171,9 @@ struct ConfirmationBox: View {
             }
             .controlSize(.small)
         }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Color.orange.opacity(0.14)))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.14)))
     }
 }
 
@@ -879,7 +1195,8 @@ struct ErrorBox: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Color.red.opacity(0.12)))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.red.opacity(0.12)))
     }
 }

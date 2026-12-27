@@ -34,7 +34,7 @@ struct ActivityPage: View {
             } else {
                 VStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Lecture de l'historique des agents…").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("Lecture de l'historique des agents…").font(.rowDetail).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 160)
             }
@@ -61,12 +61,15 @@ struct ActivityPage: View {
     private var header: some View {
         HStack(spacing: 8) {
             IconButton("chevron.left", "Retour", action: close)
-            Text(project.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            Text(project.name).font(.rowTitle.weight(.semibold)).lineLimit(1)
             Spacer(minLength: 4)
             if let features {
-                CostLabel(
-                    tokens: features.reduce(Tokens()) { $0 + $1.tokens }, cost: features.reduce(Cost()) { $0 + $1.cost },
-                    seconds: Feature.seconds(of: features), isStrong: true)
+                VStack(alignment: .trailing, spacing: 1) {
+                    CostLabel(
+                        tokens: features.reduce(Tokens()) { $0 + $1.tokens }, cost: features.reduce(Cost()) { $0 + $1.cost },
+                        seconds: Feature.seconds(of: features), isStrong: true)
+                    Text("coût API · travail des agents").font(.system(size: 11)).foregroundStyle(.secondary)
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -88,7 +91,7 @@ struct ActivityPage: View {
                 }
             }
             if let problem = model.requestProblems[project.path] {
-                Label(problem, systemImage: "wifi.exclamationmark").font(.system(size: 11)).foregroundStyle(.secondary)
+                Label(problem, systemImage: "wifi.exclamationmark").font(.rowDetail).foregroundStyle(.secondary)
                     .padding(.horizontal, 8).padding(.top, 6)
                     .help("Les PR et MR sont lues avec gh et glab, avec les comptes auxquels ils sont connectés.")
             }
@@ -159,7 +162,7 @@ private struct FeatureRow: View {
                             Text(feature.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
                             if feature.isWorking || feature.isWaiting(now: model.now) { SessionBadge(isWorking: feature.isWorking) }
                         }
-                        Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(subtitle).font(.rowDetail).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 4)
                     if !feature.sessions.isEmpty { CostLabel(tokens: feature.tokens, cost: feature.cost, seconds: feature.seconds) }
@@ -173,7 +176,7 @@ private struct FeatureRow: View {
                     ForEach(feature.requests, id: \.url) { RequestLine(request: $0, showsRepository: feature.requests.count > 1) }
                     ForEach(feature.sessions.prefix(8)) { SessionLine(session: $0, now: model.now) }
                     if feature.sessions.count > 8 {
-                        Text("et \(Format.count(feature.sessions.count - 8, "session")) avant").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("et \(Format.count(feature.sessions.count - 8, "session")) avant").font(.rowDetail).foregroundStyle(.secondary)
                     }
                     if let cleanup { cleaning(cleanup) }
                 }
@@ -214,11 +217,11 @@ private struct FeatureRow: View {
                     Label("\(Format.count(cleanup.localCommits, "commit")) sur aucun dépôt distant, dans la branche", systemImage: "arrow.triangle.branch")
                 }
             }
-            .font(.system(size: 11)).foregroundStyle(.secondary)
+            .font(.rowDetail).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             if let label = model.busy[cleanup.id] {
-                Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(label).font(.rowDetail).foregroundStyle(.secondary)
                 ProgressView().controlSize(.small)
             } else if cleanup.isSafe {
                 Button("Supprimer le worktree…") { model.remove([cleanup], of: project) }.controlSize(.small).fixedSize()
@@ -238,7 +241,7 @@ private struct SessionLine: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.title ?? "Session sans titre").font(.system(size: 12)).lineLimit(1)
                 Text("\(session.agent) · \(session.isActive ? "commencée " + Format.ago(session.start, now: now) : Format.ago(session.end, now: now))")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .font(.rowDetail).foregroundStyle(.secondary)
             }
             if let live = session.live, live.isWorking || live.isWaiting(now: now) { SessionBadge(isWorking: live.isWorking) }
             Spacer(minLength: 4)
@@ -283,9 +286,9 @@ private struct CostLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(Format.money(cost)).fontWeight(isStrong ? .semibold : .medium)
-            Text(Format.duration(seconds)).foregroundStyle(.secondary).frame(minWidth: 46, alignment: .trailing)
+            Text(Format.duration(seconds)).foregroundStyle(.secondary).frame(minWidth: 50, alignment: .trailing)
         }
-        .font(.system(size: 11)).monospacedDigit().fixedSize()
+        .font(.rowDetail).monospacedDigit().fixedSize()
         .help("""
         \(Format.money(cost)) au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement\(cost.isPartial ? "\nPrix inconnu pour une partie des modèles" : "")
         \(Format.tokens(tokens.total)) tokens : \(Format.tokens(tokens.input + tokens.cacheWrite)) lus, \(Format.tokens(tokens.output)) écrits

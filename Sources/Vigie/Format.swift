@@ -92,6 +92,24 @@ enum Format {
         return String(format: "%.1f Go", gigabytes).replacingOccurrences(of: ".", with: ",")
     }
 
+    /// What a worktree is called in the menu. The main checkout is known by its branch: `main` would read as one.
+    static func place(_ worktree: Worktree) -> String {
+        worktree.isMain && !worktree.branch.isEmpty ? worktree.branch : worktree.name
+    }
+
+    /// `feat/panier · il y a 5 min · 3 modifs`, the branch only when the name does not tell it.
+    /// - Parameter now: nil to leave the date out.
+    static func details(_ worktree: Worktree, now: Date?) -> String {
+        let isTold = worktree.branch == worktree.name || worktree.branch.hasSuffix("/" + worktree.name)
+        let parts = [
+            worktree.isMain ? "checkout principal" : isTold ? nil : worktree.branch,
+            now.flatMap { now in worktree.lastActivity.map { ago($0, now: now) } },
+            worktree.changes > 0 ? count(worktree.changes, "modif") : nil,
+            worktree.outcome == nil ? nil : "terminé"
+        ]
+        return parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     static func origin(_ origin: Origin) -> String {
         switch origin {
         case .vigie: Brand.name

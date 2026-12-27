@@ -28,10 +28,12 @@ L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
 
 - Le nombre dans la barre de menus compte tous les serveurs lancés, projets suivis ou non. L'infobulle donne le détail.
 - **⌃⌥S** ouvre le menu depuis n'importe où : taper un nom (projet, app, worktree, branche), ↑ ↓ pour choisir, ↩ pour lancer ou ouvrir. Le raccourci se change dans les réglages.
-- **Lancer** relance le dernier choix du projet (worktree et app). La flèche à côté ouvre la liste complète.
+- Un projet lancé tient sur deux lignes : le worktree servi, depuis quand, et ses ports, à cliquer pour ouvrir le navigateur. Un projet arrêté tient sur une.
+- **▶** relance le dernier choix du projet (worktree et app), ou ouvre la liste la première fois ; **■** arrête. Un clic sur le nom du worktree ouvre la liste pour en changer.
+- Le nom du projet le déplie : mémoire, **Logs** (ceux du lancement précédent compris), éditeur, autres worktrees. **⇆** bascule sur un autre worktree à la place de celui qui tourne.
+- Le checkout principal est affiché sous le nom de sa branche. La recherche et la commande `vigie` le connaissent aussi sous le nom `main`.
 - Clic droit sur un port : copier l'adresse, ou l'adresse sur le réseau local pour tester depuis un téléphone. Celle-ci n'est proposée que si le serveur écoute au-delà de `localhost`.
-- Mémoire de chaque serveur, processeur compris quand il travaille ; en orange quand c'est anormalement élevé.
-- **Logs** dans le menu, avec ceux du lancement précédent.
+- Mémoire et processeur anormalement élevés : affichés en orange, même projet replié.
 - Notification quand un serveur est prêt ou plante pendant que le menu est fermé, avec « Voir les logs » et « Relancer ».
 - Notification quand une session Claude Code rend la main après 30 s de travail ou plus, avec « Y aller ». Une pastille orange reste sur l'icône jusqu'à l'ouverture du menu, qui dit quel agent a fini. Claude Code n'indique pas s'il a terminé ou s'il attend une réponse : les deux cas donnent la même notification.
 - Dépendances : si le lockfile a changé depuis la dernière installation, le lancement propose de réinstaller.

@@ -23,6 +23,8 @@ final class AppModel: ObservableObject {
         var memory: UInt64
         /// Percentage of one core; nil until two readings.
         var processor: Int?
+        /// Worth a restart.
+        var isHigh: Bool { memory >= 3_000_000_000 || (processor ?? 0) >= 150 }
     }
 
     /// Something the search field can launch or open.
@@ -201,7 +203,7 @@ final class AppModel: ObservableObject {
             awaited[pid] = nil
             guard !isMenuOpen, let (project, worktree) = owner(of: launch.worktree),
                   let url = url(of: server, port: Format.mainPort(server, project), project: project) else { continue }
-            notifier?.ready(launch, title: title(project, launch.target), worktree: worktree.name, url: url)
+            notifier?.ready(launch, title: title(project, launch.target), worktree: Format.place(worktree), url: url)
         }
     }
 
@@ -469,7 +471,7 @@ final class AppModel: ObservableObject {
             guard project.install != nil, Dependencies.areStale(in: worktree.path) else { return go(false) }
             let isUsed = servers.contains { $0.worktree == worktree.path && $0.id != first?.id }
             ask(project.path, Confirmation(
-                message: "Les dépendances de « \(worktree.name) » ont changé depuis la dernière installation."
+                message: "Les dépendances de « \(Format.place(worktree)) » ont changé depuis la dernière installation."
                     + (isUsed ? " Un serveur y tourne : réinstaller peut le perturber." : ""),
                 button: "Réinstaller et lancer", action: { go(true) },
                 alternative: ("Lancer sans", { go(false) })))
