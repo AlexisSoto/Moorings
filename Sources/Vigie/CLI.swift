@@ -219,10 +219,8 @@ enum CLI {
         if name.isEmpty {
             let folder = Paths.real(FileManager.default.currentDirectoryPath)
             let all = config.followed.map { Selection(project: $0, worktrees: Git.worktrees(of: $0.root)) }
-            // Agent worktrees live inside the main checkout: the deepest match wins.
-            let match = all.flatMap { selection in selection.worktrees.map { (selection, $0) } }
-                .filter { Paths.contains($0.1.path, folder) }.max { $0.1.path.count < $1.1.path.count }
-            guard let match else {
+            let checkouts = all.flatMap { selection in selection.worktrees.map { (selection, $0) } }
+            guard let match = Paths.deepest(checkouts, holding: folder, folder: \.1.path) else {
                 throw LaunchError(message: "Aucun projet suivi dans ce dossier. « vigie follow » pour le suivre, ou choisis : \(config.followed.map(\.name).joined(separator: ", "))")
             }
             found = match.0
@@ -281,21 +279,26 @@ enum CLI {
                 continue
             }
             var one = selection
-            one.target = selection.target
-                ?? server.target.flatMap { name in Discovery.targets(of: selection.project.root).first { $0.name == name } }
+            one.target = selection.target ?? server.target(among: Discovery.targets(of: selection.project.root))
+            // Before stopping anything: a refusal must leave the server up.
+            try checkObstacles(one, flags, restarting: server)
             try await Launcher.stop(server)
             try await launch(one, worktree, flags)
+        }
+    }
+
+    private static func checkObstacles(_ selection: Selection, _ flags: Set<String>, restarting server: DevServer? = nil) throws {
+        guard !flags.contains("--force") else { return }
+        let servers = Detector.servers(in: .current(), worktrees: selection.worktrees.map(\.path), scanRoots: [])
+        if let other = Launcher.obstacle(to: selection.target, of: selection.project, among: servers, restarting: server) {
+            throw LaunchError(message: "Le port est tenu par le serveur d'un agent encore actif (pid \(other.root.pid)). --force pour le remplacer.")
         }
     }
 
     private static func launch(_ selection: Selection, _ worktree: Worktree, _ flags: Set<String>) async throws {
         let (project, target) = (selection.project, selection.target)
         let paths = selection.worktrees.map(\.path)
-        let replaced = Launcher.replaced(
-            by: target, of: project, among: Detector.servers(in: .current(), worktrees: paths, scanRoots: []))
-        if let server = replaced.first(where: \.needsConfirmation), !flags.contains("--force") {
-            throw LaunchError(message: "Le port est tenu par le serveur d'un agent encore actif (pid \(server.root.pid)). --force pour le remplacer.")
-        }
+        try checkObstacles(selection, flags)
         let reinstalls = flags.contains("--install")
         if !reinstalls, project.install != nil, Dependencies.areStale(in: worktree.path) {
             FileHandle.standardError.write(Data("⚠ Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)\n".utf8))

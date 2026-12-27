@@ -845,6 +845,13 @@ struct CardBackground: ViewModifier {
     }
 }
 
+extension View {
+    /// A box that stands out from the cards.
+    func tinted(_ color: Color, _ opacity: Double) -> some View {
+        background(RoundedRectangle(cornerRadius: 10).fill(color.opacity(opacity)))
+    }
+}
+
 /// A menu that looks like its label only.
 struct PlainMenu: ViewModifier {
     func body(content: Content) -> some View {
@@ -1069,7 +1076,7 @@ struct Notice<Actions: View>: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.1)))
+        .tinted(.accentColor, 0.1)
     }
 }
 
@@ -1100,7 +1107,7 @@ struct FinishedAgents: View {
             }
         }
         .padding(4)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.1)))
+        .tinted(.accentColor, 0.1)
     }
 }
 
@@ -1226,7 +1233,7 @@ struct ConfirmationBox: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.14)))
+        .tinted(.orange, 0.14)
     }
 }
 
@@ -1250,6 +1257,6 @@ struct ErrorBox: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.red.opacity(0.12)))
+        .tinted(.red, 0.12)
     }
 }

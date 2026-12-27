@@ -9,6 +9,15 @@ public struct Target: Hashable, Sendable, Identifiable {
     public var id: String { name }
 }
 
+extension DevServer {
+    /// What it runs: the app it was launched for, or the only one listening (an agent's `pnpm --filter`).
+    public func target(among targets: [Target]) -> Target? {
+        let names = Set(apps.values)
+        let name = target ?? (origin != .vigie && names.count == 1 ? names.first : nil)
+        return targets.first { $0.name == name }
+    }
+}
+
 /// A repository of `scanRoots` with something to run.
 public struct Candidate: Identifiable, Hashable, Sendable {
     public var project: Project
@@ -159,7 +168,7 @@ public enum Discovery {
                 return Candidate(
                     project: project,
                     location: String(path.dropFirst(root.count + 1)),
-                    lastUsed: claude.values.max() ?? modified(path + "/.git/logs/HEAD"),
+                    lastUsed: claude.values.max() ?? Paths.modified(path + "/.git/logs/HEAD"),
                     hasActiveAgent: agentFolders.contains { Paths.contains(path, $0) })
             }
         }
@@ -190,7 +199,7 @@ public enum Discovery {
         let folder = NSHomeDirectory() + "/.claude/projects"
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
         return Dictionary(uniqueKeysWithValues: names.compactMap { name in
-            modified(folder + "/" + name).map { (name, $0) }
+            Paths.modified(folder + "/" + name).map { (name, $0) }
         })
     }
 
@@ -198,9 +207,5 @@ public enum Discovery {
         String(path.unicodeScalars.map { scalar in
             scalar.isASCII && CharacterSet.alphanumerics.contains(scalar) ? Character(scalar) : "-"
         })
-    }
-
-    private static func modified(_ path: String) -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
     }
 }

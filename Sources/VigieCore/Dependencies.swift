@@ -13,8 +13,8 @@ public enum Dependencies {
     /// False when `node_modules` is missing: launching installs it anyway.
     public static func areStale(in worktree: String) -> Bool {
         let modules = worktree + "/node_modules"
-        guard let lockfile = lockfile(in: worktree), let changed = modified(lockfile),
-              let installed = ([modules] + installMarkers.map { modules + "/" + $0 }).compactMap(modified).max(),
+        guard let lockfile = lockfile(in: worktree), let changed = Paths.modified(lockfile),
+              let installed = ([modules] + installMarkers.map { modules + "/" + $0 }).compactMap(Paths.modified).max(),
               // An install writes the lockfile and its own marker a few seconds apart.
               changed > installed.addingTimeInterval(10)
         else { return false }
@@ -36,9 +36,5 @@ public enum Dependencies {
 
     private static func hash(_ file: String) -> String? {
         FileManager.default.contents(atPath: file).map { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() }
-    }
-
-    private static func modified(_ path: String) -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
     }
 }

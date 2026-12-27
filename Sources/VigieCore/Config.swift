@@ -142,4 +142,13 @@ public enum Paths {
     public static func contains(_ root: String, _ path: String) -> Bool {
         path == root || path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
     }
+
+    /// Among `items`, the one whose folder holds `path`. Agent worktrees live inside the main checkout: the deepest wins.
+    public static func deepest<Item>(_ items: [Item], holding path: String, folder: (Item) -> String) -> Item? {
+        items.filter { contains(folder($0), path) }.max { folder($0).count < folder($1).count }
+    }
+
+    static func modified(_ path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    }
 }

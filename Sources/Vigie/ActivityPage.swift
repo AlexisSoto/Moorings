@@ -44,15 +44,16 @@ struct ActivityPage: View {
             }
         }
         .task {
+            await model.loadActivity(of: project)
             while !Task.isCancelled {
-                await model.loadActivity(of: project)
                 try? await Task.sleep(for: .seconds(10))
+                await model.loadActivity(of: project, maxAge: 60)
             }
         }
         .task {
             while !Task.isCancelled {
                 await model.loadRequests(of: [project], maxAge: 60)
-                await model.loadActivity(of: project)
+                await model.loadActivity(of: project, maxAge: 60)
                 try? await Task.sleep(for: .seconds(60))
             }
         }
@@ -108,7 +109,14 @@ struct ActivityPage: View {
 
     // MARK: Cleaning
 
-    private var cleanups: [Cleanup] { (model.worktrees[project.path] ?? []).compactMap { model.cleanups[$0.path] } }
+    /// Whether a worktree is finished comes from git and the requests, read more often than it is inspected.
+    private var cleanups: [Cleanup] {
+        (model.worktrees[project.path] ?? []).compactMap { worktree in
+            guard var cleanup = model.cleanups[worktree.path] else { return nil }
+            cleanup.worktree = worktree
+            return cleanup
+        }
+    }
     /// The finished ones, or all of them for an agent to sort out.
     private var cleanable: [Cleanup] {
         let finished = cleanups.filter { $0.worktree.outcome != nil }

@@ -37,6 +37,34 @@ final class DetectorTests: XCTestCase {
         XCTAssertEqual(found.first?.needsConfirmation, true)
     }
 
+    func testOnlyAppOfAnAgentServerIsWhatItRuns() {
+        let targets = ["web", "docs"].map { Target(name: $0, command: "", ports: []) }
+        let env = ["CLAUDECODE": "1", "CLAUDE_PID": "5"]
+        let claude = proc(5, 2, "/x/native-binary/claude", main, start: 1)
+        let web = proc(9, 1, "/bin/node", main + "/apps/web", env: env, ports: [5173])
+        XCTAssertEqual(servers([claude, web]).first?.target(among: targets)?.name, "web")
+        let whole = proc(8, 1, "/bin/node", main, env: env)
+        let both = [("web", 5173), ("docs", 5174)].enumerated().map { index, app in
+            proc(Int32(20 + index), 8, "/bin/node", main + "/apps/" + app.0, env: env, ports: [app.1])
+        }
+        let found = servers([claude, whole] + both)
+        XCTAssertEqual(found.count, 1)
+        XCTAssertNil(found.first?.target(among: targets))
+    }
+
+    func testObstacleIsTheServerOfAnotherActiveAgent() throws {
+        let project = Project(name: "app", path: main, command: "", port: 3000)
+        let found = servers([
+            proc(5, 2, "/x/native-binary/claude", main, start: 1),
+            proc(9, 1, "/bin/node", main, env: ["CLAUDECODE": "1", "CLAUDE_PID": "5"], ports: [3000]),
+            proc(10, 1, "/bin/node", agentTree, ports: [3001])
+        ])
+        let agent = try XCTUnwrap(found.first { $0.root.pid == 9 })
+        XCTAssertEqual(Launcher.obstacle(to: nil, of: project, among: found)?.id, agent.id)
+        XCTAssertNil(Launcher.obstacle(to: nil, of: project, among: found, restarting: agent))
+        XCTAssertNil(Launcher.obstacle(to: nil, of: project, among: found.filter { $0.id != agent.id }))
+    }
+
     func testRecycledAgentPidIsNotAnActiveSession() {
         let found = servers([
             proc(5, 2, "/x/native-binary/claude", main, start: 500),

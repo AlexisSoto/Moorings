@@ -93,6 +93,14 @@ public enum Launcher {
         }
     }
 
+    /// The server of an agent still at work that launching `target` would stop.
+    /// - Parameter restarted: the one being restarted, whose own case is already settled.
+    public static func obstacle(
+        to target: Target?, of project: Project, among servers: [DevServer], restarting restarted: DevServer? = nil
+    ) -> DevServer? {
+        replaced(by: target, of: project, among: servers).first { $0.needsConfirmation && $0.id != restarted?.id }
+    }
+
     /// Serves `worktree`, replacing the servers in the way only once it is ready to run: a failed install leaves the
     /// current one up.
     /// - Parameter reinstall: runs `install` even though `node_modules` is there (see `Dependencies.areStale`).

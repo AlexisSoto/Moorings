@@ -112,6 +112,8 @@ final class AppModel: ObservableObject {
     private var known: [String: String] = [:]
     /// Last time each service was asked, whatever it answered.
     private var quotaReadings: [Quota.Service: Date] = [:]
+    /// What `cleanups` describes, and since when.
+    private var inspection: (worktrees: [Worktree.ID], date: Date)?
     private let index = ActivityIndex()
     private let forge = Forge()
     /// Repository folder → its pull or merge requests.
@@ -134,7 +136,9 @@ final class AppModel: ObservableObject {
             while true {
                 await refresh(git: isMenuOpen && Date().timeIntervalSince(lastGitRefresh) > 15)
                 Task { await loadQuotas() }
-                let isWaiting = !busy.isEmpty || servers.contains { $0.ports.isEmpty }
+                // Some never listen (a worker, `tsc --watch`): past a minute, the usual pace is enough.
+                let isWaiting = !busy.isEmpty
+                    || servers.contains { $0.ports.isEmpty && Date().timeIntervalSince($0.root.start) < 60 }
                 try? await Task.sleep(for: .seconds(isWaiting ? 0.7 : isMenuOpen ? 2 : 8))
             }
         }
@@ -236,11 +240,11 @@ final class AppModel: ObservableObject {
     /// `shop · feat-x`, or the folder when it is in no followed project.
     func place(of agent: LiveSession) -> String {
         let cwd = Paths.real(agent.cwd)
-        // Agent worktrees live inside the main checkout: the deepest match wins.
-        let match = config.followed.flatMap { project in (worktrees[project.path] ?? []).map { (project, $0) } }
-            .filter { Paths.contains($0.1.path, cwd) }.max { $0.1.path.count < $1.1.path.count }
-        guard let match else { return (cwd as NSString).lastPathComponent }
-        return match.1.isMain ? match.0.name : "\(match.0.name) · \(match.1.name)"
+        let checkouts = config.followed.flatMap { project in (worktrees[project.path] ?? []).map { (project: project, worktree: $0) } }
+        guard let (project, worktree) = Paths.deepest(checkouts, holding: cwd, folder: \.worktree.path) else {
+            return (cwd as NSString).lastPathComponent
+        }
+        return worktree.isMain ? project.name : "\(project.name) · \(worktree.name)"
     }
 
     /// The ones to go back to, the latest first.
@@ -271,13 +275,14 @@ final class AppModel: ObservableObject {
                 app.activate()
                 return
             }
-            let workspace = NSWorkspace.shared
-            _ = try? await workspace.open(
-                [URL(fileURLWithPath: path ?? agent.cwd)], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
+            func open(_ url: URL) async {
+                _ = try? await NSWorkspace.shared.open([url], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
+            }
+            await open(URL(fileURLWithPath: path ?? agent.cwd))
             guard agent.isInEditorTab, let tab = URL(string: "vscode://anthropic.claude-code/open?session=\(agent.id)") else { return }
             // The editor hands links to its front window: leave it the time to change.
             try? await Task.sleep(for: .milliseconds(600))
-            _ = try? await workspace.open([tab], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
+            await open(tab)
         }
     }
 
@@ -467,11 +472,8 @@ final class AppModel: ObservableObject {
         Launcher.replaced(by: target, of: project, among: servers(of: project))
     }
 
-    /// What `server` runs: the app it was launched for, or the only one listening (an agent's `pnpm --filter`).
     func target(of server: DevServer, _ project: Project) -> Target? {
-        let apps = Set(server.apps.values)
-        let name = server.target ?? (server.origin != .vigie && apps.count == 1 ? apps.first : nil)
-        return targets[project.path]?.first { $0.name == name }
+        server.target(among: targets[project.path] ?? [])
     }
 
     /// Side servers (tests, preview) on other ports do not count.
@@ -703,23 +705,29 @@ final class AppModel: ObservableObject {
         await refresh(git: true)
     }
 
-    func loadActivity(of project: Project) async {
+    /// Inspecting the worktrees takes several git commands for each: not done again when it was less than `maxAge`
+    /// seconds ago, unless there are other worktrees since.
+    func loadActivity(of project: Project, maxAge: TimeInterval = 0) async {
         let (worktrees, annexes, known) = (worktrees[project.path] ?? [], annexes[project.path] ?? [], known)
         let others = config.followed.filter { $0.path != project.path }.flatMap { other in
             (self.worktrees[other.path] ?? []).map(\.path) + (self.annexes[other.path] ?? []).map(\.path)
         }
-        let (cleanups, live) = await Task.detached {
+        let removable = worktrees.filter { !$0.isMain }
+        let isRecent = inspection.map { $0.worktrees == removable.map(\.id) && Date().timeIntervalSince($0.date) < maxAge } ?? false
+        if !isRecent { inspection = (removable.map(\.id), Date()) }
+        let (cleanups, live) = await Task.detached { () -> ([String: Cleanup]?, [LiveSession]) in
             let snapshot = ProcessSnapshot.current()
             let live = LiveSession.all(in: snapshot)
+            guard !isRecent else { return (nil, live) }
             let cleanups = await withTaskGroup(of: Cleanup.self) { group in
-                for worktree in worktrees where !worktree.isMain {
+                for worktree in removable {
                     group.addTask { Cleaner.inspect(worktree, main: project.root, snapshot: snapshot, live: live) }
                 }
                 return await group.reduce(into: [String: Cleanup]()) { $0[$1.id] = $1 }
             }
             return (cleanups, live)
         }.value
-        publish(cleanups, to: \.cleanups)
+        if let cleanups { publish(cleanups, to: \.cleanups) }
         let requests = (repositories[project.path] ?? []).flatMap { answers[$0]?.requests ?? [] }
         let found = await Task.detached { [index] in
             await index.history().features(

@@ -34,7 +34,8 @@ public enum Git {
     static func run(_ args: [String], in directory: String, withErrors: Bool = false) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-C", directory] + args
+        // By default git checks the files on many threads: several times the processor time, for no gain on a local disk.
+        process.arguments = ["-c", "core.preloadIndex=false", "-C", directory] + args
         process.environment = ProcessInfo.processInfo.environment
             .filter { !$0.key.hasPrefix("GIT_") }
             .merging(["GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"]) { $1 }
@@ -80,9 +81,7 @@ public enum Git {
         var latest = Double(commit).map(Date.init(timeIntervalSince1970:))
         let files = run(["status", "--porcelain", "--no-renames", "-z"], in: worktree.path).output.split(separator: "\0")
         for entry in files.prefix(300) {
-            let file = worktree.path + "/" + entry.dropFirst(3)
-            let attributes = try? FileManager.default.attributesOfItem(atPath: file)
-            if let modified = attributes?[.modificationDate] as? Date { latest = max(latest ?? modified, modified) }
+            if let modified = Paths.modified(worktree.path + "/" + entry.dropFirst(3)) { latest = max(latest ?? modified, modified) }
         }
         result.changes = files.count
         result.lastActivity = latest

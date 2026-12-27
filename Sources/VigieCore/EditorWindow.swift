@@ -8,23 +8,20 @@ public struct EditorWindow: Hashable, Sendable {
     public static func of(
         _ agent: LiveSession, in snapshot: ProcessSnapshot, locks: String = NSHomeDirectory() + "/.claude/ide"
     ) -> EditorWindow? {
-        let windows = ((try? FileManager.default.contentsOfDirectory(atPath: locks)) ?? []).compactMap { name -> (port: Int, folders: [String])? in
+        let windows = ((try? FileManager.default.contentsOfDirectory(atPath: locks)) ?? []).compactMap { name -> (port: Int, window: EditorWindow)? in
             guard name.hasSuffix(".lock"), let port = Int(name.dropLast(5)),
                   let folders = json(locks + "/" + name)?["workspaceFolders"] as? [String], !folders.isEmpty else { return nil }
-            return (port, folders)
+            return (port, EditorWindow(folders: folders))
         }
         // An agent in a tab is a child of the process of its window.
         let parents = Set(snapshot.ancestors(of: agent.pid))
         let own = Set(parents.flatMap { snapshot.procs[$0]?.ports ?? [] })
-        if let window = windows.first(where: { own.contains($0.port) }) { return EditorWindow(folders: window.folders) }
+        if let window = windows.first(where: { own.contains($0.port) }) { return window.window }
         // The terminals of all windows share one: the folder decides. Files of closed windows, or of another editor, are left out.
         let open = Set(snapshot.procs.values.filter { parents.contains($0.ppid) }.flatMap(\.ports))
-        let cwd = Paths.real(agent.cwd)
-        return windows.filter { open.contains($0.port) }
-            .flatMap { window in window.folders.map { (folder: Paths.real($0), window: window) } }
-            .filter { Paths.contains($0.folder, cwd) }
-            .max { $0.folder.count < $1.folder.count }
-            .map { EditorWindow(folders: $0.window.folders) }
+        let folders = windows.filter { open.contains($0.port) }
+            .flatMap { _, window in window.folders.map { (path: Paths.real($0), window: window) } }
+        return Paths.deepest(folders, holding: Paths.real(agent.cwd), folder: \.path)?.window
     }
 
     /// What to open to bring it back: its folder, or its `.code-workspace` file. Opening a folder of a workspace would
@@ -33,11 +30,8 @@ public struct EditorWindow: Hashable, Sendable {
         storage: String = NSHomeDirectory() + "/Library/Application Support/Code/User/workspaceStorage"
     ) -> String? {
         let wanted = Set(folders.map(Paths.real))
-        func lastUse(_ entry: String) -> Date {
-            let attributes = try? FileManager.default.attributesOfItem(atPath: "\(storage)/\(entry)/state.vscdb")
-            return attributes?[.modificationDate] as? Date ?? .distantPast
-        }
-        let entries = ((try? FileManager.default.contentsOfDirectory(atPath: storage)) ?? []).map { ($0, lastUse($0)) }
+        let entries = ((try? FileManager.default.contentsOfDirectory(atPath: storage)) ?? [])
+            .map { ($0, Paths.modified("\(storage)/\($0)/state.vscdb") ?? .distantPast) }
         // The same folders may have been opened in several ways.
         for (entry, _) in entries.sorted(by: { $0.1 > $1.1 }) {
             guard let known = Self.json("\(storage)/\(entry)/workspace.json"),
