@@ -83,7 +83,7 @@ struct GeneralForm: View {
     @AppStorage(Stored.notifiesAgentsKey) private var notifiesAgents = true
     @AppStorage(Stored.showsClaudeKey) private var showsClaude = Quota.isAvailable(.claude)
     @AppStorage(Stored.showsChatGPTKey) private var showsChatGPT = Quota.isAvailable(.chatGPT)
-    @AppStorage(Stored.showsQuotaInBarKey) private var showsQuotaInBar = true
+    @AppStorage(Stored.barQuotaKey) private var barQuota = Stored.BarQuota.standard
     @State private var hasCommand = TerminalCommand.isInstalled
 
     var body: some View {
@@ -120,18 +120,22 @@ struct GeneralForm: View {
                 }
             }
             Section {
-                Toggle("Claude", isOn: $showsClaude)
-                Toggle("ChatGPT", isOn: $showsChatGPT)
-                Toggle(isOn: $showsQuotaInBar) {
+                Toggle("Claude dans le menu", isOn: $showsClaude)
+                Toggle("ChatGPT dans le menu", isOn: $showsChatGPT)
+                Picker(selection: $barQuota) {
+                    ForEach(Stored.BarQuota.allCases, id: \.self) { Text($0.name) }
+                } label: {
                     Text("Dans la barre de menus")
-                    Text("Pourcentage de la session, ou de la limite la plus proche d'être atteinte.")
+                    Text(barQuota == .average
+                        ? "Chaque abonnement compte pour moitié. Session, ou semaine si elle est plus proche de sa limite."
+                        : "Session, ou semaine si elle est plus proche de sa limite.")
                 }
-                .disabled(!showsClaude && !showsChatGPT)
             } header: {
                 Text("Quotas d'abonnement")
                 Text("Lus avec les commandes claude et codex, avec le compte auquel elles sont connectées. Ne consomme pas de quota.")
             }
-            .onChange(of: [showsClaude, showsChatGPT, showsQuotaInBar]) { model.quotaSettingsChanged() }
+            .onChange(of: [showsClaude, showsChatGPT]) { model.quotaSettingsChanged() }
+            .onChange(of: barQuota) { model.quotaSettingsChanged() }
             Section {
                 ForEach(model.config.scanRoots, id: \.self) { root in
                     HStack {

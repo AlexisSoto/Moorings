@@ -40,10 +40,23 @@ final class QuotaTests: XCTestCase {
     func testHeadlineIsTheSessionUnlessAnotherLimitIsCloser() {
         let claude = Quota(service: .claude, session: window(46, elapsed: 65), week: window(60, elapsed: 80), readAt: now)
         var chatGPT = Quota(service: .chatGPT, session: window(5, elapsed: 50), week: window(20, elapsed: 50), readAt: now)
-        XCTAssertEqual(Quota.headline([claude, chatGPT], now: now), claude.session)
+        XCTAssertEqual(Quota.headline([claude], now: now), .init(used: 46, level: .calm))
         chatGPT.week = window(95, elapsed: 97)
-        XCTAssertEqual(Quota.headline([claude, chatGPT], now: now), chatGPT.week)
+        XCTAssertEqual(Quota.headline([chatGPT], now: now), .init(used: 95, level: .critical))
         XCTAssertNil(Quota.headline([], now: now))
+    }
+
+    func testAveragesTwoServices() {
+        // Claude alone would run out, but ChatGPT has room for the rest.
+        let claude = Quota(service: .claude, session: window(60, elapsed: 40), week: window(20, elapsed: 50), readAt: now)
+        var chatGPT = Quota(service: .chatGPT, session: window(0, elapsed: 50), week: window(10, elapsed: 50), readAt: now)
+        XCTAssertEqual(Quota.headline([claude], now: now), .init(used: 60, level: .fast))
+        XCTAssertEqual(Quota.headline([claude, chatGPT], now: now), .init(used: 30, level: .calm))
+        chatGPT.session = window(50, elapsed: 40)
+        XCTAssertEqual(Quota.headline([claude, chatGPT], now: now), .init(used: 55, level: .fast))
+        // Only one of them has a session.
+        chatGPT.session = nil
+        XCTAssertEqual(Quota.headline([claude, chatGPT], now: now)?.used, 60)
     }
 
     func testReadsWhatClaudeCodeWroteDown() throws {

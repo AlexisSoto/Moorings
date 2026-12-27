@@ -45,10 +45,35 @@ enum Stored {
 
     static let showsClaudeKey = "showsClaudeQuota"
     static let showsChatGPTKey = "showsChatGPTQuota"
-    static let showsQuotaInBarKey = "showsQuotaInBar"
-    static var showsQuotaInBar: Bool { UserDefaults.standard.object(forKey: showsQuotaInBarKey) as? Bool ?? true }
+    static let barQuotaKey = "barQuota"
 
-    /// Subscriptions whose use is shown: until the user decides, the ones found on this Mac.
+    /// What the menu bar tells of the subscriptions, whatever the menu shows.
+    enum BarQuota: String, CaseIterable {
+        case none, claude, chatGPT, average
+
+        static var standard: BarQuota { Quota.isAvailable(.claude) ? .claude : Quota.isAvailable(.chatGPT) ? .chatGPT : .none }
+
+        var services: [Quota.Service] {
+            switch self {
+            case .none: []
+            case .claude: [.claude]
+            case .chatGPT: [.chatGPT]
+            case .average: Quota.Service.allCases
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .none: "Aucun"
+            case .claude: Quota.Service.claude.rawValue
+            case .chatGPT: Quota.Service.chatGPT.rawValue
+            case .average: "Moyenne des deux"
+            }
+        }
+    }
+    static var barQuota: BarQuota { UserDefaults.standard.string(forKey: barQuotaKey).flatMap(BarQuota.init) ?? .standard }
+
+    /// Subscriptions whose use is shown in the menu: until the user decides, the ones found on this Mac.
     static var quotaServices: [Quota.Service] {
         Quota.Service.allCases.filter { service in
             UserDefaults.standard.object(forKey: service == .claude ? showsClaudeKey : showsChatGPTKey) as? Bool ?? Quota.isAvailable(service)

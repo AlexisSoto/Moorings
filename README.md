@@ -47,8 +47,8 @@ En haut du menu, une ligne par abonnement, Claude et ChatGPT : session et semain
 
 - **Bleu** : sous ce rythme. **Orange** : au-dessus, la limite serait atteinte avant la remise à zéro. **Rouge** : 90 % ou plus.
 - Au survol : estimation à la remise à zéro ou heure à laquelle la limite serait atteinte, temps restant, limites propres à un modèle, âge des chiffres.
-- La barre de menus montre la session du premier abonnement affiché, ou la limite la plus tendue s'il y en a une.
-- Dans les réglages : quels abonnements afficher, et le pourcentage dans la barre de menus.
+- Dans les réglages : les abonnements à montrer dans le menu et, indépendamment, ce que montre la barre de menus : rien, Claude, ChatGPT ou la moyenne des deux.
+- La barre de menus donne la session, ou la semaine si elle est plus proche de sa limite. Dans la moyenne, chaque abonnement compte pour moitié, rythme compris : un abonnement qui s'épuise est compensé par l'autre. Si un seul a répondu, c'est son chiffre.
 
 Les chiffres viennent des commandes `claude` (`/usage`) et `codex` (`app-server`), avec le compte auquel elles sont connectées : Vigie ne lit aucun identifiant. Cette lecture ne consomme pas de quota. Elle a lieu toutes les 2 min menu ouvert ; menu fermé, toutes les 10 min si un agent travaille, 30 min sinon. Ces deux sources ne sont pas garanties par leurs éditeurs : si l'une change, la ligne garde les derniers chiffres, grisés au bout d'une heure, et le survol dit pourquoi.
 

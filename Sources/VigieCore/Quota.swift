@@ -39,9 +39,7 @@ public struct Quota: Codable, Hashable, Sendable {
         }
 
         public func level(now: Date) -> Level {
-            if used >= 90 { return .critical }
-            // The first percents say nothing of the pace.
-            return used >= 10 && (projection(now: now) ?? 0) > 100 ? .fast : .calm
+            Quota.level(used: used, projection: projection(now: now) ?? 0)
         }
 
         /// Once its reset has passed, it is empty until read again.
@@ -77,11 +75,33 @@ public struct Quota: Codable, Hashable, Sendable {
     /// Worth reading again whatever its age.
     public func hasReset(now: Date) -> Bool { current(now: now) != self }
 
-    /// The one figure to watch: the first session, unless another limit is closer to run out.
-    public static func headline(_ quotas: [Quota], now: Date) -> Window? {
-        let windows = quotas.compactMap(\.session) + quotas.compactMap(\.week)
-        guard let worst = windows.map({ $0.level(now: now) }).max() else { return nil }
-        return windows.first { $0.level(now: now) == worst }
+    /// One figure for some limits.
+    public struct Figure: Hashable, Sendable {
+        public var used: Double
+        public var level: Level
+    }
+
+    /// The one figure to watch: the session, unless the week is closer to run out. Several services count the same, as if
+    /// the work could go to any of them: one that is used up is made up for by one that is not.
+    public static func headline(_ quotas: [Quota], now: Date) -> Figure? {
+        let figures = [quotas.compactMap(\.session), quotas.compactMap(\.week)].compactMap { average($0, now: now) }
+        guard let worst = figures.map(\.level).max() else { return nil }
+        return figures.first { $0.level == worst }
+    }
+
+    private static func average(_ windows: [Window], now: Date) -> Figure? {
+        guard !windows.isEmpty else { return nil }
+        let count = Double(windows.count)
+        let used = windows.map(\.used).reduce(0, +) / count
+        // When it is too early to tell where one leads, what it has used is all that is known.
+        let projection = windows.map { $0.projection(now: now) ?? $0.used }.reduce(0, +) / count
+        return Figure(used: used, level: level(used: used, projection: projection))
+    }
+
+    private static func level(used: Double, projection: Double) -> Level {
+        if used >= 90 { return .critical }
+        // The first percents say nothing of the pace.
+        return used >= 10 && projection > 100 ? .fast : .calm
     }
 }
 

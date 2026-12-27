@@ -321,8 +321,11 @@ final class AppModel: ObservableObject {
 
     func quota(of service: Quota.Service) -> Quota? { quotas.first { $0.service == service }?.current(now: now) }
 
-    /// The ones the user wants to see.
-    var shownQuotas: [Quota] { Stored.quotaServices.compactMap(quota) }
+    /// The ones kept up to date while the menu is closed: all that are shown somewhere, unless the menu bar shows none.
+    var watchedServices: [Quota.Service] {
+        let bar = Stored.barQuota.services
+        return Quota.Service.allCases.filter { bar.contains($0) || !bar.isEmpty && Stored.quotaServices.contains($0) }
+    }
 
     /// The settings are not published by the model: the menu bar has to be told.
     func quotaSettingsChanged() {
@@ -334,10 +337,9 @@ final class AppModel: ObservableObject {
     /// nobody looks, even less when no agent works.
     func loadQuotas() async {
         let date = Date()
-        guard isMenuOpen || Stored.showsQuotaInBar else { return }
         let maxAge: TimeInterval = isMenuOpen ? 120 : agents.contains(where: \.isWorking) ? 600 : 1800
         await withTaskGroup(of: (Quota.Service, Result<Quota, Quota.Failure>).self) { group in
-            for service in Stored.quotaServices {
+            for service in Set(watchedServices + (isMenuOpen ? Stored.quotaServices : [])) {
                 let age = quotaReadings[service].map { date.timeIntervalSince($0) } ?? .infinity
                 // After a failure, there is no hurry any more.
                 let hasReset = quotaProblems[service] == nil && quotas.first { $0.service == service }?.hasReset(now: date) ?? false

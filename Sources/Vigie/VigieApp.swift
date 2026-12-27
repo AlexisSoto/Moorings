@@ -64,8 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         let running = model.servers.filter { !$0.ports.isEmpty }.count
         let others = model.otherServers.filter { !$0.ports.isEmpty }.count
         let symbol = model.errors.isEmpty ? "server.rack" : "exclamationmark.triangle"
-        let quotas = model.shownQuotas
-        let title = Self.title(running: running, quota: Stored.showsQuotaInBar ? Quota.headline(quotas, now: model.now) : nil, now: model.now)
+        let quotas = model.watchedServices.compactMap(model.quota)
+        let title = Self.title(running: running, quota: Quota.headline(Stored.barQuota.services.compactMap(model.quota), now: model.now))
         if button.attributedTitle != title { button.attributedTitle = title }
         button.toolTip = "\(running) serveur\(running > 1 ? "s" : "") lancé\(running > 1 ? "s" : "")"
             + (others > 0 ? ", dont \(others) hors projets suivis" : "")
@@ -85,13 +85,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     /// ` 2  46 %`: running servers, then the quota, in color only when it needs attention.
-    static func title(running: Int, quota: Quota.Window?, now: Date) -> NSAttributedString {
+    static func title(running: Int, quota: Quota.Figure?) -> NSAttributedString {
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         let title = NSMutableAttributedString(string: running > 0 ? " \(running)" : "", attributes: [.font: font])
         guard let quota else { return title }
-        let level = quota.level(now: now)
         var attributes: [NSAttributedString.Key: Any] = [.font: font]
-        if level != .calm { attributes[.foregroundColor] = level == .fast ? NSColor.systemOrange : .systemRed }
+        if quota.level != .calm { attributes[.foregroundColor] = quota.level == .fast ? NSColor.systemOrange : .systemRed }
         title.append(NSAttributedString(string: (running > 0 ? "  " : " ") + Format.percent(quota.used), attributes: attributes))
         return title
     }
