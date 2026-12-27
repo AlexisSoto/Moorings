@@ -1,0 +1,41 @@
+import XCTest
+@testable import VigieCore
+
+final class AgentSkillTests: XCTestCase {
+    private var home = URL(fileURLWithPath: "/")
+
+    override func setUpWithError() throws { home = URL(fileURLWithPath: try TestFolder.make()) }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: home) }
+
+    private func path(_ path: String) -> String { home.appendingPathComponent(path).path }
+
+    private func make(_ folder: String) throws {
+        try FileManager.default.createDirectory(atPath: path(folder), withIntermediateDirectories: true)
+    }
+
+    func testOnlyTheAgentsOfThisMacLearnIt() throws {
+        XCTAssertThrowsError(try AgentSkill.install(home: home))
+        try make(".claude")
+        try AgentSkill.install(home: home)
+        XCTAssertTrue(AgentSkill.isInstalled(home: home))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path(".agents")))
+        try make(".codex")
+        XCTAssertFalse(AgentSkill.isInstalled(home: home))
+        try AgentSkill.install(home: home)
+        XCTAssertEqual(try String(contentsOfFile: path(".agents/skills/vigie/SKILL.md"), encoding: .utf8), AgentSkill.text)
+        XCTAssertTrue(AgentSkill.text.hasPrefix("---\nname: vigie\ndescription: "))
+    }
+
+    func testReplacesItsOwnFileOnly() throws {
+        let file = path(".claude/skills/vigie/SKILL.md")
+        try make(".claude/skills/vigie")
+        try (AgentSkill.text + "old").write(toFile: file, atomically: true, encoding: .utf8)
+        XCTAssertFalse(AgentSkill.isInstalled(home: home))
+        try AgentSkill.install(home: home)
+        XCTAssertTrue(AgentSkill.isInstalled(home: home))
+        try "mine".write(toFile: file, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try AgentSkill.install(home: home))
+        XCTAssertEqual(try String(contentsOfFile: file, encoding: .utf8), "mine")
+    }
+}

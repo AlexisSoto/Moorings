@@ -194,6 +194,12 @@ Un dépôt peut dire lui-même comment on y travaille, dans un `.vigie.json` com
 - Un fichier est refusé si un chemin sort du dépôt, ou si un texte contient un retour à la ligne ou un caractère invisible. La raison est affichée dans les réglages du projet.
 - Dans un terminal, `vigie follow` affiche la proposition et `vigie follow --shared` l'accepte.
 
+## Skill pour les agents
+
+**Réglages → Général → Skill pour les agents** apprend à Claude Code et à Codex à passer par la commande `vigie` : regarder ce qui tourne avant de lancer un serveur, lire ses logs, ne pas prendre le port d'un autre worktree sans demander, ne pas utiliser `--force` de leur propre chef.
+
+Elle s'écrit dans `~/.claude/skills/vigie` et `~/.agents/skills/vigie` (Codex), seulement pour ceux qui sont installés, et ne remplace jamais une skill `vigie` que tu aurais écrite. Pour la retirer, supprimer ces dossiers.
+
 ## Garanties pour les agents
 
 - Aucun `checkout`, `stash` ou suppression de branche. Deux écritures git, sans `--force` et seulement à ta demande : `git worktree add`, avec la nouvelle branche si elle n'existe pas, et `git worktree remove`, après confirmation. Aucun `fetch`. Lectures avec `GIT_OPTIONAL_LOCKS=0` : pas d'`index.lock` posé pendant un commit d'agent.

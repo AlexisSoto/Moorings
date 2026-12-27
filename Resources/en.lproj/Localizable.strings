@@ -30,6 +30,10 @@
 "Prix inconnu pour une partie des modèles" = "Unknown price for some of the models";
 "%@ au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement%@\n%@ tokens : %@ lus, %@ écrits\nPlus %@ relus depuis le cache, environ dix fois moins chers\nTemps de travail des agents : %@, pauses de plus de 10 min exclues" = "%@ at public API prices: a measure, not your bill if you have a subscription%@\n%@ tokens: %@ read, %@ written\nPlus %@ read again from the cache, about ten times cheaper\nAgents' working time: %@, without breaks of more than 10 min";
 
+/* AgentSkill */
+"Ni Claude Code ni Codex sur ce Mac." = "Neither Claude Code nor Codex on this Mac.";
+"%@ existe déjà et ne vient pas de Vigie : skill non installée." = "%@ already exists and does not come from Vigie: skill not installed.";
+
 /* AppModel */
 "Arrêter le conteneur %@ ? Ses données sont conservées. Vigie ne sait pas le relancer : docker compose up, depuis %@." = "Stop the container %@? Its data is kept. Vigie cannot start it again: docker compose up, from %@.";
 "Son %@ propose cette commande. Lis-la avant d'accepter : elle est lancée à la racine de chaque worktree." = "Its %@ proposes this command. Read it before accepting: it is run at the root of each worktree.";
@@ -370,6 +374,8 @@
 "Les projets à suivre et les « Autres serveurs » sont cherchés ici." = "Projects to follow and “Other servers” are looked for here.";
 "Installée" = "Installed";
 "Installer" = "Install";
+"Skill pour les agents" = "Skill for agents";
+"Claude Code et Codex passent par la commande vigie au lieu de lancer un second serveur." = "Claude Code and Codex use the vigie command instead of starting a second server.";
 "Commande terminal" = "Terminal command";
 "vigie list, start, stop, logs… dans ~/.local/bin" = "vigie list, start, stop, logs… in ~/.local/bin";
 "Fichier de config" = "Config file";

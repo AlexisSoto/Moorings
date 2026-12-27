@@ -87,6 +87,7 @@ struct GeneralForm: View {
     @AppStorage(Stored.editorKey) private var editor = ""
     @State private var editors: [(id: String, url: URL)] = []
     @State private var hasCommand = TerminalCommand.isInstalled
+    @State private var hasSkill = AgentSkill.isInstalled()
 
     var body: some View {
         Form {
@@ -172,6 +173,16 @@ struct GeneralForm: View {
                     Text("vigie list, start, stop, logs… dans ~/.local/bin")
                 }
                 LabeledContent {
+                    if hasSkill {
+                        Label("Installée", systemImage: "checkmark").foregroundStyle(.secondary)
+                    } else {
+                        Button("Installer", action: installSkill).disabled(!hasCommand)
+                    }
+                } label: {
+                    Text("Skill pour les agents")
+                    Text("Claude Code et Codex passent par la commande vigie au lieu de lancer un second serveur.")
+                }
+                LabeledContent {
                     Button("Afficher dans le Finder") { model.revealConfig() }
                 } label: {
                     Text("Fichier de config")
@@ -187,6 +198,11 @@ struct GeneralForm: View {
     private func installCommand() {
         do { try TerminalCommand.install() } catch { model.configError = error.localizedDescription }
         hasCommand = TerminalCommand.isInstalled
+    }
+
+    private func installSkill() {
+        do { try AgentSkill.install() } catch { model.configError = error.localizedDescription }
+        hasSkill = AgentSkill.isInstalled()
     }
 
     private func addRoot() {
