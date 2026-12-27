@@ -157,7 +157,8 @@ final class DetectorTests: XCTestCase {
 
         """)
         XCTAssertEqual(list.map(\.name), ["main", "x"])
-        XCTAssertEqual(list.map(\.branch), ["develop", "HEAD détachée"])
+        XCTAssertEqual(list.map(\.branch), ["develop", "HEAD"])
+        XCTAssertEqual(list.map(\.branchLabel), ["develop", "HEAD détachée"])
     }
 
     func testArgumentParsingKeepsOnlyTrackedVariables() {

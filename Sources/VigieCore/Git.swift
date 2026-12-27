@@ -2,6 +2,7 @@ import Foundation
 
 public struct Worktree: Identifiable, Hashable, Sendable {
     public var path: String
+    /// `Git.detached` when it is on none.
     public var branch: String
     public var isMain: Bool
     public var changes: Int = 0
@@ -21,6 +22,7 @@ public struct Worktree: Identifiable, Hashable, Sendable {
     public var id: String { path }
     /// False for a plain folder, its own single checkout.
     public var isInRepository: Bool { !branch.isEmpty }
+    public var branchLabel: String { branch == Git.detached ? tr("HEAD détachée") : branch }
     public var name: String { isMain ? "main" : (path as NSString).lastPathComponent }
 
     public init(path: String, branch: String, isMain: Bool) {
@@ -74,7 +76,7 @@ public enum Git {
     static func parseWorktrees(_ output: String) -> [Worktree] {
         output.components(separatedBy: "\n\n").enumerated().compactMap { index, block in
             var path: String?
-            var branch = tr("HEAD détachée")
+            var branch = detached
             for line in block.split(separator: "\n") {
                 if line.hasPrefix("worktree ") { path = String(line.dropFirst("worktree ".count)) }
                 if line.hasPrefix("branch refs/heads/") { branch = String(line.dropFirst("branch refs/heads/".count)) }
@@ -100,6 +102,9 @@ public enum Git {
         result.outcome = outcome(of: result)
         return result
     }
+
+    /// What git itself answers for the branch of a checkout that has none.
+    static let detached = "HEAD"
 
     /// Branches work is merged into, which are never the name of a feature.
     static let bases = ["develop", "main", "master", "dev", "staging"]

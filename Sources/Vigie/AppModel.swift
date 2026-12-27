@@ -8,7 +8,7 @@ final class AppModel: ObservableObject {
         var message: String
         var button: String
         var action: () -> Void
-        /// Second way to go on, next to tr("Annuler").
+        /// Second way to go on, next to "Annuler".
         var alternative: (button: String, action: () -> Void)?
     }
 

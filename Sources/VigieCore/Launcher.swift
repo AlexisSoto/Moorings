@@ -115,7 +115,7 @@ public enum Launcher {
             try? FileManager.default.removeItem(at: previous)
             try? FileManager.default.moveItem(at: log, to: previous)
         }
-        try Data("▶ \(worktree.name) (\(worktree.branch)) — \(command)\n".utf8).write(to: log)
+        try Data("▶ \(worktree.name) (\(worktree.branchLabel)) — \(command)\n".utf8).write(to: log)
         try await prepare(project, worktree: worktree, log: log, reinstall: reinstall)
 
         let servers = Detector.servers(in: .current(), worktrees: checkouts, scanRoots: [])

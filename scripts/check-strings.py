@@ -14,9 +14,9 @@ for file in folder.glob("*.stringsdata"):
     # One left by a source file that is gone.
     if not any(pathlib.Path("Sources").glob(f"*/{file.stem}.swift")):
         continue
-    data = file.read_bytes()
-    data = plistlib.loads(data) if data.startswith((b"bplist", b"<?xml")) else json.loads(data)
-    used |= {text["key"] for table in data["tables"].values() for text in table}
+    used |= {text["key"] for table in json.loads(file.read_bytes())["tables"].values() for text in table}
+if not used:
+    sys.exit("no text extracted by the compiler")
 
 
 def placeholders(text):
@@ -25,12 +25,12 @@ def placeholders(text):
     return sorted((int(position or index + 1), kind) for index, (position, kind) in enumerate(found))
 
 
-problems = [] if used else ["no text extracted by the compiler"]
+problems = []
 for key in sorted(used):
     if key in translations:
         if placeholders(key) != placeholders(translations[key]):
             problems.append(f"other placeholders: {key!r}")
     elif re.search(r"[^\W\d_]", re.sub(r"%(lld|llu|d|@)", "", key)):
         problems.append(f"not translated: {key!r}")
-problems += [f"no longer used: {key!r}" for key in sorted(translations.keys() - used)] if used else []
+problems += [f"no longer used: {key!r}" for key in sorted(translations.keys() - used)]
 sys.exit("\n".join(problems) or None)

@@ -108,7 +108,7 @@ public enum Cleaner {
             case .remoteDeleted: tr("branche distante supprimée, sans doute fusionnée : à vérifier")
             case nil: tr("pas fusionnée")
             }
-            var lines = ["- `\(worktree.path)`", "  - " + tr("branche `\(worktree.branch)` : \(outcome)")]
+            var lines = ["- `\(worktree.path)`", "  - " + tr("branche `\(worktree.branchLabel)` : \(outcome)")]
             if let request = worktree.request {
                 let state = switch request.state {
                 case .open: tr("ouverte")

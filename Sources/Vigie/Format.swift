@@ -59,6 +59,10 @@ enum Format {
     }
     private static let (hour, shortDay, longDay) = (formatter("jmm"), formatter("EEEjmm"), formatter("EEEE"))
 
+    static func date(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month().year().hour().minute().locale(Language.locale))
+    }
+
     /// `03:40`, or `ven. 07:00` when it is not within a day.
     static func reset(_ date: Date, now: Date) -> String {
         (date.timeIntervalSince(now) < 86400 ? hour : shortDay).string(from: date)
@@ -142,7 +146,7 @@ enum Format {
 
     /// What a worktree is called in the menu. The main checkout is known by its branch: `main` would read as one.
     static func place(_ worktree: Worktree) -> String {
-        worktree.isMain && worktree.isInRepository ? worktree.branch : worktree.name
+        worktree.isMain && worktree.isInRepository ? worktree.branchLabel : worktree.name
     }
 
     /// `feat/panier · il y a 5 min · 3 modifs`, the branch only when the name does not tell it.
@@ -150,7 +154,7 @@ enum Format {
     static func details(_ worktree: Worktree, now: Date?) -> String {
         let isTold = worktree.branch == worktree.name || worktree.branch.hasSuffix("/" + worktree.name)
         let parts = [
-            worktree.isMain ? tr("checkout principal") : isTold ? nil : worktree.branch,
+            worktree.isMain ? tr("checkout principal") : isTold ? nil : worktree.branchLabel,
             now.flatMap { now in worktree.lastActivity.map { ago($0, now: now) } },
             worktree.changes > 0 ? tr(worktree.changes, one: "1 modif", many: "\(worktree.changes) modifs") : nil,
             worktree.outcome == nil ? nil : tr("terminé")

@@ -544,7 +544,7 @@ public struct History: Sendable {
 
     /// Nil when `branch` is one that features are merged into.
     private static func feature(_ branch: String?) -> String? {
-        branch.flatMap { $0.isEmpty || $0 == "HEAD" || $0.hasPrefix("HEAD ") || Git.bases.contains($0) ? nil : $0 }
+        branch.flatMap { $0.isEmpty || $0 == Git.detached || Git.bases.contains($0) ? nil : $0 }
     }
 }
 

@@ -448,8 +448,9 @@ struct LaunchControl: View {
 
     var body: some View {
         let targets = model.targets[project.path] ?? []
-        let title = LaunchChoices.title(model, project)
-        let symbol = LaunchChoices.switches(model, project) ? "arrow.left.arrow.right" : "play.fill"
+        let switches = LaunchChoices.switches(model, project)
+        let title = LaunchChoices.title(model, project, switches: switches)
+        let symbol = switches ? "arrow.left.arrow.right" : "play.fill"
         HStack(spacing: 4) {
             if worktrees.count == 1, targets.isEmpty {
                 IconButton(symbol, "\(title) \(Format.place(worktrees[0]))") { model.serve(worktrees[0], of: project) }
@@ -508,7 +509,7 @@ struct PlaceMenu: View {
             } label: { MenuLabel(text: Format.place(worktree)) }
                 .modifier(PlainMenu())
                 .disabled(model.isBusy(project))
-                .help("\(worktree.path)\nBranche \(worktree.branch)")
+                .help("\(worktree.path)\nBranche \(worktree.branchLabel)")
         } else {
             Text(Format.place(worktree)).lineLimit(1).truncationMode(.middle)
         }
@@ -524,8 +525,9 @@ struct LaunchChoices: View {
     /// Launching stops another server of the project.
     @MainActor static func switches(_ model: AppModel, _ project: Project) -> Bool { !model.replaced(by: nil, of: project).isEmpty }
 
-    @MainActor static func title(_ model: AppModel, _ project: Project) -> String {
-        if switches(model, project) { return tr("Basculer") }
+    /// - Parameter switches: when it is already known.
+    @MainActor static func title(_ model: AppModel, _ project: Project, switches: Bool? = nil) -> String {
+        if switches ?? Self.switches(model, project) { return tr("Basculer") }
         return model.servers(of: project).isEmpty ? tr("Lancer") : tr("Lancer aussi")
     }
 
@@ -558,7 +560,7 @@ struct LaunchChoices: View {
     }
 
     private func label(_ worktree: Worktree) -> String {
-        let detail = worktree.isMain ? tr("checkout principal") : worktree.name == worktree.branch ? nil : worktree.branch
+        let detail = worktree.isMain ? tr("checkout principal") : worktree.name == worktree.branch ? nil : worktree.branchLabel
         return Format.place(worktree) + (detail.map { " (\($0))" } ?? "")
             + (worktree.lastActivity.map { " · " + Format.ago($0, now: model.now) } ?? "")
     }
@@ -630,7 +632,7 @@ struct WorktreeRow: View {
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .help("\(worktree.path)\nBranche \(worktree.branch)")
+        .help("\(worktree.path)\nBranche \(worktree.branchLabel)")
         .contextMenu { WorktreeActions(model: model, project: project, worktree: worktree, showActivity: showActivity) }
     }
 }
@@ -686,7 +688,7 @@ struct ServerStatus: View {
         HStack(spacing: 4) {
             Text(server.ports.isEmpty ? tr("démarre…") : tr("depuis \(Format.uptime(since: server.root.start, now: model.now))"))
                 .monospacedDigit().fixedSize()
-                .help("Lancé le \(server.root.start.formatted(date: .abbreviated, time: .shortened)), pid \(String(server.root.pid))")
+                .help("Lancé le \(Format.date(server.root.start)), pid \(String(server.root.pid))")
             if let load, showsLoad || load.isHigh {
                 Text("·")
                 LoadLabel(load: load)
@@ -1015,10 +1017,11 @@ struct LoadLabel: View {
 
     var body: some View {
         let processor = load.processor ?? 0
-        Text(Format.memory(load.memory) + (processor >= 50 ? " · " + Format.percent(Double(processor)) : ""))
+        let share = Format.percent(Double(processor))
+        Text(Format.memory(load.memory) + (processor >= 50 ? " · " + share : ""))
             .monospacedDigit().fixedSize()
             .foregroundStyle(load.isHigh ? Color.orange : .secondary)
-            .help("Mémoire du serveur et de ses processus. Processeur : \(Format.percent(Double(processor))) d'un cœur.")
+            .help("Mémoire du serveur et de ses processus. Processeur : \(share) d'un cœur.")
     }
 }
 

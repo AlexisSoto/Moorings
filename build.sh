@@ -21,8 +21,9 @@ notary="${VIGIE_NOTARY:-}"
 # Both kinds of Mac for others, this one only when it is for here.
 build=(-c release --product Vigie)
 [[ "$mode" != dmg ]] || build+=(--arch arm64 --arch x86_64)
-# The compiler lists the texts it meets, to know which ones lack a translation.
-texts="$PWD/.build/texts"
+# The compiler lists the texts it meets, to know which ones lack a translation. It skips the files it has already
+# compiled, so each kind of build has its own list.
+[[ "$mode" == dmg ]] && texts="$PWD/.build/texts/universal" || texts="$PWD/.build/texts/native"
 mkdir -p "$texts"
 xcrun swift build $build -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$texts"
 xcrun python3 scripts/check-strings.py "$texts" Resources/en.lproj/Localizable.strings
@@ -54,11 +55,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
-if [[ -n "$identity" ]]; then
-  codesign --force --options runtime --timestamp --sign "$identity" "$app"
-else
-  codesign --force --sign - "$app"
-fi
+signature=(--sign -)
+[[ -z "$identity" ]] || signature=(--options runtime --timestamp --sign "$identity")
+codesign --force $signature "$app"
 echo "✔ $app"
 
 if [[ "$mode" == dmg ]]; then

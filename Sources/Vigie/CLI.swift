@@ -131,7 +131,7 @@ enum CLI {
                     let memory = Format.memory(Usage.read(snapshot.tree(of: server.root.pid)).memory)
                     return "\(ports) \(tr("depuis \(Format.uptime(since: server.root.start))")) \(memory) [\(Format.origin(server.origin))] pid \(server.root.pid)"
                 }
-                print("  \(running.isEmpty ? "○" : "●") \(worktree.name)  (\(worktree.branch))  \(state.joined(separator: ", "))")
+                print("  \(running.isEmpty ? "○" : "●") \(worktree.name)  (\(worktree.branchLabel))  \(state.joined(separator: ", "))")
             }
             for annex in annexes[project.path] ?? [] {
                 for server in servers where server.worktree == annex.path {
