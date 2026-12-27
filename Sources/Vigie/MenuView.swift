@@ -49,22 +49,7 @@ struct MenuView: View {
     }
 
     @ViewBuilder private var overview: some View {
-        let finished = model.agents.filter { model.finished.contains($0.id) }
-        if let agent = finished.first {
-            Notice(symbol: "checkmark.bubble", text: finished.count > 1
-                ? Format.finished(finished.count) : "« \(Format.title(of: agent)) » a fini") {
-                if finished.count > 1 {
-                    Menu("Voir") {
-                        ForEach(finished) { agent in
-                            Button("\(Format.title(of: agent)) (\(model.place(of: agent)))") { model.show(agent: agent.id) }
-                        }
-                    }
-                } else {
-                    Button("Voir") { model.show(agent: agent.id) }
-                }
-            }
-            .help(finished.map(model.place).joined(separator: "\n"))
-        }
+        if !model.finishedAgents.isEmpty { FinishedAgents(model: model) }
         if !model.restorable.isEmpty {
             let count = model.restorable.count
             Notice(symbol: "arrow.counterclockwise", text: count > 1
@@ -1085,6 +1070,68 @@ struct Notice<Actions: View>: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.1)))
+    }
+}
+
+/// Agents that gave the hand back, one click away from their conversation.
+struct FinishedAgents: View {
+    @ObservedObject var model: AppModel
+    @State private var showsAll = false
+
+    var body: some View {
+        let agents = model.finishedAgents
+        // Folding a single one would save nothing.
+        let shown = showsAll || agents.count <= 5 ? agents : Array(agents.prefix(4))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.bubble").foregroundStyle(Color.accentColor).frame(width: 18)
+                Text(Format.finished(agents.count)).font(.system(size: 12)).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                IconButton("xmark", "Masquer") { model.dismiss(agents: Set(agents.map(\.id))) }
+            }
+            .padding(.leading, 6)
+            ForEach(shown) { agent in
+                FinishedAgentRow(agent: agent, place: model.place(of: agent), now: model.now) { model.show(agent: agent.id) }
+            }
+            if shown.count < agents.count {
+                Button("Voir les \(agents.count - shown.count) autres") { showsAll = true }
+                    .buttonStyle(.plain).font(.rowDetail).foregroundStyle(.secondary)
+                    .padding(.leading, 32).padding(.vertical, 5)
+            }
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.1)))
+    }
+}
+
+struct FinishedAgentRow: View {
+    let agent: LiveSession
+    let place: String
+    let now: Date
+    let show: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: show) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Format.title(of: agent)).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    Text([place, agent.since.map { Format.ago($0, now: now) }].compactMap { $0 }.joined(separator: " · "))
+                        .font(.rowDetail).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(isHovered ? .primary : .tertiary)
+            }
+            .padding(.leading, 32)
+            .padding(.trailing, 8)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(isHovered ? 0.08 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("Aller à la conversation")
     }
 }
 

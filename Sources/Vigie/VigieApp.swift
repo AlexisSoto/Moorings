@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             image?.setName(symbol)
             button.image = image
         }
-        badge.isHidden = model.finished.isEmpty
+        badge.isHidden = model.unseen.isEmpty
         if !badge.isHidden, let cell = button.cell as? NSButtonCell {
             button.layoutSubtreeIfNeeded()
             let icon = cell.imageRect(forBounds: button.bounds)

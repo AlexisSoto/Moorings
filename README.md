@@ -35,7 +35,7 @@ L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
 - Clic droit sur un port : copier l'adresse, ou l'adresse sur le réseau local pour tester depuis un téléphone. Celle-ci n'est proposée que si le serveur écoute au-delà de `localhost`.
 - Mémoire et processeur anormalement élevés : affichés en orange, même projet replié.
 - Notification quand un serveur est prêt ou plante pendant que le menu est fermé, avec « Voir les logs » et « Relancer ».
-- Notification quand une session Claude Code rend la main après 30 s de travail ou plus, avec « Y aller ». Une pastille orange reste sur l'icône jusqu'à l'ouverture du menu, qui dit quel agent a fini. Claude Code n'indique pas s'il a terminé ou s'il attend une réponse : les deux cas donnent la même notification.
+- Notification quand une session Claude Code rend la main après 30 s de travail ou plus, avec « Y aller ». Une pastille orange reste sur l'icône jusqu'à l'ouverture du menu, qui liste les agents qui ont fini : un clic ramène la fenêtre VS Code ou le terminal où tourne la session, sur l'onglet de la conversation dans VS Code. Un agent quitte la liste quand on y va, quand on lui répond, ou au bout de 12 h ; **✕** la vide. Claude Code n'indique pas s'il a terminé ou s'il attend une réponse : les deux cas donnent la même notification.
 - Dépendances : si le lockfile a changé depuis la dernière installation, le lancement propose de réinstaller.
 - Serveurs laissés par des agents terminés : un bouton les arrête tous.
 - Après un redémarrage du Mac, le menu propose de relancer les serveurs qui tournaient.

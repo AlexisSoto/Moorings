@@ -47,8 +47,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var cleanups: [String: Cleanup] = [:]
     /// Claude Code sessions running now, on any project.
     @Published private(set) var agents: [LiveSession] = []
-    /// Ids of the ones that finished since the menu was last looked at.
-    @Published private(set) var finished: Set<String> = []
+    /// Ids of the ones that finished and whose user has not gone back to them.
+    @Published var finished: Set<String> = []
+    /// Among them, the ones that finished since the menu was last looked at.
+    @Published private(set) var unseen: Set<String> = []
     /// Project path → why its pull or merge requests are missing or old.
     @Published private(set) var requestProblems: [String: String] = [:]
     /// Project path → apps that can be launched on their own.
@@ -77,7 +79,7 @@ final class AppModel: ObservableObject {
 
     var isMenuOpen = false {
         didSet {
-            if !isMenuOpen { publish([], to: \.finished) }
+            if !isMenuOpen { publish([], to: \.unseen) }
             guard isMenuOpen, !oldValue else { return }
             Task {
                 await refresh(git: true)
@@ -217,11 +219,12 @@ final class AppModel: ObservableObject {
 
     private func noticeAgents(_ live: [LiveSession]) {
         let done = LiveSession.finished(from: agents, to: live)
-        // Prompted again, or closed: nobody waits any more.
-        let waiting = Set(live.filter { !$0.isWorking }.map(\.id))
+        // Prompted again, closed, or left for long: no longer news.
+        let waiting = Set(live.filter { $0.isWaiting() }.map(\.id))
         let answered = finished.subtracting(waiting)
         publish(live, to: \.agents)
         publish(finished.intersection(waiting).union(done.map(\.id)), to: \.finished)
+        publish(unseen.intersection(waiting).union(done.map(\.id)), to: \.unseen)
         if !answered.isEmpty { notifier?.withdraw(agents: answered) }
         guard !isMenuOpen else { return }
         for agent in done {
@@ -240,17 +243,41 @@ final class AppModel: ObservableObject {
         return match.1.isMain ? match.0.name : "\(match.0.name) · \(match.1.name)"
     }
 
-    /// Brings back the window an agent runs in: its terminal or its editor is one of its parents.
+    /// The ones to go back to, the latest first.
+    var finishedAgents: [LiveSession] {
+        agents.filter { finished.contains($0.id) }.sorted { ($0.since ?? .distantPast) > ($1.since ?? .distantPast) }
+    }
+
+    func dismiss(agents ids: Set<String>) {
+        publish(finished.subtracting(ids), to: \.finished)
+        publish(unseen.subtracting(ids), to: \.unseen)
+        notifier?.withdraw(agents: ids)
+    }
+
+    /// Brings back the window an agent runs in, on its tab: its terminal or its editor is one of its parents.
     func show(agent id: String) {
         guard let agent = agents.first(where: { $0.id == id }) else { return openMenu() }
-        finished.remove(id)
+        dismiss(agents: [id])
         Task {
-            let parents = await Task.detached { ProcessSnapshot.current().ancestors(of: agent.pid) }.value
+            let (parents, window, path) = await Task.detached {
+                let snapshot = ProcessSnapshot.current()
+                let window = EditorWindow.of(agent, in: snapshot)
+                return (snapshot.ancestors(of: agent.pid), window, window?.path())
+            }.value
             let app = parents.lazy.compactMap(NSRunningApplication.init(processIdentifier:)).first { $0.activationPolicy == .regular }
-            // An editor has a window per folder: opening the folder picks the right one.
-            if app?.bundleIdentifier == Self.editor { return openInEditor(agent.cwd) }
             guard let app else { return openMenu() }
-            app.activate()
+            // In a window that cannot be told from the others: a new one would be worse than the last one used.
+            guard app.bundleIdentifier == Self.editor, let editor = app.bundleURL, window == nil || path != nil else {
+                app.activate()
+                return
+            }
+            let workspace = NSWorkspace.shared
+            _ = try? await workspace.open(
+                [URL(fileURLWithPath: path ?? agent.cwd)], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
+            guard agent.isInEditorTab, let tab = URL(string: "vscode://anthropic.claude-code/open?session=\(agent.id)") else { return }
+            // The editor hands links to its front window: leave it the time to change.
+            try? await Task.sleep(for: .milliseconds(600))
+            _ = try? await workspace.open([tab], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
         }
     }
 

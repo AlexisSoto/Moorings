@@ -356,7 +356,7 @@ enum CLI {
     }
 
     /// Draws a page into a PNG, to check the interface without clicking on it:
-    /// `render <png> [quota [Claude|ChatGPT] | follow | search <mots> | activity <projet> [worktree] | settings [projet]]`.
+    /// `render <png> [quota [Claude|ChatGPT] | agents [nombre] | follow | search <mots> | activity <projet> [worktree] | settings [projet]]`.
     @MainActor private static func render(to path: String, _ page: [String]) async throws {
         _ = NSApplication.shared
         let model = AppModel()
@@ -370,6 +370,10 @@ enum CLI {
         switch page.first {
         case "quota":
             root = AnyView(MenuView(model: model, detailedQuota: page.dropFirst().first.flatMap(Quota.Service.init) ?? .claude))
+        case "agents":
+            let count = page.dropFirst().first.flatMap { Int($0) } ?? 3
+            model.finished = Set(model.agents.filter { $0.isWaiting() }.prefix(count).map(\.id))
+            root = AnyView(MenuView(model: model))
         case "follow":
             await model.loadCandidates()
             root = AnyView(MenuView(model: model, page: .follow))

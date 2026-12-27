@@ -320,6 +320,8 @@ public struct LiveSession: Identifiable, Hashable, Sendable {
     public var cwd: String
     public var pid: Int32 = 0
     public var title: String?
+    /// In a tab of VS Code, rather than in a terminal.
+    public var isInEditorTab = false
     /// False once it has given the hand back to its user.
     public var isWorking = true
     /// Start of that state.
@@ -347,6 +349,7 @@ public struct LiveSession: Identifiable, Hashable, Sendable {
         self.init(id: id, cwd: cwd)
         self.pid = pid
         title = json["name"] as? String
+        isInEditorTab = json["entrypoint"] as? String == "claude-vscode"
         // Older versions do not say: such a session is never reported as finished.
         isWorking = (json["status"] as? String).map { $0 == "busy" } ?? true
         (since, promptedAt) = (date("statusUpdatedAt"), date("promptedAt"))
