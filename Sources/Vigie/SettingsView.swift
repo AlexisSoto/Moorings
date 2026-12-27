@@ -108,7 +108,7 @@ struct GeneralForm: View {
                 }
                 Toggle(isOn: $notifiesAgents) {
                     Text("Notifications des agents")
-                    Text("Session Claude Code qui a fini et t'attend, après 30 s de travail ou plus.")
+                    Text("Agent qui a fini après 30 s de travail ou plus, ou qui attend ta permission ou ta réponse.")
                 }
                 if !editors.isEmpty {
                     Picker("Éditeur", selection: Binding(

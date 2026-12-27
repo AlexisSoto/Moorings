@@ -168,7 +168,10 @@ private struct FeatureRow: View {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
                             Text(feature.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
-                            if feature.isWorking || feature.isWaiting(now: model.now) { SessionBadge(isWorking: feature.isWorking) }
+                            let need = feature.need(now: model.now)
+                            if feature.isWorking || feature.isWaiting(now: model.now) {
+                                SessionBadge(isWorking: feature.isWorking && need == nil, need: need)
+                            }
                         }
                         Text(subtitle).font(.rowDetail).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -252,7 +255,7 @@ private struct SessionLine: View {
                 Text("\(session.agent) · \(session.isActive ? tr("commencée \(Format.ago(session.start, now: now))") : Format.ago(session.end, now: now))")
                     .font(.rowDetail).foregroundStyle(.secondary)
             }
-            if let live = session.live, live.isWorking || live.isWaiting(now: now) { SessionBadge(isWorking: live.isWorking) }
+            if let live = session.live, live.isWorking || live.isWaiting(now: now) { SessionBadge(isWorking: live.isWorking, need: live.need) }
             Spacer(minLength: 4)
             CostLabel(tokens: session.tokens, cost: session.cost, seconds: session.spans.seconds)
         }
@@ -281,8 +284,9 @@ private struct RequestLine: View {
 /// An agent at work, or one that waits for its user.
 private struct SessionBadge: View {
     let isWorking: Bool
+    let need: LiveSession.Need?
 
-    var body: some View { AgentBadge(isActive: isWorking, text: isWorking ? nil : tr("t'attend")) }
+    var body: some View { AgentBadge(isActive: isWorking, text: isWorking ? nil : Format.waiting(for: need)) }
 }
 
 /// Price of the tokens, then the time agents worked.

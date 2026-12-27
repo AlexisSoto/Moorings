@@ -53,7 +53,7 @@ struct MenuView: View {
     }
 
     @ViewBuilder private var overview: some View {
-        if !model.finishedAgents.isEmpty { FinishedAgents(model: model) }
+        if !model.callingAgents.isEmpty { CallingAgents(model: model) }
         if !model.restorable.isEmpty {
             let count = model.restorable.count
             Notice(symbol: "arrow.counterclockwise", text: tr(
@@ -1125,25 +1125,25 @@ struct Notice<Actions: View>: View {
     }
 }
 
-/// Agents that gave the hand back, one click away from their conversation.
-struct FinishedAgents: View {
+/// Agents that finished or need their user, one click away from their conversation.
+struct CallingAgents: View {
     @ObservedObject var model: AppModel
     @State private var showsAll = false
 
     var body: some View {
-        let agents = model.finishedAgents
+        let agents = model.callingAgents
         // Folding a single one would save nothing.
         let shown = showsAll || agents.count <= 5 ? agents : Array(agents.prefix(4))
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.bubble").foregroundStyle(Color.accentColor).frame(width: 18)
-                Text(Format.finished(agents.count)).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(Format.calling(agents)).font(.system(size: 12)).foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 IconButton("xmark", "Masquer") { model.dismiss(agents: Set(agents.map(\.id))) }
             }
             .padding(.leading, 6)
             ForEach(shown) { agent in
-                FinishedAgentRow(agent: agent, place: model.place(of: agent), now: model.now) { model.show(agent: agent.id) }
+                CallingAgentRow(agent: agent, place: model.place(of: agent), now: model.now) { model.show(agent: agent.id) }
             }
             if shown.count < agents.count {
                 Button("Voir les \(agents.count - shown.count) autres") { showsAll = true }
@@ -1156,7 +1156,7 @@ struct FinishedAgents: View {
     }
 }
 
-struct FinishedAgentRow: View {
+struct CallingAgentRow: View {
     let agent: LiveSession
     let place: String
     let now: Date
@@ -1168,7 +1168,7 @@ struct FinishedAgentRow: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Format.title(of: agent)).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                    Text([place, agent.since.map { Format.ago($0, now: now) }].compactMap { $0 }.joined(separator: " · "))
+                    Text([place, agent.need.map(Format.waiting), agent.since.map { Format.ago($0, now: now) }].compactMap { $0 }.joined(separator: " · "))
                         .font(.rowDetail).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)

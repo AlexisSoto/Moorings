@@ -2,7 +2,7 @@ import AppKit
 import UserNotifications
 import VigieCore
 
-/// Tells what happens while the menu is closed: a server that is ready, a server that died, an agent that finished.
+/// Tells what happens while the menu is closed: a server that is ready, a server that died, an agent that needs its user.
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private unowned let model: AppModel
@@ -34,7 +34,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    func finished(_ agent: LiveSession, title: String, detail: String) {
+    func called(by agent: LiveSession, title: String, detail: String) {
         guard Stored.notifiesAgents else { return }
         let content = UNMutableNotificationContent()
         content.title = title

@@ -25,12 +25,16 @@
 "Session sans titre" = "Untitled session";
 "vers %@" = "into %@";
 "t'attend" = "waiting for you";
+"attend ta permission" = "needs your permission";
+"attend ta réponse" = "needs your answer";
 "Prix inconnu pour une partie des modèles" = "Unknown price for some of the models";
 "%@ au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement%@\n%@ tokens : %@ lus, %@ écrits\nPlus %@ relus depuis le cache, environ dix fois moins chers\nTemps de travail des agents : %@, pauses de plus de 10 min exclues" = "%@ at public API prices: a measure, not your bill if you have a subscription%@\n%@ tokens: %@ read, %@ written\nPlus %@ read again from the cache, about ten times cheaper\nAgents' working time: %@, without breaks of more than 10 min";
 
 /* AppModel */
 "Config illisible : %@" = "Unreadable config: %@";
 "« %@ » a fini" = "“%@” is done";
+"« %@ » attend ta permission" = "“%@” needs your permission";
+"« %@ » attend ta réponse" = "“%@” needs your answer";
 "a travaillé %@" = "worked for %@";
 "Arrêté avec le code %d" = "Stopped with code %d";
 "création…" = "creating…";
@@ -157,6 +161,8 @@
 "session" = "session";
 "semaine" = "week";
 "1 agent a fini" = "1 agent is done";
+"1 agent t'attend" = "1 agent is waiting for you";
+"%lld agents t'attendent" = "%lld agents are waiting for you";
 "%lld agents ont fini" = "%lld agents are done";
 "approuvée" = "approved";
 "fusionnée" = "merged";
@@ -324,7 +330,7 @@
 "Notifications des serveurs" = "Server notifications";
 "Serveur prêt ou planté, quand le menu est fermé." = "Server ready or crashed, when the menu is closed.";
 "Notifications des agents" = "Agent notifications";
-"Session Claude Code qui a fini et t'attend, après 30 s de travail ou plus." = "Claude Code session that is done and waiting for you, after 30 s of work or more.";
+"Agent qui a fini après 30 s de travail ou plus, ou qui attend ta permission ou ta réponse." = "Agent that is done after 30 s of work or more, or that needs your permission or your answer.";
 "Raccourci clavier" = "Keyboard shortcut";
 "Déjà pris par une autre app." = "Already taken by another app.";
 "Ouvre le menu : tape un nom, puis ↩ pour lancer ou ouvrir." = "Opens the menu: type a name, then ↩ to start or open.";

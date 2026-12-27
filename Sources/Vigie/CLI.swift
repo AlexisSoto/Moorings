@@ -408,7 +408,7 @@ enum CLI {
             root = AnyView(MenuView(model: model, detailedQuota: page.dropFirst().first.flatMap(Quota.Service.init) ?? .claude))
         case "agents":
             let count = page.dropFirst().first.flatMap { Int($0) } ?? 3
-            model.finished = Set(model.agents.filter { $0.isWaiting() }.prefix(count).map(\.id))
+            model.calling = Set(model.agents.filter { $0.isWaiting() }.prefix(count).map(\.id))
             root = AnyView(MenuView(model: model))
         case "follow":
             await model.loadCandidates()

@@ -130,18 +130,32 @@ public struct ProcessSnapshot: Sendable {
         }
     }
 
-    /// Port → reachable from other machines.
-    private static func listeningPorts(_ pid: Int32) -> [Int: Bool] {
+    private static func descriptors(_ pid: Int32, _ type: Int32) -> [Int32] {
         let needed = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
-        guard needed > 0 else { return [:] }
+        guard needed > 0 else { return [] }
         let stride = MemoryLayout<proc_fdinfo>.stride
         var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(needed) / stride + 16)
         let used = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, Int32(fds.count * stride))
+        return fds.prefix(max(0, Int(used)) / stride).filter { $0.proc_fdtype == UInt32(type) }.map(\.proc_fd)
+    }
+
+    /// Paths of the files a process has open. Not part of a snapshot: few processes are worth asking.
+    static func openFiles(of pid: Int32) -> [String] {
+        descriptors(pid, PROX_FDTYPE_VNODE).compactMap { fd in
+            var info = vnode_fdinfowithpath()
+            let size = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
+            guard proc_pidfdinfo(pid, fd, PROC_PIDFDVNODEPATHINFO, &info, size) == size else { return nil }
+            return withUnsafeBytes(of: info.pvip.vip_path) { raw in String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self) }
+        }
+    }
+
+    /// Port → reachable from other machines.
+    private static func listeningPorts(_ pid: Int32) -> [Int: Bool] {
         var ports: [Int: Bool] = [:]
-        for fd in fds.prefix(max(0, Int(used)) / stride) where fd.proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
+        for fd in descriptors(pid, PROX_FDTYPE_SOCKET) {
             var info = socket_fdinfo()
             let size = Int32(MemoryLayout<socket_fdinfo>.size)
-            guard proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDSOCKETINFO, &info, size) == size,
+            guard proc_pidfdinfo(pid, fd, PROC_PIDFDSOCKETINFO, &info, size) == size,
                   info.psi.soi_kind == Int32(SOCKINFO_TCP),
                   info.psi.soi_proto.pri_tcp.tcpsi_state == Int32(TSI_S_LISTEN)
             else { continue }

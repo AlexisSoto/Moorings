@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         if button.attributedTitle != title { button.attributedTitle = title }
         button.toolTip = tr(running, one: "\(running) serveur lancé", many: "\(running) serveurs lancés")
             + (others > 0 ? tr(", dont \(others) hors projets suivis") : "")
-            + (model.finished.isEmpty ? "" : "\n" + Format.finished(model.finished.count))
+            + (model.calling.isEmpty ? "" : "\n" + Format.calling(model.callingAgents))
             + quotas.map { "\n" + Format.summary($0, now: model.now) }.joined()
         if button.image?.name() != symbol {
             let image = NSImage(systemSymbolName: symbol, accessibilityDescription: Brand.name)

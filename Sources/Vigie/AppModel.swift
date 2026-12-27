@@ -45,11 +45,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var features: [String: [Feature]] = [:]
     /// Worktree path → whether it can be removed, read for the activity page.
     @Published private(set) var cleanups: [String: Cleanup] = [:]
-    /// Claude Code sessions running now, on any project.
+    /// Agent sessions running now, on any project.
     @Published private(set) var agents: [LiveSession] = []
-    /// Ids of the ones that finished and whose user has not gone back to them.
-    @Published var finished: Set<String> = []
-    /// Among them, the ones that finished since the menu was last looked at.
+    private var agentsReadAt = Date()
+    /// Ids of the ones that finished or need their user, who has not gone back to them.
+    @Published var calling: Set<String> = []
+    /// Among them, the ones that called since the menu was last looked at.
     @Published private(set) var unseen: Set<String> = []
     /// Project path → why its pull or merge requests are missing or old.
     @Published private(set) var requestProblems: [String: String] = [:]
@@ -224,18 +225,27 @@ final class AppModel: ObservableObject {
     }
 
     private func noticeAgents(_ live: [LiveSession]) {
-        let done = LiveSession.finished(from: agents, to: live)
-        // Prompted again, closed, or left for long: no longer news.
-        let waiting = Set(live.filter { $0.isWaiting() }.map(\.id))
-        let answered = finished.subtracting(waiting)
+        let now = Date()
+        let new = LiveSession.finished(from: agents, to: live) + LiveSession.asking(live, after: agentsReadAt, now: now)
+        let needs = Dictionary(uniqueKeysWithValues: agents.map { ($0.id, $0.need) })
+        // Prompted again, answered, closed, or left for long: no longer news.
+        let waiting = Set(live.filter { $0.isWaiting(now: now) && needs[$0.id] == $0.need }.map(\.id))
+        let answered = calling.subtracting(waiting)
+        agentsReadAt = now
         publish(live, to: \.agents)
-        publish(finished.intersection(waiting).union(done.map(\.id)), to: \.finished)
-        publish(unseen.intersection(waiting).union(done.map(\.id)), to: \.unseen)
+        publish(calling.intersection(waiting).union(new.map(\.id)), to: \.calling)
+        publish(unseen.intersection(waiting).union(new.map(\.id)), to: \.unseen)
         if !answered.isEmpty { notifier?.withdraw(agents: answered) }
         guard !isMenuOpen else { return }
-        for agent in done {
+        for agent in new {
             let time = agent.turn.map { tr("a travaillé \(Format.duration(Int($0)))") }
-            notifier?.finished(agent, title: tr("« \(Format.title(of: agent)) » a fini"), detail: [place(of: agent), time].compactMap { $0 }.joined(separator: " · "))
+            let name = Format.title(of: agent)
+            let title = switch agent.need {
+            case .permission: tr("« \(name) » attend ta permission")
+            case .answer: tr("« \(name) » attend ta réponse")
+            case nil: tr("« \(name) » a fini")
+            }
+            notifier?.called(by: agent, title: title, detail: [place(of: agent), time].compactMap { $0 }.joined(separator: " · "))
         }
     }
 
@@ -249,13 +259,15 @@ final class AppModel: ObservableObject {
         return worktree.isMain ? project.name : "\(project.name) · \(worktree.name)"
     }
 
-    /// The ones to go back to, the latest first.
-    var finishedAgents: [LiveSession] {
-        agents.filter { finished.contains($0.id) }.sorted { ($0.since ?? .distantPast) > ($1.since ?? .distantPast) }
+    /// The ones to go back to: those that cannot go on first, then the latest.
+    var callingAgents: [LiveSession] {
+        agents.filter { calling.contains($0.id) }.sorted {
+            ($0.need != nil ? 1 : 0, $0.since ?? .distantPast) > ($1.need != nil ? 1 : 0, $1.since ?? .distantPast)
+        }
     }
 
     func dismiss(agents ids: Set<String>) {
-        publish(finished.subtracting(ids), to: \.finished)
+        publish(calling.subtracting(ids), to: \.calling)
         publish(unseen.subtracting(ids), to: \.unseen)
         notifier?.withdraw(agents: ids)
     }

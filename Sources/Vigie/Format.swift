@@ -90,7 +90,20 @@ enum Format {
         return tr("\(quota.service.rawValue) : \(parts.joined(separator: ", "))")
     }
 
-    static func finished(_ agents: Int) -> String { tr(agents, one: "1 agent a fini", many: "\(agents) agents ont fini") }
+    static func calling(_ agents: [LiveSession]) -> String {
+        let count = agents.count
+        return agents.contains { $0.need != nil }
+            ? tr(count, one: "1 agent t'attend", many: "\(count) agents t'attendent")
+            : tr(count, one: "1 agent a fini", many: "\(count) agents ont fini")
+    }
+
+    static func waiting(for need: LiveSession.Need?) -> String {
+        switch need {
+        case .permission: tr("attend ta permission")
+        case .answer: tr("attend ta réponse")
+        case nil: tr("t'attend")
+        }
+    }
 
     static func title(of agent: LiveSession) -> String { agent.title ?? (agent.cwd as NSString).lastPathComponent }
 
