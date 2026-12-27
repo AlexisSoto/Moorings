@@ -1,0 +1,31 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it
+      description: Kind of project (Vite, Rails, monorepo…), its settings if they matter, what you click or type.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output or logs
+      description: From `vigie list` or `vigie logs`, for example. Remove names, paths and secrets you would rather not publish.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Vigie (Settings → General) and macOS, Apple Silicon or Intel.
+      placeholder: Vigie 1.0, macOS 26.2, Apple Silicon
+    validations:
+      required: true
