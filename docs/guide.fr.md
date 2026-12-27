@@ -1,4 +1,4 @@
-# Guide de Vigie
+# Guide de Moorings
 
 [English](guide.md) · [Accueil du projet](../README.fr.md)
 
@@ -32,7 +32,7 @@
 - **▶** relance le dernier choix du projet (worktree et app), ou ouvre la liste la première fois ; **■** arrête. Un clic sur le nom du worktree ouvre la liste pour en changer.
 - Le nom du projet le déplie : mémoire, **Logs** (ceux du lancement précédent compris), éditeur, autres worktrees. **⇆** bascule sur un autre worktree à la place de celui qui tourne.
 - **Nouveau worktree** (projet déplié, ou clic droit) : taper le nom d'une branche. Si elle n'existe pas, elle est créée depuis la branche de travail (`develop`, `main`, `master`…, ou sa copie sur `origin` si elle est en avance) ; sinon le worktree la reprend, distante comprise. Les fichiers partagés sont liés, puis, au choix, le serveur est lancé et l'éditeur ouvert. Le dossier va avec les autres worktrees du projet, ou dans `<dépôt>-worktrees`, à côté du checkout principal.
-- Le checkout principal est affiché sous le nom de sa branche. La recherche et la commande `vigie` le connaissent aussi sous le nom `main`.
+- Le checkout principal est affiché sous le nom de sa branche. La recherche et la commande `moorings` le connaissent aussi sous le nom `main`.
 - Clic droit sur un port : copier l'adresse, ou l'adresse sur le réseau local pour tester depuis un téléphone. Celle-ci n'est proposée que si le serveur écoute au-delà de `localhost`.
 - Mémoire et processeur anormalement élevés : affichés en orange, même projet replié.
 - Notification quand un serveur est prêt ou plante pendant que le menu est fermé, avec « Voir les logs » et « Relancer ».
@@ -51,20 +51,20 @@ En haut du menu, une ligne par abonnement, Claude et ChatGPT : session et semain
 - Dans les réglages : les abonnements à montrer dans le menu et, indépendamment, ce que montre la barre de menus : rien, Claude, ChatGPT ou la moyenne des deux.
 - La barre de menus donne la session, ou la semaine si elle est plus proche de sa limite. Dans la moyenne, chaque abonnement compte pour moitié, rythme compris : un abonnement qui s'épuise est compensé par l'autre. Si un seul a répondu, c'est son chiffre.
 
-Les chiffres viennent des commandes `claude` (`/usage`) et `codex` (`app-server`), avec le compte auquel elles sont connectées : Vigie ne lit aucun identifiant. Cette lecture ne consomme pas de quota. Elle a lieu toutes les 2 min menu ouvert ; menu fermé, toutes les 10 min si un agent travaille, 30 min sinon. Ces deux sources ne sont pas garanties par leurs éditeurs : si l'une change, la ligne garde les derniers chiffres, grisés au bout d'une heure, et le survol dit pourquoi.
+Les chiffres viennent des commandes `claude` (`/usage`) et `codex` (`app-server`), avec le compte auquel elles sont connectées : Moorings ne lit aucun identifiant. Cette lecture ne consomme pas de quota. Elle a lieu toutes les 2 min menu ouvert ; menu fermé, toutes les 10 min si un agent travaille, 30 min sinon. Ces deux sources ne sont pas garanties par leurs éditeurs : si l'une change, la ligne garde les derniers chiffres, grisés au bout d'une heure, et le survol dit pourquoi.
 
 ## Activité et nettoyage
 
 Dernière ligne d'un projet déplié, ou clic droit sur un projet ou un worktree. Une ligne par worktree ou branche : agents en cours et passés, coût, temps de travail, état des PR et MR.
 
-- **Coût** : les tokens au tarif public de l'API ([Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing)), relectures de cache comprises. C'est une mesure, pas une facture : avec un abonnement, rien de tout ça n'est débité. `> 12 $` : le prix d'une partie des modèles n'est pas connu. Les tarifs sont dans [`Prices.swift`](../Sources/VigieCore/Prices.swift). Le détail des tokens est dans l'infobulle.
+- **Coût** : les tokens au tarif public de l'API ([Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing)), relectures de cache comprises. C'est une mesure, pas une facture : avec un abonnement, rien de tout ça n'est débité. `> 12 $` : le prix d'une partie des modèles n'est pas connu. Les tarifs sont dans [`Prices.swift`](../Sources/MooringsCore/Prices.swift). Le détail des tokens est dans l'infobulle.
 - **Temps** : durée pendant laquelle les agents ont travaillé, sans les longues pauses.
 - Une session est comptée selon le dossier et la branche où elle travaille. Un agent lancé depuis le checkout principal qui modifie un autre worktree est donc compté sur le checkout principal.
 - **PR et MR** : brouillon, ouverte, checks, approbation, conflits, fusionnée, pour le projet et ses dossiers rattachés. Un clic ouvre la page.
 - Un agent « t'attend » s'il a rendu la main depuis moins de 12 h.
-- Coûts, temps et agents viennent des sessions Claude Code et Codex de ce Mac. L'index reste en local, dans `~/Library/Application Support/Vigie/`, et garde l'historique des sessions que ces outils effacent.
+- Coûts, temps et agents viennent des sessions Claude Code et Codex de ce Mac. L'index reste en local, dans `~/Library/Application Support/Moorings/`, et garde l'historique des sessions que ces outils effacent.
 
-Les PR et MR sont lues avec `gh` (GitHub) et `glab` (GitLab), selon le dépôt distant. Il faut que ces outils soient installés et connectés. Avec plusieurs comptes `gh`, Vigie essaie le compte actif puis les autres, et retient celui qui a accès au dépôt, sans jamais changer le compte actif. Aucun jeton n'est écrit sur le disque par Vigie. Avec la lecture des quotas, ce sont ses seuls appels au réseau, en lecture.
+Les PR et MR sont lues avec `gh` (GitHub) et `glab` (GitLab), selon le dépôt distant. Il faut que ces outils soient installés et connectés. Avec plusieurs comptes `gh`, Moorings essaie le compte actif puis les autres, et retient celui qui a accès au dépôt, sans jamais changer le compte actif. Aucun jeton n'est écrit sur le disque par Moorings. Avec la lecture des quotas, ce sont ses seuls appels au réseau, en lecture.
 
 Un worktree est dit **terminé** quand sa branche est fusionnée (squash compris, si sa PR ou MR le dit) ou que sa branche distante a été supprimée. Déplié, il montre ce qui serait perdu ou non. Deux façons de nettoyer :
 
@@ -75,11 +75,11 @@ Un worktree est dit **terminé** quand sa branche est fusionnée (squash compris
 
 Bouton **+** : les dépôts trouvés sous les dossiers de projets (deux niveaux), ceux où un agent travaille en premier, puis les derniers utilisés avec Claude Code. Un clic suit ou ne suit plus. Commande, install, ports et fichiers à lier sont déduits du dépôt (voir [Projets reconnus](#projets-reconnus)) ; ne plus suivre un projet conserve ses réglages.
 
-**Choisir un dossier…** suit n'importe quel dépôt : si rien n'y dit comment le lancer, Vigie demande la commande.
+**Choisir un dossier…** suit n'importe quel dépôt : si rien n'y dit comment le lancer, Moorings demande la commande.
 
 **Réglages** (roue dentée, ou clic droit sur un projet) : tout s'y modifie et s'enregistre au fil de la frappe. Une valeur invalide est signalée et n'est pas enregistrée.
 
-Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud s'il est modifié à la main.
+Le fichier derrière cet écran est `~/.config/moorings/config.json`, relu à chaud s'il est modifié à la main.
 
 | Champ | Rôle |
 | --- | --- |
@@ -93,7 +93,7 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | `links` | Fichiers ignorés par git, liés depuis le checkout principal s'ils manquent (`.env`, `certs`). |
 | `install` | Lancé une fois par worktree (si `node_modules`, `vendor`, `.venv`… manque), puis sur demande si le lockfile a changé. |
 | `commands` | Autres commandes du projet, lancées une par une ou avec lui (voir [Plusieurs commandes](#plusieurs-commandes)). |
-| `shared` | Version de `.vigie.json` déjà acceptée ou ignorée, écrit par Vigie (voir [Réglages communs](#réglages-communs)). |
+| `shared` | Version de `.moorings.json` déjà acceptée ou ignorée, écrit par Moorings (voir [Réglages communs](#réglages-communs)). |
 | `folders` | Autres dossiers du même produit (back dans un dépôt séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet. |
 | `hidden` | Projet qui n'est plus suivi. |
 | `scanRoots` | Dossiers où chercher les projets à suivre. Les serveurs trouvés sous ces dossiers apparaissent dans « Autres serveurs ». |
@@ -134,8 +134,8 @@ Un worker, une base de données, un second serveur : **Réglages → Autres comm
 ]
 ```
 
-- Chacune se lance seule, dans le menu ou par son nom (`vigie start boutique:worker`), dans le même dossier et avec les mêmes fichiers liés que le projet. Elle a son propre log.
-- Sans `port`, c'est un worker : Vigie n'attend pas d'adresse, et il en tourne un par worktree.
+- Chacune se lance seule, dans le menu ou par son nom (`moorings start boutique:worker`), dans le même dossier et avec les mêmes fichiers liés que le projet. Elle a son propre log.
+- Sans `port`, c'est un worker : Moorings n'attend pas d'adresse, et il en tourne un par worktree.
 - `together` : lancée et arrêtée avec le projet, et déplacée avec lui quand on bascule. Si son port est déjà tenu par un serveur du projet, celui-ci est gardé.
 - Une commande qui porte le nom d'une app du monorepo la remplace.
 
@@ -164,7 +164,7 @@ Pour qu'un conteneur suive le projet, en faire une de ses [commandes](#plusieurs
 
 ## Réglages communs
 
-Un dépôt peut dire lui-même comment on y travaille, dans un `.vigie.json` commité à sa racine :
+Un dépôt peut dire lui-même comment on y travaille, dans un `.moorings.json` commité à sa racine :
 
 ```json
 {
@@ -177,20 +177,20 @@ Un dépôt peut dire lui-même comment on y travaille, dans un `.vigie.json` com
 ```
 
 - Champs possibles, tous facultatifs : `command`, `subfolder`, `install`, `port`, `parallel`, `ports`, `url`, `links` et `commands`, avec le même sens que dans la config. **Réglages → Réglages communs** l'écrit à partir des tiens ; à toi de le relire et de le commiter.
-- Ce n'est qu'une proposition. Vigie montre dans le menu tout ce qui changerait, commandes en entier, et n'utilise rien avant **Utiliser**. **Ignorer** garde tes réglages. Si le fichier change, la question est reposée.
+- Ce n'est qu'une proposition. Moorings montre dans le menu tout ce qui changerait, commandes en entier, et n'utilise rien avant **Utiliser**. **Ignorer** garde tes réglages. Si le fichier change, la question est reposée.
 - Ce que le fichier ne mentionne pas reste comme tu l'as réglé.
 - Un fichier est refusé si un chemin sort du dépôt, ou si un texte contient un retour à la ligne ou un caractère invisible. La raison est affichée dans les réglages du projet.
-- Dans un terminal, `vigie follow` affiche la proposition et `vigie follow --shared` l'accepte.
+- Dans un terminal, `moorings follow` affiche la proposition et `moorings follow --shared` l'accepte.
 
 ## Skill pour les agents
 
-**Réglages → Général → Agents** liste les agents de code trouvés sur le Mac, tous activés tant que tu n'en désactives pas : Claude Code, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Kimi Code, OpenCode, GitHub Copilot CLI, CodeBuddy, Qoder, iFlow, Crush, Goose et Aider. Les notifications, l'activité et les coûts n'existent que pour Claude Code et Codex. Vigie n'arrête jamais le processus d'un agent, activé ou non.
+**Réglages → Général → Agents** liste les agents de code trouvés sur le Mac, tous activés tant que tu n'en désactives pas : Claude Code, Codex, Cursor, Gemini CLI, Antigravity, Qwen Code, Kimi Code, OpenCode, GitHub Copilot CLI, CodeBuddy, Qoder, iFlow, Crush, Goose et Aider. Les notifications, l'activité et les coûts n'existent que pour Claude Code et Codex. Moorings n'arrête jamais le processus d'un agent, activé ou non.
 
-La **Skill pour les agents**, au même endroit, leur apprend à passer par la commande `vigie` : regarder ce qui tourne avant de lancer un serveur, lire ses logs, ne pas prendre le port d'un autre worktree sans demander, ne pas utiliser `--force` de leur propre chef.
+La **Skill pour les agents**, au même endroit, leur apprend à passer par la commande `moorings` : regarder ce qui tourne avant de lancer un serveur, lire ses logs, ne pas prendre le port d'un autre worktree sans demander, ne pas utiliser `--force` de leur propre chef.
 
-Elle s'écrit dans `~/.claude/skills/vigie` pour Claude Code et dans `~/.agents/skills/vigie`, le dossier que les autres partagent, seulement pour ceux qui sont activés, et ne remplace jamais une skill `vigie` que tu aurais écrite. Pour la retirer, supprimer ces dossiers.
+Elle s'écrit dans `~/.claude/skills/moorings` pour Claude Code et dans `~/.agents/skills/moorings`, le dossier que les autres partagent, seulement pour ceux qui sont activés, et ne remplace jamais une skill `moorings` que tu aurais écrite. Pour la retirer, supprimer ces dossiers.
 
-**Autorisations** : tu peux autoriser d'avance `vigie list`, `vigie logs` et `vigie activity`, qui ne lancent rien. Pas `vigie *` : `start`, `restart` et `new --start` lancent le script `dev` tel qu'il est écrit dans le worktree, qu'un agent ou une branche distante peut avoir changé. C'est la même confiance que pour `npm run dev`. `follow --command` et `follow --shared`, qui choisissent les commandes, sont refusés hors d'un terminal ; un agent qui dispose d'un vrai terminal peut passer outre.
+**Autorisations** : tu peux autoriser d'avance `moorings list`, `moorings logs` et `moorings activity`, qui ne lancent rien. Pas `moorings *` : `start`, `restart` et `new --start` lancent le script `dev` tel qu'il est écrit dans le worktree, qu'un agent ou une branche distante peut avoir changé. C'est la même confiance que pour `npm run dev`. `follow --command` et `follow --shared`, qui choisissent les commandes, sont refusés hors d'un terminal ; un agent qui dispose d'un vrai terminal peut passer outre.
 
 ## Garanties pour les agents
 
@@ -198,44 +198,44 @@ Elle s'écrit dans `~/.claude/skills/vigie` pour Claude Code et dans `~/.agents/
 - Un arrêt vise l'arbre exact du serveur (pid + heure de démarrage), jamais un groupe de processus : les agents partagent celui de VS Code.
 - Basculer n'arrête que les serveurs du même projet qui tiennent les ports à reprendre. Les autres serveurs d'agents restent en place.
 - Confirmation demandée si le serveur a été lancé par une session Claude encore active.
-- Aucune commande d'un `.vigie.json` n'est lancée avant que tu l'aies acceptée.
+- Aucune commande d'un `.moorings.json` n'est lancée avant que tu l'aies acceptée.
 - Chercher des projets ne lance rien de ce qu'ils contiennent. Leurs fichiers sont lus jusqu'à une taille limite, et une app dont le nom contient une apostrophe, une barre oblique inverse ou un caractère invisible n'est pas proposée : ce nom fait partie de la commande.
 - Un lien (`.env`…) n'est jamais créé si git ne l'ignore pas dans ce worktree.
 
 ## Terminal
 
 ```sh
-vigie list [--json]
-vigie start [projet][:app] [worktree] [--install] [--force]
-vigie restart [projet][:app] [worktree] [--force]
-vigie stop [projet][:app] [worktree]     # laisse les serveurs d'un agent actif
-vigie open [projet][:app] [worktree]
-vigie logs [projet][:app] [worktree] [-f] [-n lignes]
-vigie new [projet][:app] <branche> [--from base] [--start]
-vigie discover                           # projets trouvés, ✓ = suivi
-vigie follow [dossier] [--command commande] [--shared]
-vigie unfollow [projet]
-vigie activity [projet] [worktree] [--days jours] [--json]
+moorings list [--json]
+moorings start [projet][:app] [worktree] [--install] [--force]
+moorings restart [projet][:app] [worktree] [--force]
+moorings stop [projet][:app] [worktree]     # laisse les serveurs d'un agent actif
+moorings open [projet][:app] [worktree]
+moorings logs [projet][:app] [worktree] [-f] [-n lignes]
+moorings new [projet][:app] <branche> [--from base] [--start]
+moorings discover                           # projets trouvés, ✓ = suivi
+moorings follow [dossier] [--command commande] [--shared]
+moorings unfollow [projet]
+moorings activity [projet] [worktree] [--days jours] [--json]
 ```
 
-Sans projet, la commande vise celui du dossier courant, et son worktree : `vigie start` suffit depuis un worktree, `vigie start :play` pour une seule app. `start` ne relance pas un serveur déjà lancé, il affiche son adresse. `--force` remplace aussi le serveur d'un agent encore actif.
+Sans projet, la commande vise celui du dossier courant, et son worktree : `moorings start` suffit depuis un worktree, `moorings start :play` pour une seule app. `start` ne relance pas un serveur déjà lancé, il affiche son adresse. `--force` remplace aussi le serveur d'un agent encore actif.
 
-`vigie new` crée un worktree comme le menu et affiche son dossier : `cd "$(vigie new feat/panier)"`. Avec `--start`, il lance aussi le serveur.
+`moorings new` crée un worktree comme le menu et affiche son dossier : `cd "$(moorings new feat/panier)"`. Avec `--start`, il lance aussi le serveur.
 
-`vigie activity` donne tout ce que Vigie sait : agents ouverts, puis coût, tokens, temps, PR et MR de chaque branche. Sans projet : tous, même depuis le dossier de l'un d'eux. `--days 7` se limite aux sept derniers jours. `--json` ajoute les sessions, les modèles, le détail par jour et ce qui empêche de supprimer un worktree, de quoi laisser un agent ou un script faire un bilan.
+`moorings activity` donne tout ce que Moorings sait : agents ouverts, puis coût, tokens, temps, PR et MR de chaque branche. Sans projet : tous, même depuis le dossier de l'un d'eux. `--days 7` se limite aux sept derniers jours. `--json` ajoute les sessions, les modèles, le détail par jour et ce qui empêche de supprimer un worktree, de quoi laisser un agent ou un script faire un bilan.
 
 ## Fichiers et réseau
 
 | Où | Quoi |
 | --- | --- |
-| `~/.config/vigie/config.json` | Projets et réglages. `VIGIE_CONFIG` désigne un autre fichier. |
-| `~/Library/Application Support/Vigie/` | Index de l'activité, dépendances installées par worktree, derniers quotas lus, nom du compte `gh` qui a accès à chaque dépôt. |
-| `~/Library/Logs/Vigie/` | Logs des serveurs, celui du lancement précédent compris. |
-| `~/.local/bin/vigie` | Lien vers l'app, si la commande est installée. |
-| `~/.claude/skills/vigie`, `~/.agents/skills/vigie` | Skill pour les agents, si elle est installée. |
+| `~/.config/moorings/config.json` | Projets et réglages. `MOORINGS_CONFIG` désigne un autre fichier. |
+| `~/Library/Application Support/Moorings/` | Index de l'activité, dépendances installées par worktree, derniers quotas lus, nom du compte `gh` qui a accès à chaque dépôt. |
+| `~/Library/Logs/Moorings/` | Logs des serveurs, celui du lancement précédent compris. |
+| `~/.local/bin/moorings` | Lien vers l'app, si la commande est installée. |
+| `~/.claude/skills/moorings`, `~/.agents/skills/moorings` | Skill pour les agents, si elle est installée. |
 
-Vigie n'a ni serveur, ni compte, ni télémétrie. Ses seuls appels au réseau passent par des outils déjà connectés sur le Mac, en lecture : `gh` et `glab` pour les PR et MR, `claude` et `codex` pour les quotas.
+Moorings n'a ni serveur, ni compte, ni télémétrie. Ses seuls appels au réseau passent par des outils déjà connectés sur le Mac, en lecture : `gh` et `glab` pour les PR et MR, `claude` et `codex` pour les quotas.
 
-L'app s'appelait ServerBar : config, logs et préférences sont repris au premier lancement.
+L'app s'appelait Vigie : config, logs et préférences sont repris au premier lancement.
 
-Pour désinstaller : quitter Vigie, puis supprimer l'app et les fichiers ci-dessus.
+Pour désinstaller : quitter Moorings, puis supprimer l'app et les fichiers ci-dessus.

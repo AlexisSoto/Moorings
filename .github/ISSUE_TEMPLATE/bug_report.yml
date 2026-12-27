@@ -19,13 +19,13 @@ body:
     id: logs
     attributes:
       label: Output or logs
-      description: From `vigie list` or `vigie logs`, for example. Remove names, paths and secrets you would rather not publish.
+      description: From `moorings list` or `moorings logs`, for example. Remove names, paths and secrets you would rather not publish.
       render: text
   - type: input
     id: versions
     attributes:
       label: Versions
-      description: Vigie (Settings → General) and macOS, Apple Silicon or Intel.
-      placeholder: Vigie 1.0, macOS 26.2, Apple Silicon
+      description: Moorings (Settings → General) and macOS, Apple Silicon or Intel.
+      placeholder: Moorings 1.0, macOS 26.2, Apple Silicon
     validations:
       required: true

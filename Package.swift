@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Vigie",
+    name: "Moorings",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "VigieCore"),
-        .executableTarget(name: "Vigie", dependencies: ["VigieCore"]),
-        .testTarget(name: "VigieCoreTests", dependencies: ["VigieCore"])
+        .target(name: "MooringsCore"),
+        .executableTarget(name: "Moorings", dependencies: ["MooringsCore"]),
+        .testTarget(name: "MooringsCoreTests", dependencies: ["MooringsCore"])
     ]
 )

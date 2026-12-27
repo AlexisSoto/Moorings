@@ -31,10 +31,10 @@
 "%@ au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement%@\n%@ tokens : %@ lus, %@ écrits\nPlus %@ relus depuis le cache, environ dix fois moins chers\nTemps de travail des agents : %@, pauses de plus de 10 min exclues" = "按 API 公开价格计为 %@：仅供衡量，订阅用户的账单并非此金额%@\n%@ 个 token：读取 %@，写入 %@\n另有 %@ 个从缓存重新读取，价格约为十分之一\nagent 工作时间：%@，不含超过 10 分钟的停顿";
 
 /* AgentSkill */
-"%@ existe déjà et ne vient pas de Vigie : skill non installée." = "%@ 已存在且并非来自 Vigie：未安装 skill。";
+"%@ existe déjà et ne vient pas de Moorings : skill non installée." = "%@ 已存在且并非来自 Moorings：未安装 skill。";
 
 /* AppModel */
-"Arrêter le conteneur %@ ? Ses données sont conservées. Vigie ne sait pas le relancer : docker compose up, depuis %@." = "要停止容器 %@ 吗？其数据会保留。Vigie 无法重新启动它：请在 %@ 中运行 docker compose up。";
+"Arrêter le conteneur %@ ? Ses données sont conservées. Moorings ne sait pas le relancer : docker compose up, depuis %@." = "要停止容器 %@ 吗？其数据会保留。Moorings 无法重新启动它：请在 %@ 中运行 docker compose up。";
 "Son %@ propose cette commande. Lis-la avant d'accepter : elle est lancée à la racine de chaque worktree." = "它的 %@ 建议使用此命令。接受前请先阅读：该命令会在每个 worktree 的根目录运行。";
 "Config illisible : %@" = "无法读取配置：%@";
 "« %@ » a fini" = "“%@”已完成";
@@ -69,19 +69,19 @@
 
 /* CLI */
 "conteneur" = "容器";
-"%@, dans le dépôt, propose ces réglages. Pour les accepter : vigie follow <dossier> --shared" = "仓库中的 %@ 建议使用这些设置。如需接受：vigie follow <文件夹> --shared";
-"vigie list [--json]\nvigie start [projet][:app] [worktree] [--install] [--force]\nvigie restart [projet][:app] [worktree] [--force]\nvigie stop [projet][:app] [worktree]\nvigie open [projet][:app] [worktree]\nvigie logs [projet][:app] [worktree] [-f] [-n lignes]\nvigie new [projet][:app] <branche> [--from base] [--start]\nvigie activity [projet] [worktree] [--days jours] [--json]\nvigie discover\nvigie follow [dossier] [--command commande] [--shared]\nvigie unfollow [projet]\n\nSans projet : celui du dossier courant, et son worktree.\nactivity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de\nl'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.\nstart ne relance pas un serveur déjà lancé : il affiche son adresse.\nnew crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.\nfollow déduit la commande du dépôt ; --command la donne, ou la remplace.\n--shared   accepte les réglages que le dépôt propose dans .vigie.json ; sans elle, follow les affiche\n--from     d'où part la nouvelle branche ; sinon develop, main ou master\n--start    lance aussi le serveur\n--install  réinstalle les dépendances d'abord\n--force    remplace aussi le serveur d'un agent encore actif" = "vigie list [--json]\nvigie start [项目][:app] [worktree] [--install] [--force]\nvigie restart [项目][:app] [worktree] [--force]\nvigie stop [项目][:app] [worktree]\nvigie open [项目][:app] [worktree]\nvigie logs [项目][:app] [worktree] [-f] [-n 行数]\nvigie new [项目][:app] <分支> [--from base] [--start]\nvigie activity [项目] [worktree] [--days 天数] [--json]\nvigie discover\nvigie follow [文件夹] [--command 命令] [--shared]\nvigie unfollow [项目]\n\n不指定项目：使用当前文件夹所属的项目及其 worktree。\nactivity 不指定项目：显示全部。按功能列出 agent 所做的工作（会话、时间、token、按 API 价格计算的\n费用）、PR 和 MR 及其 CI、待清理的 worktree、运行中的 agent。--days 7：仅最近 7 天。\nstart 不会重新启动已在运行的服务器，只显示其地址。\nnew 在新分支或现有分支上创建 worktree，附带共享文件，并显示其文件夹。\nfollow 从仓库推断命令；--command 用于指定或替换命令。\n--shared   接受仓库在 .vigie.json 中建议的设置；不带此选项时，follow 只显示这些设置\n--from     新分支的起点；默认为 develop、main 或 master\n--start    同时启动服务器\n--install  先重新安装依赖项\n--force    同时替换仍在活动的 agent 的服务器";
+"%@, dans le dépôt, propose ces réglages. Pour les accepter : moorings follow <dossier> --shared" = "仓库中的 %@ 建议使用这些设置。如需接受：moorings follow <文件夹> --shared";
+"moorings list [--json]\nmoorings start [projet][:app] [worktree] [--install] [--force]\nmoorings restart [projet][:app] [worktree] [--force]\nmoorings stop [projet][:app] [worktree]\nmoorings open [projet][:app] [worktree]\nmoorings logs [projet][:app] [worktree] [-f] [-n lignes]\nmoorings new [projet][:app] <branche> [--from base] [--start]\nmoorings activity [projet] [worktree] [--days jours] [--json]\nmoorings discover\nmoorings follow [dossier] [--command commande] [--shared]\nmoorings unfollow [projet]\n\nSans projet : celui du dossier courant, et son worktree.\nactivity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de\nl'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.\nstart ne relance pas un serveur déjà lancé : il affiche son adresse.\nnew crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.\nfollow déduit la commande du dépôt ; --command la donne, ou la remplace.\n--shared   accepte les réglages que le dépôt propose dans .moorings.json ; sans elle, follow les affiche\n--from     d'où part la nouvelle branche ; sinon develop, main ou master\n--start    lance aussi le serveur\n--install  réinstalle les dépendances d'abord\n--force    remplace aussi le serveur d'un agent encore actif" = "moorings list [--json]\nmoorings start [项目][:app] [worktree] [--install] [--force]\nmoorings restart [项目][:app] [worktree] [--force]\nmoorings stop [项目][:app] [worktree]\nmoorings open [项目][:app] [worktree]\nmoorings logs [项目][:app] [worktree] [-f] [-n 行数]\nmoorings new [项目][:app] <分支> [--from base] [--start]\nmoorings activity [项目] [worktree] [--days 天数] [--json]\nmoorings discover\nmoorings follow [文件夹] [--command 命令] [--shared]\nmoorings unfollow [项目]\n\n不指定项目：使用当前文件夹所属的项目及其 worktree。\nactivity 不指定项目：显示全部。按功能列出 agent 所做的工作（会话、时间、token、按 API 价格计算的\n费用）、PR 和 MR 及其 CI、待清理的 worktree、运行中的 agent。--days 7：仅最近 7 天。\nstart 不会重新启动已在运行的服务器，只显示其地址。\nnew 在新分支或现有分支上创建 worktree，附带共享文件，并显示其文件夹。\nfollow 从仓库推断命令；--command 用于指定或替换命令。\n--shared   接受仓库在 .moorings.json 中建议的设置；不带此选项时，follow 只显示这些设置\n--from     新分支的起点；默认为 develop、main 或 master\n--start    同时启动服务器\n--install  先重新安装依赖项\n--force    同时替换仍在活动的 agent 的服务器";
 "-n attend un nombre de lignes" = "-n 需要指定行数";
 "--days attend un nombre de jours" = "--days 需要指定天数";
 "--from attend une branche" = "--from 需要指定分支";
 "--command attend une commande" = "--command 需要指定命令";
 "Option inconnue : %@" = "未知选项：%@";
 "Commande inconnue : %@" = "未知命令：%@";
-"Donne la commande : vigie follow <dossier> --command \"…\"" = "请指定命令：vigie follow <文件夹> --command \"…\"";
+"Donne la commande : moorings follow <dossier> --command \"…\"" = "请指定命令：moorings follow <文件夹> --command \"…\"";
 "worktree supprimé" = "已删除的 worktree";
 "rattaché" = "已附加";
 "autre" = "其他";
-"Aucun projet suivi dans ce dossier. « vigie follow » pour le suivre, ou choisis : %@" = "此文件夹中没有已关注的项目。运行“vigie follow”进行关注，或从中选择：%@";
+"Aucun projet suivi dans ce dossier. « moorings follow » pour le suivre, ou choisis : %@" = "此文件夹中没有已关注的项目。运行“moorings follow”进行关注，或从中选择：%@";
 "Projet inconnu. Disponibles : %@" = "未知项目。可用项目：%@";
 "Worktree inconnu. Disponibles : %@" = "未知 worktree。可用：%@";
 "App inconnue. Disponibles : %@" = "未知 app。可用：%@";
@@ -89,10 +89,10 @@
 "pid %@ laissé : lancé par un agent encore actif (--force pour le remplacer)" = "保留 pid %@：由仍在活动的 agent 启动（使用 --force 替换）";
 "pid %@ laissé : lancé par un agent encore actif" = "保留 pid %@：由仍在活动的 agent 启动";
 "pid %@ arrêté" = "已停止 pid %@";
-"Aucun serveur lancé. « vigie start » d'abord." = "没有正在运行的服务器。请先运行“vigie start”。";
+"Aucun serveur lancé. « moorings start » d'abord." = "没有正在运行的服务器。请先运行“moorings start”。";
 "--command et --shared décident de ce qui peut être lancé : à taper soi-même dans un terminal." = "--command 和 --shared 决定哪些内容可以运行：请你自己在终端中输入。";
-"Aucun log : Vigie n'a pas lancé ce serveur." = "没有日志：此服务器并非由 Vigie 启动。";
-"vigie new [projet][:app] <branche> [--from base] [--start]" = "vigie new [项目][:app] <分支> [--from base] [--start]";
+"Aucun log : Moorings n'a pas lancé ce serveur." = "没有日志：此服务器并非由 Moorings 启动。";
+"moorings new [projet][:app] <branche> [--from base] [--start]" = "moorings new [项目][:app] <分支> [--from base] [--start]";
 "(dans %@)" = "（位于 %@）";
 "démarrage" = "正在启动";
 "depuis %@" = "已持续 %@";
@@ -122,7 +122,7 @@
 "fermée sans fusion" = "已关闭但未合并";
 "1 commit absent de tout dépôt distant" = "1 个提交不在任何远程仓库";
 "%lld commits absents de tout dépôt distant" = "%lld 个提交不在任何远程仓库";
-"rien à perdre d'après Vigie" = "Vigie 判断没有会丢失的内容";
+"rien à perdre d'après Moorings" = "Moorings 判断没有会丢失的内容";
 "à régler : %@" = "待处理：%@";
 
 /* Config */
@@ -339,7 +339,7 @@
 "Créer" = "创建";
 "Remplacer" = "替换";
 "Réglages communs" = "共享设置";
-"Un fichier du dépôt, à commiter : Vigie propose ces réglages à qui suit le projet, sans rien lancer avant son accord." = "仓库中需提交的文件：Vigie 会向关注该项目的人建议这些设置，在对方同意前不会运行任何内容。";
+"Un fichier du dépôt, à commiter : Moorings propose ces réglages à qui suit le projet, sans rien lancer avant son accord." = "仓库中需提交的文件：Moorings 会向关注该项目的人建议这些设置，在对方同意前不会运行任何内容。";
 "Remplacer %@…" = "替换 %@…";
 "Créer %@…" = "创建 %@…";
 "Remplacer %@ ?" = "要替换 %@ 吗？";
@@ -375,7 +375,7 @@
 "Installer" = "安装";
 "Skill pour les agents" = "agent 的 skill";
 "Commande terminal" = "终端命令";
-"vigie list, start, stop, logs… dans ~/.local/bin" = "~/.local/bin 中的 vigie list、start、stop、logs…";
+"moorings list, start, stop, logs… dans ~/.local/bin" = "~/.local/bin 中的 moorings list、start、stop、logs…";
 "Fichier de config" = "配置文件";
 "Nom" = "名称";
 "Dossier" = "文件夹";
@@ -445,9 +445,9 @@
 
 /* TerminalCommand */
 "%@ existe déjà et n'est pas un lien : commande non installée." = "%@ 已存在且不是链接：未安装命令。";
-"Glisse d'abord Vigie dans le dossier Applications, puis rouvre l'app depuis là." = "请先将 Vigie 拖到“应用程序”文件夹，再从那里重新打开。";
+"Glisse d'abord Moorings dans le dossier Applications, puis rouvre l'app depuis là." = "请先将 Moorings 拖到“应用程序”文件夹，再从那里重新打开。";
 
-/* VigieApp */
+/* MooringsApp */
 "Masquer %@" = "隐藏 %@";
 "Édition" = "编辑";
 "Annuler la modification" = "撤销";
@@ -472,7 +472,7 @@
 /* Language setting */
 "Comme le Mac" = "跟随系统";
 "Langue" = "语言";
-"Relancer Vigie" = "重新启动 Vigie";
+"Relancer Moorings" = "重新启动 Moorings";
 "La langue change au prochain lancement." = "语言将在下次启动时更改。";
 "Les serveurs continuent." = "服务器会继续运行。";
 
@@ -480,6 +480,6 @@
 "Aucun agent activé sur ce Mac." = "此 Mac 上没有启用任何 agent。";
 "Notifications, activité, skill" = "通知、活动记录、skill";
 "Skill" = "skill";
-"Les agents activés passent par la commande vigie au lieu de lancer un second serveur." = "已启用的 agent 会使用 vigie 命令，而不是另外启动一个服务器。";
+"Les agents activés passent par la commande moorings au lieu de lancer un second serveur." = "已启用的 agent 会使用 moorings 命令，而不是另外启动一个服务器。";
 "Agents" = "agent";
-"Ceux trouvés sur ce Mac. Vigie n'arrête jamais un agent, même désactivé." = "在此 Mac 上找到的 agent。即使已停用，Vigie 也绝不会终止它们。";
+"Ceux trouvés sur ce Mac. Moorings n'arrête jamais un agent, même désactivé." = "在此 Mac 上找到的 agent。即使已停用，Moorings 也绝不会终止它们。";

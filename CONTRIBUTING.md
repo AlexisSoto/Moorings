@@ -10,9 +10,9 @@ Security problems do not go in issues: see [SECURITY.md](SECURITY.md).
 Xcode 26 or later (the icon needs its `actool`). No other dependency.
 
 ```sh
-./build.sh                  # dist/Vigie.app
-./build.sh install          # replaces /Applications/Vigie.app, reopens it, links the vigie command
-./build.sh dmg              # dist/Vigie-<version>.dmg, universal
+./build.sh                  # dist/Moorings.app
+./build.sh install          # replaces /Applications/Moorings.app, reopens it, links the moorings command
+./build.sh dmg              # dist/Moorings-<version>.dmg, universal
 xcrun swift test --parallel
 ```
 
@@ -21,24 +21,24 @@ The test that covers fish is skipped when fish is not installed. `FISH=/path/to/
 To try a change without touching your own settings, give the command another config:
 
 ```sh
-VIGIE_CONFIG=/tmp/vigie.json dist/Vigie.app/Contents/MacOS/Vigie list
+MOORINGS_CONFIG=/tmp/moorings.json dist/Moorings.app/Contents/MacOS/Moorings list
 ```
 
-`vigie render menu.png [open | follow | search <words> | activity <project> | settings [project]]` draws a page of the app to a file, handy to check a view or to illustrate a pull request. It shows your own projects: look at the image before sharing it.
+`moorings render menu.png [open | follow | search <words> | activity <project> | settings [project]]` draws a page of the app to a file, handy to check a view or to illustrate a pull request. It shows your own projects: look at the image before sharing it.
 
 ## Layout
 
 | Folder | Content |
 | --- | --- |
-| `Sources/VigieCore` | Everything that can be tested without a window: processes, git, projects, launching, activity, quotas. |
-| `Sources/Vigie` | The app (SwiftUI and AppKit) and the `vigie` command, in one binary. |
-| `Tests/VigieCoreTests` | Tests of `VigieCore`. |
+| `Sources/MooringsCore` | Everything that can be tested without a window: processes, git, projects, launching, activity, quotas. |
+| `Sources/Moorings` | The app (SwiftUI and AppKit) and the `moorings` command, in one binary. |
+| `Tests/MooringsCoreTests` | Tests of `MooringsCore`. |
 | `Resources` | Icon (Icon Composer) and translations. |
 | `scripts` | Used by `build.sh`. |
 
 ## Rules of the code
 
-- **Texts are in French in the code**, the language Vigie was written in, and that text is the translation key: as is in a view (`Text("…")`), with `tr("…")` elsewhere. The other languages are in `Resources/{en,es,zh-Hans}.lproj/Localizable.strings`. `build.sh` fails when a translation is missing or no longer used. If you do not speak French, write what you can and say so in the pull request.
+- **Texts are in French in the code**, the language Moorings was written in, and that text is the translation key: as is in a view (`Text("…")`), with `tr("…")` elsewhere. The other languages are in `Resources/{en,es,zh-Hans}.lproj/Localizable.strings`. `build.sh` fails when a translation is missing or no longer used. If you do not speak French, write what you can and say so in the pull request.
 - **Never lose the user's work.** No git command with `--force`, no `checkout`, `stash` or `fetch`. Stopping targets the processes of one server, not a process group.
 - **A repository is hostile until it is followed.** Read its files with `Support.contents`, which bounds the size and leaves out anything but plain files. Do not put a name found in it into a command without `isPlain`, and run nothing it contains.
 - Comments say why, not what. Keep them short.
@@ -53,15 +53,15 @@ CI runs the tests and the build on macOS. Both must pass.
 
 ## Release
 
-For maintainers. macOS blocks an app that is not notarised, which takes a paid Apple Developer account, a “Developer ID Application” certificate, and credentials kept in the keychain by `xcrun notarytool store-credentials vigie`.
+For maintainers. macOS blocks an app that is not notarised, which takes a paid Apple Developer account, a “Developer ID Application” certificate, and credentials kept in the keychain by `xcrun notarytool store-credentials moorings`.
 
 1. Set `version` in `build.sh` and date the section of `CHANGELOG.md`.
 2. Build, sign and notarise:
 
    ```sh
-   VIGIE_IDENTITY="Developer ID Application: …" VIGIE_NOTARY=vigie ./build.sh dmg
+   MOORINGS_IDENTITY="Developer ID Application: …" MOORINGS_NOTARY=moorings ./build.sh dmg
    ```
 
-3. Check what others will get: `spctl -a -vv -t open --context context:primary-signature dist/Vigie-<version>.dmg`.
+3. Check what others will get: `spctl -a -vv -t open --context context:primary-signature dist/Moorings-<version>.dmg`.
 4. Tag `v<version>` and attach the DMG to the GitHub release of that name.
-5. `dist/vigie.rb`, written by the script, is the Homebrew cask of that version, for a tap.
+5. `dist/moorings.rb`, written by the script, is the Homebrew cask of that version, for a tap.

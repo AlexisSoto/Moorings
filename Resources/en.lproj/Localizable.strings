@@ -31,10 +31,10 @@
 "%@ au tarif public de l'API : une mesure, pas ta facture si tu as un abonnement%@\n%@ tokens : %@ lus, %@ écrits\nPlus %@ relus depuis le cache, environ dix fois moins chers\nTemps de travail des agents : %@, pauses de plus de 10 min exclues" = "%@ at public API prices: a measure, not your bill if you have a subscription%@\n%@ tokens: %@ read, %@ written\nPlus %@ read again from the cache, about ten times cheaper\nAgents' working time: %@, without breaks of more than 10 min";
 
 /* AgentSkill */
-"%@ existe déjà et ne vient pas de Vigie : skill non installée." = "%@ already exists and does not come from Vigie: skill not installed.";
+"%@ existe déjà et ne vient pas de Moorings : skill non installée." = "%@ already exists and does not come from Moorings: skill not installed.";
 
 /* AppModel */
-"Arrêter le conteneur %@ ? Ses données sont conservées. Vigie ne sait pas le relancer : docker compose up, depuis %@." = "Stop the container %@? Its data is kept. Vigie cannot start it again: docker compose up, from %@.";
+"Arrêter le conteneur %@ ? Ses données sont conservées. Moorings ne sait pas le relancer : docker compose up, depuis %@." = "Stop the container %@? Its data is kept. Moorings cannot start it again: docker compose up, from %@.";
 "Son %@ propose cette commande. Lis-la avant d'accepter : elle est lancée à la racine de chaque worktree." = "Its %@ proposes this command. Read it before accepting: it is run at the root of each worktree.";
 "Config illisible : %@" = "Unreadable config: %@";
 "« %@ » a fini" = "“%@” is done";
@@ -69,19 +69,19 @@
 
 /* CLI */
 "conteneur" = "container";
-"%@, dans le dépôt, propose ces réglages. Pour les accepter : vigie follow <dossier> --shared" = "%@, in the repository, proposes these settings. To accept them: vigie follow <folder> --shared";
-"vigie list [--json]\nvigie start [projet][:app] [worktree] [--install] [--force]\nvigie restart [projet][:app] [worktree] [--force]\nvigie stop [projet][:app] [worktree]\nvigie open [projet][:app] [worktree]\nvigie logs [projet][:app] [worktree] [-f] [-n lignes]\nvigie new [projet][:app] <branche> [--from base] [--start]\nvigie activity [projet] [worktree] [--days jours] [--json]\nvigie discover\nvigie follow [dossier] [--command commande] [--shared]\nvigie unfollow [projet]\n\nSans projet : celui du dossier courant, et son worktree.\nactivity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de\nl'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.\nstart ne relance pas un serveur déjà lancé : il affiche son adresse.\nnew crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.\nfollow déduit la commande du dépôt ; --command la donne, ou la remplace.\n--shared   accepte les réglages que le dépôt propose dans .vigie.json ; sans elle, follow les affiche\n--from     d'où part la nouvelle branche ; sinon develop, main ou master\n--start    lance aussi le serveur\n--install  réinstalle les dépendances d'abord\n--force    remplace aussi le serveur d'un agent encore actif" = "vigie list [--json]\nvigie start [project][:app] [worktree] [--install] [--force]\nvigie restart [project][:app] [worktree] [--force]\nvigie stop [project][:app] [worktree]\nvigie open [project][:app] [worktree]\nvigie logs [project][:app] [worktree] [-f] [-n lines]\nvigie new [project][:app] <branch> [--from base] [--start]\nvigie activity [project] [worktree] [--days days] [--json]\nvigie discover\nvigie follow [folder] [--command command] [--shared]\nvigie unfollow [project]\n\nWithout a project: the one of the current folder, and its worktree.\nactivity, without a project: all of them. What agents did per feature (sessions, time, tokens, cost at API\nprices), PRs and MRs with their CI, worktrees to clean up, running agents. --days 7: the last 7 days only.\nstart does not relaunch a server that is already running: it prints its address.\nnew creates a worktree on a branch, new or existing, with the shared files, and prints its folder.\nfollow works out the command from the repository; --command gives it, or replaces it.\n--shared   accepts the settings the repository proposes in .vigie.json; without it, follow prints them\n--from     where the new branch starts from; otherwise develop, main or master\n--start    also starts the server\n--install  reinstalls the dependencies first\n--force    also replaces the server of an agent that is still active";
+"%@, dans le dépôt, propose ces réglages. Pour les accepter : moorings follow <dossier> --shared" = "%@, in the repository, proposes these settings. To accept them: moorings follow <folder> --shared";
+"moorings list [--json]\nmoorings start [projet][:app] [worktree] [--install] [--force]\nmoorings restart [projet][:app] [worktree] [--force]\nmoorings stop [projet][:app] [worktree]\nmoorings open [projet][:app] [worktree]\nmoorings logs [projet][:app] [worktree] [-f] [-n lignes]\nmoorings new [projet][:app] <branche> [--from base] [--start]\nmoorings activity [projet] [worktree] [--days jours] [--json]\nmoorings discover\nmoorings follow [dossier] [--command commande] [--shared]\nmoorings unfollow [projet]\n\nSans projet : celui du dossier courant, et son worktree.\nactivity, sans projet : tous. Ce que les agents ont fait par feature (sessions, temps, tokens, coût au tarif de\nl'API), PR et MR avec leur CI, worktrees à nettoyer, agents en cours. --days 7 : les 7 derniers jours seulement.\nstart ne relance pas un serveur déjà lancé : il affiche son adresse.\nnew crée un worktree sur une branche, nouvelle ou existante, avec les fichiers partagés, et affiche son dossier.\nfollow déduit la commande du dépôt ; --command la donne, ou la remplace.\n--shared   accepte les réglages que le dépôt propose dans .moorings.json ; sans elle, follow les affiche\n--from     d'où part la nouvelle branche ; sinon develop, main ou master\n--start    lance aussi le serveur\n--install  réinstalle les dépendances d'abord\n--force    remplace aussi le serveur d'un agent encore actif" = "moorings list [--json]\nmoorings start [project][:app] [worktree] [--install] [--force]\nmoorings restart [project][:app] [worktree] [--force]\nmoorings stop [project][:app] [worktree]\nmoorings open [project][:app] [worktree]\nmoorings logs [project][:app] [worktree] [-f] [-n lines]\nmoorings new [project][:app] <branch> [--from base] [--start]\nmoorings activity [project] [worktree] [--days days] [--json]\nmoorings discover\nmoorings follow [folder] [--command command] [--shared]\nmoorings unfollow [project]\n\nWithout a project: the one of the current folder, and its worktree.\nactivity, without a project: all of them. What agents did per feature (sessions, time, tokens, cost at API\nprices), PRs and MRs with their CI, worktrees to clean up, running agents. --days 7: the last 7 days only.\nstart does not relaunch a server that is already running: it prints its address.\nnew creates a worktree on a branch, new or existing, with the shared files, and prints its folder.\nfollow works out the command from the repository; --command gives it, or replaces it.\n--shared   accepts the settings the repository proposes in .moorings.json; without it, follow prints them\n--from     where the new branch starts from; otherwise develop, main or master\n--start    also starts the server\n--install  reinstalls the dependencies first\n--force    also replaces the server of an agent that is still active";
 "-n attend un nombre de lignes" = "-n expects a number of lines";
 "--days attend un nombre de jours" = "--days expects a number of days";
 "--from attend une branche" = "--from expects a branch";
 "--command attend une commande" = "--command expects a command";
 "Option inconnue : %@" = "Unknown option: %@";
 "Commande inconnue : %@" = "Unknown command: %@";
-"Donne la commande : vigie follow <dossier> --command \"…\"" = "Give the command: vigie follow <folder> --command \"…\"";
+"Donne la commande : moorings follow <dossier> --command \"…\"" = "Give the command: moorings follow <folder> --command \"…\"";
 "worktree supprimé" = "deleted worktree";
 "rattaché" = "attached";
 "autre" = "other";
-"Aucun projet suivi dans ce dossier. « vigie follow » pour le suivre, ou choisis : %@" = "No followed project in this folder. Follow it with “vigie follow”, or choose: %@";
+"Aucun projet suivi dans ce dossier. « moorings follow » pour le suivre, ou choisis : %@" = "No followed project in this folder. Follow it with “moorings follow”, or choose: %@";
 "Projet inconnu. Disponibles : %@" = "Unknown project. Available: %@";
 "Worktree inconnu. Disponibles : %@" = "Unknown worktree. Available: %@";
 "App inconnue. Disponibles : %@" = "Unknown app. Available: %@";
@@ -89,10 +89,10 @@
 "pid %@ laissé : lancé par un agent encore actif (--force pour le remplacer)" = "pid %@ left alone: started by an agent that is still active (--force to replace it)";
 "pid %@ laissé : lancé par un agent encore actif" = "pid %@ left alone: started by an agent that is still active";
 "pid %@ arrêté" = "pid %@ stopped";
-"Aucun serveur lancé. « vigie start » d'abord." = "No server running. Run “vigie start” first.";
+"Aucun serveur lancé. « moorings start » d'abord." = "No server running. Run “moorings start” first.";
 "--command et --shared décident de ce qui peut être lancé : à taper soi-même dans un terminal." = "--command and --shared decide what may run: type them yourself in a terminal.";
-"Aucun log : Vigie n'a pas lancé ce serveur." = "No logs: Vigie did not start this server.";
-"vigie new [projet][:app] <branche> [--from base] [--start]" = "vigie new [project][:app] <branch> [--from base] [--start]";
+"Aucun log : Moorings n'a pas lancé ce serveur." = "No logs: Moorings did not start this server.";
+"moorings new [projet][:app] <branche> [--from base] [--start]" = "moorings new [project][:app] <branch> [--from base] [--start]";
 "(dans %@)" = "(in %@)";
 "démarrage" = "starting";
 "depuis %@" = "for %@";
@@ -122,7 +122,7 @@
 "fermée sans fusion" = "closed without merging";
 "1 commit absent de tout dépôt distant" = "1 commit missing from every remote";
 "%lld commits absents de tout dépôt distant" = "%lld commits missing from every remote";
-"rien à perdre d'après Vigie" = "nothing to lose according to Vigie";
+"rien à perdre d'après Moorings" = "nothing to lose according to Moorings";
 "à régler : %@" = "to sort out: %@";
 
 /* Config */
@@ -339,7 +339,7 @@
 "Créer" = "Create";
 "Remplacer" = "Replace";
 "Réglages communs" = "Shared settings";
-"Un fichier du dépôt, à commiter : Vigie propose ces réglages à qui suit le projet, sans rien lancer avant son accord." = "A file of the repository, to be committed: Vigie proposes these settings to whoever follows the project, and runs nothing before they agree.";
+"Un fichier du dépôt, à commiter : Moorings propose ces réglages à qui suit le projet, sans rien lancer avant son accord." = "A file of the repository, to be committed: Moorings proposes these settings to whoever follows the project, and runs nothing before they agree.";
 "Remplacer %@…" = "Replace %@…";
 "Créer %@…" = "Create %@…";
 "Remplacer %@ ?" = "Replace %@?";
@@ -375,7 +375,7 @@
 "Installer" = "Install";
 "Skill pour les agents" = "Skill for agents";
 "Commande terminal" = "Terminal command";
-"vigie list, start, stop, logs… dans ~/.local/bin" = "vigie list, start, stop, logs… in ~/.local/bin";
+"moorings list, start, stop, logs… dans ~/.local/bin" = "moorings list, start, stop, logs… in ~/.local/bin";
 "Fichier de config" = "Config file";
 "Nom" = "Name";
 "Dossier" = "Folder";
@@ -445,9 +445,9 @@
 
 /* TerminalCommand */
 "%@ existe déjà et n'est pas un lien : commande non installée." = "%@ already exists and is not a link: command not installed.";
-"Glisse d'abord Vigie dans le dossier Applications, puis rouvre l'app depuis là." = "First drag Vigie to the Applications folder, then reopen the app from there.";
+"Glisse d'abord Moorings dans le dossier Applications, puis rouvre l'app depuis là." = "First drag Moorings to the Applications folder, then reopen the app from there.";
 
-/* VigieApp */
+/* MooringsApp */
 "Masquer %@" = "Hide %@";
 "Édition" = "Edit";
 "Annuler la modification" = "Undo";
@@ -472,7 +472,7 @@
 /* Language setting */
 "Comme le Mac" = "Same as the Mac";
 "Langue" = "Language";
-"Relancer Vigie" = "Relaunch Vigie";
+"Relancer Moorings" = "Relaunch Moorings";
 "La langue change au prochain lancement." = "The language changes at the next launch.";
 "Les serveurs continuent." = "Servers keep running.";
 
@@ -480,6 +480,6 @@
 "Aucun agent activé sur ce Mac." = "No agent turned on on this Mac.";
 "Notifications, activité, skill" = "Notifications, activity, skill";
 "Skill" = "Skill";
-"Les agents activés passent par la commande vigie au lieu de lancer un second serveur." = "Agents turned on go through the vigie command instead of starting a second server.";
+"Les agents activés passent par la commande moorings au lieu de lancer un second serveur." = "Agents turned on go through the moorings command instead of starting a second server.";
 "Agents" = "Agents";
-"Ceux trouvés sur ce Mac. Vigie n'arrête jamais un agent, même désactivé." = "The ones found on this Mac. Vigie never stops an agent, even one turned off.";
+"Ceux trouvés sur ce Mac. Moorings n'arrête jamais un agent, même désactivé." = "The ones found on this Mac. Moorings never stops an agent, even one turned off.";

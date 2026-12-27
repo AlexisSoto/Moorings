@@ -1,7 +1,7 @@
-# Vigie
+# Moorings
 
-[![Release](https://img.shields.io/github/v/release/AlexisSoto/vigie)](https://github.com/AlexisSoto/vigie/releases/latest)
-[![CI](https://github.com/AlexisSoto/vigie/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexisSoto/vigie/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/AlexisSoto/moorings)](https://github.com/AlexisSoto/moorings/releases/latest)
+[![CI](https://github.com/AlexisSoto/moorings/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexisSoto/moorings/actions/workflows/ci.yml)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-lightgrey)](#installer)
 [![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
@@ -21,7 +21,7 @@ Avec les worktrees git, plusieurs branches d'un projet sont ouvertes à la fois,
 - Ce serveur est-il à moi, ou oublié par un agent qui a fini il y a une heure ?
 - Comment voir une autre branche sans chercher le bon terminal ?
 
-Vigie y répond à un seul endroit, et fait la bascule à ta place.
+Moorings y répond à un seul endroit, et fait la bascule à ta place.
 
 ## Ce que tu peux faire avec
 
@@ -31,7 +31,7 @@ Chaque projet montre le worktree qu'il sert, depuis quand, et son port : un clic
 
 ### Commencer une branche sans les corvées
 
-Tape un nom. Vigie crée la branche et son worktree, relie les fichiers ignorés par git (`.env`, certificats), installe les dépendances et lance le serveur.
+Tape un nom. Moorings crée la branche et son worktree, relie les fichiers ignorés par git (`.env`, certificats), installe les dépendances et lance le serveur.
 
 <p align="center">
   <img src="docs/images/new-worktree.gif" width="460" alt="Un clic sur « New worktree », « feat/gift-cards » est tapé, et le projet tourne depuis ce nouveau worktree.">
@@ -50,7 +50,7 @@ Une notification prévient quand Claude Code ou Codex a fini, ou quand Claude Co
 
 ### Suivre chaque branche jusqu'à la fusion
 
-Pour chaque branche : les agents qui y ont travaillé, combien de temps, ce qu'ils coûteraient au prix de l'API, et l'état de sa PR ou MR. Une fois fusionnée, Vigie propose de supprimer le worktree, seulement s'il n'y a rien à perdre.
+Pour chaque branche : les agents qui y ont travaillé, combien de temps, ce qu'ils coûteraient au prix de l'API, et l'état de sa PR ou MR. Une fois fusionnée, Moorings propose de supprimer le worktree, seulement s'il n'y a rien à perdre.
 
 <p align="center">
   <picture>
@@ -63,13 +63,13 @@ Pour chaque branche : les agents qui y ont travaillé, combien de temps, ce qu'i
 
 - **Workers, bases de données et conteneurs** lancés avec le projet.
 - **Quotas Claude et ChatGPT** dans la barre de menus, si tu veux.
-- **Une commande `vigie`** qui fait la même chose dans un terminal, pour toi et pour tes agents.
+- **Une commande `moorings`** qui fait la même chose dans un terminal, pour toi et pour tes agents.
 
 ## Comment ça marche
 
-1. **Tu suis un projet.** Vigie trouve sa commande de lancement dans le dépôt : Node, monorepos, Rails, Laravel, Django, Phoenix, `Procfile`, `Makefile`… Pour les autres, il suffit de taper une commande.
-2. **Elle regarde ce qui tourne.** Vigie demande à macOS quels processus écoutent sur un port et depuis quel dossier, puis relie ce dossier à un worktree git. Elle montre donc aussi les serveurs lancés dans un terminal ou par un agent : rien à envelopper, rien à ajouter au projet.
-3. **Elle lance et arrête à ta place**, avec ton shell et tes versions (nvm, `.nvmrc`…). Les serveurs vivent leur vie : quitter Vigie ne les arrête pas.
+1. **Tu suis un projet.** Moorings trouve sa commande de lancement dans le dépôt : Node, monorepos, Rails, Laravel, Django, Phoenix, `Procfile`, `Makefile`… Pour les autres, il suffit de taper une commande.
+2. **Elle regarde ce qui tourne.** Moorings demande à macOS quels processus écoutent sur un port et depuis quel dossier, puis relie ce dossier à un worktree git. Elle montre donc aussi les serveurs lancés dans un terminal ou par un agent : rien à envelopper, rien à ajouter au projet.
+3. **Elle lance et arrête à ta place**, avec ton shell et tes versions (nvm, `.nvmrc`…). Les serveurs vivent leur vie : quitter Moorings ne les arrête pas.
 
 Le [guide](docs/guide.fr.md) détaille tout.
 
@@ -77,34 +77,36 @@ Le [guide](docs/guide.fr.md) détaille tout.
 
 macOS 14 ou plus, Apple Silicon ou Intel. En français, anglais, espagnol ou chinois : la langue de ton Mac, ou celle choisie dans les réglages.
 
-**Depuis une release** : télécharger le DMG sur la [page des releases](https://github.com/AlexisSoto/vigie/releases) et glisser Vigie dans Applications.
+**Avec Homebrew** : `brew install --cask AlexisSoto/tap/moorings`
+
+**Depuis une release** : télécharger le DMG sur la [page des releases](https://github.com/AlexisSoto/moorings/releases) et glisser Moorings dans Applications.
 
 **Depuis les sources**, avec Xcode 26 ou plus :
 
 ```sh
-git clone https://github.com/AlexisSoto/vigie.git
-cd vigie
+git clone https://github.com/AlexisSoto/moorings.git
+cd moorings
 ./build.sh install
 ```
 
-Le script remplace `/Applications/Vigie.app`, l'ouvre, et installe la commande `vigie` dans `~/.local/bin`.
+Le script remplace `/Applications/Moorings.app`, l'ouvre, et installe la commande `moorings` dans `~/.local/bin`.
 
 ## Premiers pas
 
-1. Cliquer sur l'icône de la barre de menus, puis sur **+** : Vigie liste les dépôts qu'il trouve. Cliquer sur ceux à suivre.
+1. Cliquer sur l'icône de la barre de menus, puis sur **+** : Moorings liste les dépôts qu'il trouve. Cliquer sur ceux à suivre.
 2. **▶** lance le serveur. La première fois, choisir le worktree.
 3. **⌃⌥S** ouvre le menu depuis n'importe où : taper un nom, puis ↩.
 
 Ou dans un terminal, depuis n'importe quel worktree :
 
 ```sh
-vigie follow          # suivre ce dépôt
-vigie start           # lancer son serveur depuis ce worktree
-vigie logs -f
-vigie new feat/panier # nouveau worktree sur une nouvelle branche
+moorings follow          # suivre ce dépôt
+moorings start           # lancer son serveur depuis ce worktree
+moorings logs -f
+moorings new feat/panier # nouveau worktree sur une nouvelle branche
 ```
 
-## Ce que Vigie fait sur ton Mac
+## Ce que Moorings fait sur ton Mac
 
 - Ni serveur, ni compte, ni télémétrie. Les seuls appels au réseau passent par des outils où tu es déjà connecté, en lecture : `gh`, `glab`, `claude` et `codex`.
 - Aucun `git checkout`, `stash` ou `fetch`, aucune suppression de branche, jamais de `--force` avec git.
@@ -118,4 +120,4 @@ Bugs, idées et pull requests sont bienvenus, en français ou en anglais : voir 
 
 ## Licence
 
-[MIT](LICENSE). Vigie est un projet indépendant, sans lien avec Anthropic, OpenAI, GitHub, GitLab ou Docker.
+[MIT](LICENSE). Moorings est un projet indépendant, sans lien avec Anthropic, OpenAI, GitHub, GitLab ou Docker.
