@@ -36,7 +36,7 @@ L'icône se modifie avec Icon Composer (Xcode 26) : `Resources/Vigie.icon`.
 - Clic droit sur un port : copier l'adresse, ou l'adresse sur le réseau local pour tester depuis un téléphone. Celle-ci n'est proposée que si le serveur écoute au-delà de `localhost`.
 - Mémoire et processeur anormalement élevés : affichés en orange, même projet replié.
 - Notification quand un serveur est prêt ou plante pendant que le menu est fermé, avec « Voir les logs » et « Relancer ».
-- Notification quand une session Claude Code rend la main après 30 s de travail ou plus, avec « Y aller ». Une pastille orange reste sur l'icône jusqu'à l'ouverture du menu, qui liste les agents qui ont fini : un clic ramène la fenêtre VS Code ou le terminal où tourne la session, sur l'onglet de la conversation dans VS Code. Un agent quitte la liste quand on y va, quand on lui répond, ou au bout de 12 h ; **✕** la vide. Claude Code n'indique pas s'il a terminé ou s'il attend une réponse : les deux cas donnent la même notification.
+- Notification quand une session Claude Code rend la main après 30 s de travail ou plus, avec « Y aller ». Une pastille orange reste sur l'icône jusqu'à l'ouverture du menu, qui liste les agents qui ont fini : un clic ramène la fenêtre de l'éditeur ou le terminal où tourne la session, sur l'onglet de la conversation dans VS Code et ses dérivés (Cursor, Windsurf…). Un agent quitte la liste quand on y va, quand on lui répond, ou au bout de 12 h ; **✕** la vide. Claude Code n'indique pas s'il a terminé ou s'il attend une réponse : les deux cas donnent la même notification.
 - Dépendances : si le lockfile a changé depuis la dernière installation, le lancement propose de réinstaller.
 - Serveurs laissés par des agents terminés : un bouton les arrête tous.
 - Après un redémarrage du Mac, le menu propose de relancer les serveurs qui tournaient.
@@ -73,7 +73,9 @@ Un worktree est dit **terminé** quand sa branche est fusionnée (squash compris
 
 ## Config
 
-Bouton **+** : les dépôts trouvés sous les dossiers de projets (deux niveaux), ceux où un agent travaille en premier, puis les derniers utilisés avec Claude Code. Un clic suit ou ne suit plus. Commande, install, ports et fichiers à lier sont déduits du dépôt ; ne plus suivre un projet conserve ses réglages.
+Bouton **+** : les dépôts trouvés sous les dossiers de projets (deux niveaux), ceux où un agent travaille en premier, puis les derniers utilisés avec Claude Code. Un clic suit ou ne suit plus. Commande, install, ports et fichiers à lier sont déduits du dépôt (voir [Projets reconnus](#projets-reconnus)) ; ne plus suivre un projet conserve ses réglages.
+
+**Choisir un dossier…** suit n'importe quel dépôt : si rien n'y dit comment le lancer, Vigie demande la commande.
 
 **Réglages** (roue dentée, ou clic droit sur un projet) : tout s'y modifie et s'enregistre au fil de la frappe. Une valeur invalide est signalée et n'est pas enregistrée.
 
@@ -82,15 +84,33 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | Champ | Rôle |
 | --- | --- |
 | `path` | Checkout principal. Ses worktrees sont trouvés par `git worktree list`. |
-| `command` | Commande lancée dans le worktree, via le shell de login (nvm, `.nvmrc`). |
+| `command` | Commande lancée à la racine du worktree, via le shell de login (nvm, `.nvmrc`). Toujours en syntaxe `sh`, même avec fish. |
 | `port` | Port fixe : un worktree à la fois, en lancer un autre bascule. Sans `port` : worktrees en parallèle. |
 | `ports` | Ports habituels d'un projet à plusieurs serveurs : lancer un worktree remplace ceux de l'autre qui les tiennent. |
 | `url` | Adresse à ouvrir, `{port}` est remplacé. Défaut : `http://localhost:{port}`. Avec un `port` fixe, elle ne vaut que pour lui. |
 | `links` | Fichiers ignorés par git, liés depuis le checkout principal s'ils manquent (`.env`, `certs`). |
-| `install` | Lancé si `node_modules` manque, ou sur demande si le lockfile a changé. |
+| `install` | Lancé une fois par worktree (si `node_modules`, `vendor`, `.venv`… manque), puis sur demande si le lockfile a changé. |
 | `folders` | Autres dossiers du même produit (back dans un dépôt séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet. |
 | `hidden` | Projet qui n'est plus suivi. |
 | `scanRoots` | Dossiers où chercher les projets à suivre. Les serveurs trouvés sous ces dossiers apparaissent dans « Autres serveurs ». |
+
+## Projets reconnus
+
+| Fichiers à la racine | Commande |
+| --- | --- |
+| Rails (`Gemfile`, `bin/rails`) | `bin/dev` ou `bin/rails server`, port 3000 |
+| Laravel (`artisan`) | `composer run dev` ou `php artisan serve` |
+| Django (`manage.py`) | `runserver` avec uv, Poetry, Pipenv ou un `venv`, port 8000 |
+| Phoenix (`mix.exs`) | `mix phx.server`, port 4000 |
+| `package.json` | script `dev`, `start` ou `serve`, avec npm, pnpm, yarn ou bun |
+| `Procfile.dev`, `deno.json`, `justfile`, `Taskfile.yml`, `Makefile` | tâche `dev`, `start` ou `serve` |
+| `Procfile` | `foreman start` |
+
+Le premier de la liste l'emporte. Pour tout autre projet, ou un autre choix : la commande se tape au moment de le suivre, ou dans les réglages.
+
+Shells reconnus : zsh, bash, ksh et fish. Avec un autre, les commandes passent par zsh.
+
+**Réglages → Général → Éditeur** : VS Code, Cursor, Windsurf, Antigravity, VSCodium, Zed, Sublime Text, Nova, les IDE JetBrains, Android Studio ou Xcode, parmi ceux qui sont installés.
 
 ## Monorepos
 
@@ -117,7 +137,7 @@ vigie open [projet][:app] [worktree]
 vigie logs [projet][:app] [worktree] [-f] [-n lignes]
 vigie new [projet][:app] <branche> [--from base] [--start]
 vigie discover                           # projets trouvés, ✓ = suivi
-vigie follow [dossier]
+vigie follow [dossier] [--command commande]
 vigie unfollow [projet]
 vigie activity [projet] [worktree] [--days jours] [--json]
 ```

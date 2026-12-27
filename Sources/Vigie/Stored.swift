@@ -1,5 +1,5 @@
+import AppKit
 import Darwin
-import Foundation
 import VigieCore
 
 /// What the app remembers by itself, apart from the config the user edits.
@@ -42,6 +42,18 @@ enum Stored {
 
     static let notifiesAgentsKey = "notifiesAgents"
     static var notifiesAgents: Bool { UserDefaults.standard.object(forKey: notifiesAgentsKey) as? Bool ?? true }
+
+    static let editorKey = "editor"
+    /// Nil when no editor we know of is installed.
+    static var editor: URL? {
+        let picked = UserDefaults.standard.string(forKey: editorKey)
+        return picked.flatMap(NSWorkspace.shared.urlForApplication(withBundleIdentifier:)) ?? installedEditors.first?.url
+    }
+    static var installedEditors: [(id: String, url: URL)] {
+        Editor.all.compactMap { editor in
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: editor.id).map { (editor.id, $0) }
+        }
+    }
 
     static let showsClaudeKey = "showsClaudeQuota"
     static let showsChatGPTKey = "showsChatGPTQuota"

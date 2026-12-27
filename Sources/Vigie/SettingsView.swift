@@ -84,6 +84,8 @@ struct GeneralForm: View {
     @AppStorage(Stored.showsClaudeKey) private var showsClaude = Quota.isAvailable(.claude)
     @AppStorage(Stored.showsChatGPTKey) private var showsChatGPT = Quota.isAvailable(.chatGPT)
     @AppStorage(Stored.barQuotaKey) private var barQuota = Stored.BarQuota.standard
+    @AppStorage(Stored.editorKey) private var editor = ""
+    @State private var editors: [(id: String, url: URL)] = []
     @State private var hasCommand = TerminalCommand.isInstalled
 
     var body: some View {
@@ -107,6 +109,13 @@ struct GeneralForm: View {
                 Toggle(isOn: $notifiesAgents) {
                     Text("Notifications des agents")
                     Text("Session Claude Code qui a fini et t'attend, après 30 s de travail ou plus.")
+                }
+                if !editors.isEmpty {
+                    Picker("Éditeur", selection: Binding(
+                        get: { editors.contains { $0.id == editor } ? editor : editors[0].id }, set: { editor = $0 })
+                    ) {
+                        ForEach(editors, id: \.id) { Text(FileManager.default.displayName(atPath: $0.url.path)).tag($0.id) }
+                    }
                 }
                 LabeledContent {
                     ShortcutField(hotKey: hotKey)
@@ -172,6 +181,7 @@ struct GeneralForm: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Général")
+        .task { editors = Stored.installedEditors }
     }
 
     private func installCommand() {
@@ -219,7 +229,7 @@ struct ProjectForm: View {
             Section {
                 field("Commande", $draft.command, prompt: detected?.command ?? "npm run dev", error: draft.commandError, isCode: true)
                 field("Installation", $draft.install, prompt: detected?.install ?? "aucune", isCode: true,
-                      note: "Lancée si node_modules manque, ou proposée si le lockfile a changé.")
+                      note: "Lancée une fois par worktree, puis proposée si le lockfile a changé.")
             } header: {
                 Text("Lancement")
             }

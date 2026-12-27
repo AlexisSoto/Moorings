@@ -1,6 +1,6 @@
 import Foundation
 
-/// A window of VS Code. The Claude Code extension notes the folders of each one in a file named after the port it listens on.
+/// A window of VS Code or of an editor made from it. The Claude Code extension notes the folders of each one in a file named after the port it listens on.
 public struct EditorWindow: Hashable, Sendable {
     public var folders: [String]
 
@@ -26,9 +26,8 @@ public struct EditorWindow: Hashable, Sendable {
 
     /// What to open to bring it back: its folder, or its `.code-workspace` file. Opening a folder of a workspace would
     /// make a new window. Nil when that file is not found.
-    public func path(
-        storage: String = NSHomeDirectory() + "/Library/Application Support/Code/User/workspaceStorage"
-    ) -> String? {
+    /// - Parameter storage: where the editor remembers what it opened (see `Editor.Family`).
+    public func path(storage: String) -> String? {
         let wanted = Set(folders.map(Paths.real))
         let entries = ((try? FileManager.default.contentsOfDirectory(atPath: storage)) ?? [])
             .map { ($0, Paths.modified("\(storage)/\($0)/state.vscdb") ?? .distantPast) }

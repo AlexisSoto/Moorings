@@ -265,15 +265,16 @@ final class AppModel: ObservableObject {
         guard let agent = agents.first(where: { $0.id == id }) else { return openMenu() }
         dismiss(agents: [id])
         Task {
-            let (parents, window, path) = await Task.detached {
+            let (parents, window) = await Task.detached {
                 let snapshot = ProcessSnapshot.current()
-                let window = EditorWindow.of(agent, in: snapshot)
-                return (snapshot.ancestors(of: agent.pid), window, window?.path())
+                return (snapshot.ancestors(of: agent.pid), EditorWindow.of(agent, in: snapshot))
             }.value
             let app = parents.lazy.compactMap(NSRunningApplication.init(processIdentifier:)).first { $0.activationPolicy == .regular }
             guard let app else { return openMenu() }
+            let family = Editor.all.first { $0.id == app.bundleIdentifier }?.family
+            let path = await Task.detached { family.flatMap { window?.path(storage: $0.storage) } }.value
             // In a window that cannot be told from the others: a new one would be worse than the last one used.
-            guard app.bundleIdentifier == Self.editor, let editor = app.bundleURL, window == nil || path != nil else {
+            guard let family, let editor = app.bundleURL, window == nil || path != nil else {
                 app.activate()
                 return
             }
@@ -281,7 +282,7 @@ final class AppModel: ObservableObject {
                 _ = try? await NSWorkspace.shared.open([url], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
             }
             await open(URL(fileURLWithPath: path ?? agent.cwd))
-            guard agent.isInEditorTab, let tab = URL(string: "vscode://anthropic.claude-code/open?session=\(agent.id)") else { return }
+            guard agent.isInEditorTab, let tab = family.tab(of: agent.id) else { return }
             // The editor hands links to its front window: leave it the time to change.
             try? await Task.sleep(for: .milliseconds(600))
             await open(tab)
@@ -576,7 +577,7 @@ final class AppModel: ObservableObject {
             let go: @MainActor (Bool) -> Void = { reinstall in
                 self.start(target, worktree, of: project, stopping: stopping, first: first, reinstall: reinstall, label)
             }
-            guard project.install != nil, Dependencies.areStale(in: worktree.path) else { return go(false) }
+            guard Dependencies.areStale(project, in: worktree.path) else { return go(false) }
             let isUsed = servers.contains { $0.worktree == worktree.path && $0.id != first?.id }
             ask(project.path, Confirmation(
                 message: "Les dépendances de « \(Format.place(worktree)) » ont changé depuis la dernière installation."
@@ -701,11 +702,9 @@ final class AppModel: ObservableObject {
             configuration: NSWorkspace.OpenConfiguration())
     }
 
-    private static let editor = "com.microsoft.VSCode"
-
     func openInEditor(_ path: String) {
         let folder = URL(fileURLWithPath: path)
-        if let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.editor) {
+        if let editor = Stored.editor {
             NSWorkspace.shared.open([folder], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
         } else {
             NSWorkspace.shared.open(folder)
@@ -806,8 +805,29 @@ final class AppModel: ObservableObject {
         if panel.runModal() == .OK, let url = panel.url { follow(url.path) }
     }
 
-    func follow(_ folder: String) {
-        edit { try $0.follow(folder) }
+    /// Asks how to run it when the repository does not tell.
+    func follow(_ folder: String, command: String? = nil) {
+        var unknown: UnknownCommand?
+        edit { config in
+            do { try config.follow(folder, command: command) } catch let error as UnknownCommand { unknown = error }
+        }
+        if let unknown, let command = askCommand(unknown) { follow(folder, command: command) }
+    }
+
+    private func askCommand(_ unknown: UnknownCommand) -> String? {
+        let alert = NSAlert()
+        alert.messageText = "Comment lancer « \(unknown.name) » ?"
+        alert.informativeText = "Rien dans le dépôt ne le dit. La commande est lancée à la racine de chaque worktree ; elle se change dans les réglages."
+        alert.addButton(withTitle: "Suivre")
+        alert.addButton(withTitle: "Annuler")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        field.placeholderString = "go run ."
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        let command = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return command.isEmpty ? nil : command
     }
 
     /// Makes the servers of `folder`'s repository part of the project.
