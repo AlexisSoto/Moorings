@@ -84,9 +84,9 @@ final class DetectorTests: XCTestCase {
             proc(10, 1, "/bin/node", agentTree, ports: [3001])
         ])
         let agent = try XCTUnwrap(found.first { $0.root.pid == 9 })
-        XCTAssertEqual(Launcher.obstacle(to: nil, of: project, among: found)?.id, agent.id)
-        XCTAssertNil(Launcher.obstacle(to: nil, of: project, among: found, restarting: agent))
-        XCTAssertNil(Launcher.obstacle(to: nil, of: project, among: found.filter { $0.id != agent.id }))
+        XCTAssertEqual(Launcher.obstacle(to: nil, of: project, in: main, among: found)?.id, agent.id)
+        XCTAssertNil(Launcher.obstacle(to: nil, of: project, in: main, among: found, restarting: agent))
+        XCTAssertNil(Launcher.obstacle(to: nil, of: project, in: main, among: found.filter { $0.id != agent.id }))
     }
 
     func testRecycledAgentPidIsNotAnActiveSession() {
@@ -154,7 +154,7 @@ final class DetectorTests: XCTestCase {
         XCTAssertEqual(found.filter(\.isUp).count, 5)
         func pids(_ servers: [DevServer]) -> Set<Int32> { Set(servers.map(\.root.pid)) }
         // Switching takes along what was launched with the project, there only, and nothing else.
-        XCTAssertEqual(pids(Launcher.replaced(by: nil, of: project, among: found)), [10, 11, 13])
+        XCTAssertEqual(pids(Launcher.replaced(by: nil, of: project, in: main, among: found)), [10, 11, 13])
         let worker = try XCTUnwrap(found.first { $0.root.pid == 11 })
         XCTAssertEqual(pids(Launcher.withCompanions([worker], of: project, among: found)), [11])
         XCTAssertFalse(worker.runs(nil, of: project, among: []))
@@ -164,8 +164,44 @@ final class DetectorTests: XCTestCase {
         // The project, still starting, is not in the way of its own command.
         let starting = servers([launched(20, main, nil)])
         XCTAssertFalse(starting[0].isUp)
-        XCTAssertEqual(Launcher.replaced(by: project.companions[1], of: project, among: starting), [])
-        XCTAssertEqual(pids(Launcher.replaced(by: nil, of: project, among: starting)), [20])
+        XCTAssertEqual(Launcher.replaced(by: project.companions[1], of: project, in: main, among: starting), [])
+        XCTAssertEqual(pids(Launcher.replaced(by: nil, of: project, in: main, among: starting)), [20])
+    }
+
+    func testWorktreesWithAPortEachDoNotReplaceOneAnother() throws {
+        func launched(_ pid: Int32, _ worktree: String, ports: [Int] = []) -> Proc {
+            proc(pid, 1, "/bin/node", worktree, env: [ProcessSnapshot.marker: worktree], ports: ports)
+        }
+        var project = Project(
+            name: "app", path: main, command: "vite --port {port}", port: 5173, url: "http://{worktree}.localhost:{port}")
+        project.parallel = true
+        let there = project.running(in: "/p/Feat_cart")
+        let port = try XCTUnwrap(there.port)
+        XCTAssertTrue((20_000..<30_000).contains(port))
+        XCTAssertEqual(there, project.running(in: "/p/Feat_cart").running(in: "/p/Feat_cart"))
+        XCTAssertEqual(there.command, "vite --port \(port)")
+        XCTAssertEqual(there.url(port: port)?.absoluteString, "http://feat-cart.localhost:\(port)")
+        XCTAssertEqual(project.running(in: main).command, "vite --port 5173")
+
+        let own = try XCTUnwrap(project.running(in: agentTree).port)
+        func replaced(in checkout: String?, _ procs: [Proc]) -> [Int32] {
+            Launcher.replaced(by: nil, of: project, in: checkout, among: servers(procs)).map(\.root.pid)
+        }
+        let both = [launched(10, main, ports: [5173]), launched(11, agentTree, ports: [own])]
+        XCTAssertEqual(replaced(in: nil, both), [])
+        XCTAssertEqual(replaced(in: main, both), [10])
+        XCTAssertEqual(replaced(in: agentTree, both), [11])
+        // Still starting, on the port of its own worktree.
+        XCTAssertEqual(replaced(in: main, [launched(12, agentTree)]), [])
+        XCTAssertEqual(replaced(in: agentTree, [launched(12, agentTree)]), [12])
+        // Launched by hand in a worktree, it holds the port of the main checkout.
+        let manual = [proc(13, 1, "/bin/node", agentTree, ports: [5173])]
+        XCTAssertTrue(servers(manual)[0].runs(nil, of: project, among: []))
+        XCTAssertEqual(replaced(in: main, manual), [13])
+        // Its tool did not listen to the port it was given.
+        XCTAssertTrue(servers([launched(14, agentTree, ports: [5174])])[0].runs(nil, of: project, among: []))
+        project.parallel = nil
+        XCTAssertEqual(replaced(in: nil, both), [10])
     }
 
     func testMonorepoServersAreGrouped() {

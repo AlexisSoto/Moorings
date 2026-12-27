@@ -186,8 +186,8 @@ enum Format {
 
     /// The port to open: the project's own, else the lowest (frameworks add HMR sockets on high ports).
     static func mainPort(_ server: DevServer, _ project: Project?) -> Int {
-        if let port = project?.port, server.ports.contains(port) { return port }
-        return server.ports.first ?? 0
+        let expected = project.flatMap { project in server.worktree.map(project.mainPorts) } ?? []
+        return server.ports.first(where: expected.contains) ?? server.ports.first ?? 0
     }
 
     struct Link: Hashable {

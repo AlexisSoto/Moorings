@@ -7,14 +7,22 @@ public struct ProjectDraft: Hashable, Sendable {
     public var subfolder: String
     public var command: String
     public var install: String
-    /// One worktree at a time, on `port`.
-    public var isExclusive: Bool
+    public var portUse: PortUse
     public var port: String
     public var ports: String
     public var url: String
     public var links: [String]
     public var folders: [String]
     public var commands: [Command]
+
+    public enum PortUse: CaseIterable, Sendable {
+        /// The project's tool picks them.
+        case free
+        /// One worktree at a time, on `port`.
+        case shared
+        /// `port` for the main checkout, another one for each worktree.
+        case perWorktree
+    }
 
     /// One of `Project.commands`. A row left empty is no command.
     public struct Command: Hashable, Sendable, Identifiable {
@@ -39,7 +47,7 @@ public struct ProjectDraft: Hashable, Sendable {
         subfolder = project.subfolder ?? ""
         command = project.command
         install = project.install ?? ""
-        isExclusive = project.port != nil
+        portUse = project.port == nil ? .free : project.parallel == true ? .perWorktree : .shared
         port = project.port.map(String.init) ?? ""
         ports = (project.ports ?? []).map(String.init).joined(separator: ", ")
         url = project.url ?? ""
@@ -54,16 +62,20 @@ public struct ProjectDraft: Hashable, Sendable {
         subfolder.trimmed.isEmpty || Paths.staysInside(subfolder.trimmed)
             ? nil : tr("Un dossier du dépôt, par exemple apps/web.")
     }
-    public var commandError: String? { command.trimmed.isEmpty ? tr("La commande est obligatoire.") : nil }
+    public var commandError: String? {
+        if command.trimmed.isEmpty { return tr("La commande est obligatoire.") }
+        return portUse == .free && command.contains("{port}") ? tr("{port} demande un port fixe.") : nil
+    }
     public var portError: String? {
-        isExclusive && Self.port(port) == nil ? tr("Un port entre 1 et 65535.") : nil
+        portUse != .free && Self.port(port) == nil ? tr("Un port entre 1 et 65535.") : nil
     }
     public var portsError: String? {
         Self.ports(ports) == nil ? tr("Des ports séparés par des virgules, par exemple 3000, 5173.") : nil
     }
     public var urlError: String? {
         guard !url.trimmed.isEmpty else { return nil }
-        let parsed = URL(string: url.trimmed.replacingOccurrences(of: "{port}", with: "3000"))
+        let parsed = URL(string: url.trimmed.replacingOccurrences(of: "{port}", with: "3000")
+            .replacingOccurrences(of: "{worktree}", with: "app"))
         return parsed?.host() != nil && ["http", "https"].contains(parsed?.scheme)
             ? nil : tr("Une adresse complète, par exemple https://app.localhost:{port}.")
     }
@@ -93,7 +105,8 @@ public struct ProjectDraft: Hashable, Sendable {
         result.subfolder = subfolder.isEmpty ? nil : subfolder
         result.command = command.trimmed
         result.install = install.trimmed.isEmpty ? nil : install.trimmed
-        result.port = isExclusive ? Self.port(port) : nil
+        result.port = portUse == .free ? nil : Self.port(port)
+        result.parallel = portUse == .perWorktree ? true : nil
         let ports = Self.ports(ports) ?? []
         result.ports = ports.isEmpty ? nil : ports
         result.url = url.trimmed.isEmpty ? nil : url.trimmed

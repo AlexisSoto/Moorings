@@ -305,6 +305,7 @@
 "Un dossier du dépôt, par exemple apps/web." = "A folder of the repository, for example apps/web.";
 "La commande est obligatoire." = "The command is required.";
 "Un port entre 1 et 65535." = "A port between 1 and 65535.";
+"{port} demande un port fixe." = "{port} needs a fixed port.";
 "Des ports séparés par des virgules, par exemple 3000, 5173." = "Ports separated by commas, for example 3000, 5173.";
 "Une adresse complète, par exemple https://app.localhost:{port}." = "A full address, for example https://app.localhost:{port}.";
 
@@ -386,10 +387,14 @@
 "aucun" = "none";
 "Pour un projet à plusieurs serveurs. Lancer un worktree reprend ces ports à l'autre." = "For a project with several servers. Starting a worktree takes these ports back from the other one.";
 "Adresse" = "Address";
-"{port} est remplacé par le port du serveur." = "{port} is replaced by the port of the server.";
-"Un seul worktree à la fois" = "One worktree at a time";
+"{port} est remplacé par le port du serveur, {worktree} par le nom du dossier du worktree." = "{port} is replaced by the port of the server, {worktree} by the name of the folder of the worktree.";
+"Worktrees" = "Worktrees";
+"En parallèle" = "Side by side";
+"Un seul à la fois" = "One at a time";
+"En parallèle, un port fixe chacun" = "Side by side, a fixed port each";
+"Le projet choisit ses ports." = "The project picks its ports.";
 "En lancer un autre bascule sur le même port." = "Starting another one switches on the same port.";
-"Les worktrees tournent en parallèle." = "Worktrees run side by side.";
+"Le checkout principal garde ce port. Chaque autre worktree reçoit le sien dans la variable PORT, ou à la place de {port} dans la commande." = "The main checkout keeps this port. Every other worktree is given its own in the PORT variable, or in place of {port} in the command.";
 "Autres commandes" = "Other commands";
 "Un worker, une base de données… Sans port, elle tourne en arrière-plan." = "A worker, a database… Without a port, it runs in the background.";
 "sans port" = "no port";
@@ -426,6 +431,9 @@
 "une commande n'a pas de nom." = "a command has no name.";
 "Commande « %@ »" = "Command “%@”";
 "avec le projet" = "with the project";
+"Un port par worktree" = "One port per worktree";
+"oui" = "yes";
+"non" = "no";
 "port %@" = "port %@";
 
 /* Stored */

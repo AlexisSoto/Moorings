@@ -17,6 +17,9 @@ final class ProjectDraftTests: XCTestCase {
         XCTAssertEqual(ProjectDraft(project).applied(to: project), project)
         let bare = Project(name: "a", path: "/a", command: "x")
         XCTAssertEqual(ProjectDraft(bare).applied(to: bare), bare)
+        var parallel = project
+        (parallel.parallel, parallel.url) = (true, "http://{worktree}.localhost:{port}")
+        XCTAssertEqual(ProjectDraft(parallel).applied(to: parallel), parallel)
     }
 
     func testEmptyFieldsAreRemoved() throws {
@@ -25,7 +28,7 @@ final class ProjectDraftTests: XCTestCase {
         draft.url = ""
         draft.ports = ""
         draft.links = []
-        draft.isExclusive = false
+        draft.portUse = .free
         draft.commands = [ProjectDraft.Command()]
         let result = try XCTUnwrap(draft.applied(to: project))
         XCTAssertEqual(result, Project(name: "App", path: "~/p/app", command: "npm run dev"))
@@ -42,6 +45,7 @@ final class ProjectDraftTests: XCTestCase {
         check({ $0.subfolder = "/web" }, \.subfolderError)
         check({ $0.subfolder = "../web" }, \.subfolderError)
         check({ $0.command = "" }, \.commandError)
+        check({ ($0.portUse, $0.command) = (.free, "vite --port {port}") }, \.commandError)
         check({ $0.port = "" }, \.portError)
         check({ $0.port = "70000" }, \.portError)
         check({ $0.ports = "3000, abc" }, \.portsError)

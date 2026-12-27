@@ -399,7 +399,8 @@ struct ProjectSection: View {
         .frame(minHeight: Metrics.control)
         .contentShape(Rectangle())
         .onTapGesture { isExpanded.toggle() }
-        .help(solo?.path ?? project.port.map { tr("Un seul worktree à la fois, port \(String($0))") } ?? project.path)
+        .help(solo?.path ?? (project.hasPortPerWorktree ? nil : project.port)
+            .map { tr("Un seul worktree à la fois, port \(String($0))") } ?? project.path)
         .contextMenu {
             if let solo {
                 WorktreeActions(model: model, project: project, worktree: solo) { showActivity(solo.path) }
@@ -535,7 +536,7 @@ struct LaunchChoices: View {
     let worktrees: [Worktree]
 
     /// Launching stops another server of the project.
-    @MainActor static func switches(_ model: AppModel, _ project: Project) -> Bool { !model.replaced(by: nil, of: project).isEmpty }
+    @MainActor static func switches(_ model: AppModel, _ project: Project) -> Bool { !model.replaced(by: nil, of: project, in: nil).isEmpty }
 
     /// - Parameter switches: when it is already known.
     @MainActor static func title(_ model: AppModel, _ project: Project, switches: Bool? = nil) -> String {
@@ -728,7 +729,7 @@ struct ServerControls: View {
                 PortButtons(server: server, links: links) { model.url(of: server, port: $0, project: project) }
                     .fixedSize().padding(.trailing, 4)
             }
-            if project.port == nil || server.ports.contains(project.port!) || model.target(of: server, project) != nil {
+            if project.port == nil || !project.mainPorts(in: worktree.path).isDisjoint(with: server.ports) || model.target(of: server, project) != nil {
                 IconButton("arrow.clockwise", "Redémarrer") { model.restart(server, worktree, of: project) }
             }
             IconButton("stop.fill", "Arrêter") { model.stop(server, section: project.path) }
@@ -1152,7 +1153,7 @@ struct ChoiceRow: View {
     private var action: String {
         if let server = choice.server { return server.ports.isEmpty ? tr("Voir les logs") : tr("Ouvrir") }
         if model.isBusy(choice.project) { return tr("en cours…") }
-        return model.replaced(by: choice.target, of: choice.project).isEmpty ? tr("Lancer") : tr("Basculer")
+        return model.replaced(by: choice.target, of: choice.project, in: choice.worktree).isEmpty ? tr("Lancer") : tr("Basculer")
     }
 }
 

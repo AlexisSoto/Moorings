@@ -260,15 +260,17 @@ struct ProjectForm: View {
                 Text("Un worker, une base de données… Sans port, elle tourne en arrière-plan.")
             }
             Section {
-                Toggle(isOn: $draft.isExclusive) {
-                    Text("Un seul worktree à la fois")
-                    Text(draft.isExclusive ? "En lancer un autre bascule sur le même port." : "Les worktrees tournent en parallèle.")
+                Picker(selection: $draft.portUse) {
+                    ForEach(ProjectDraft.PortUse.allCases, id: \.self) { Text(Self.name(of: $0)) }
+                } label: {
+                    Text("Worktrees")
+                    Text(Self.note(on: draft.portUse))
                 }
-                if draft.isExclusive { field("Port", $draft.port, prompt: "5173", error: draft.portError) }
+                if draft.portUse != .free { field("Port", $draft.port, prompt: "5173", error: draft.portError) }
                 field("Ports habituels", $draft.ports, prompt: tr("aucun"), error: draft.portsError,
                       note: "Pour un projet à plusieurs serveurs. Lancer un worktree reprend ces ports à l'autre.")
                 field("Adresse", $draft.url, prompt: "http://localhost:{port}", error: draft.urlError, isCode: true,
-                      note: "{port} est remplacé par le port du serveur.")
+                      note: "{port} est remplacé par le port du serveur, {worktree} par le nom du dossier du worktree.")
             } header: {
                 Text("Ports et adresse")
             }
@@ -417,6 +419,22 @@ struct ProjectForm: View {
         // Attaching changes the config by itself, and the form then starts again from it.
         save()
         model.attach(folder.path, to: project)
+    }
+
+    private static func name(of use: ProjectDraft.PortUse) -> LocalizedStringKey {
+        switch use {
+        case .free: "En parallèle"
+        case .shared: "Un seul à la fois"
+        case .perWorktree: "En parallèle, un port fixe chacun"
+        }
+    }
+
+    private static func note(on use: ProjectDraft.PortUse) -> LocalizedStringKey {
+        switch use {
+        case .free: "Le projet choisit ses ports."
+        case .shared: "En lancer un autre bascule sur le même port."
+        case .perWorktree: "Le checkout principal garde ce port. Chaque autre worktree reçoit le sien dans la variable PORT, ou à la place de {port} dans la commande."
+        }
     }
 
     private func field(

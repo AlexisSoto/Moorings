@@ -225,7 +225,7 @@ enum CLI {
             let port = server.ports.isEmpty ? nil : Format.mainPort(server, project)
             return Server(
                 pid: server.root.pid, ports: server.ports,
-                url: port.flatMap { port in project.map { $0.url(port: port)?.absoluteString } ?? "http://localhost:\(port)" },
+                url: port.flatMap { port in project.map { $0.running(in: server.worktree ?? "").url(port: port)?.absoluteString } ?? "http://localhost:\(port)" },
                 app: server.target, origin: origin, startedAt: server.root.start,
                 memoryBytes: Usage.read(snapshot.tree(of: server.root.pid)).memory, folder: server.root.cwd,
                 log: server.origin == .vigie
@@ -307,7 +307,7 @@ enum CLI {
 
     private static func address(_ server: DevServer, _ selection: Selection) -> URL? {
         let port = selection.target.flatMap { target in server.ports.first { server.apps[$0] == target.name } }
-        return selection.project.url(port: port ?? Format.mainPort(server, selection.project))
+        return selection.project.running(in: server.worktree ?? "").url(port: port ?? Format.mainPort(server, selection.project))
     }
 
     /// Where to find it: its address, or what runs when it has none.
@@ -356,16 +356,18 @@ enum CLI {
             var one = selection
             one.target = selection.target ?? server.target(among: Discovery.targets(of: selection.project))
             // Before stopping anything: a refusal must leave the server up.
-            try checkObstacles(one, flags, restarting: server)
+            try checkObstacles(one, worktree, flags, restarting: server)
             try await Launcher.stop(server)
             try await launch(one, worktree, flags)
         }
     }
 
-    private static func checkObstacles(_ selection: Selection, _ flags: Set<String>, restarting server: DevServer? = nil) throws {
+    private static func checkObstacles(
+        _ selection: Selection, _ worktree: Worktree, _ flags: Set<String>, restarting server: DevServer? = nil
+    ) throws {
         guard !flags.contains("--force") else { return }
         let servers = Detector.servers(in: .current(), worktrees: selection.worktrees.map(\.path), scanRoots: [])
-        if let other = Launcher.obstacle(to: selection.target, of: selection.project, among: servers, restarting: server) {
+        if let other = Launcher.obstacle(to: selection.target, of: selection.project, in: worktree.path, among: servers, restarting: server) {
             throw LaunchError(message: tr("Le port est tenu par le serveur d'un agent encore actif (pid \(String(other.root.pid))). --force pour le remplacer."))
         }
     }
@@ -375,7 +377,7 @@ enum CLI {
     ) async throws {
         let project = selection.project
         let paths = selection.worktrees.map(\.path)
-        try checkObstacles(selection, flags)
+        try checkObstacles(selection, worktree, flags)
         let reinstalls = flags.contains("--install")
         if !reinstalls, Dependencies.areStale(project, in: worktree.path) {
             note("⚠ " + tr("Les dépendances ont changé depuis la dernière installation (--install pour les réinstaller)"))

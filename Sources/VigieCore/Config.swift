@@ -10,10 +10,12 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     /// Fixed port. When set, one worktree is served at a time and launching another one switches to it.
     /// When absent, worktrees run side by side and the framework picks the ports.
     public var port: Int?
+    /// With `port`: worktrees run side by side anyway, each on a port of its own (see `running(in:)`).
+    public var parallel: Bool?
     /// Usual ports of a project that runs several servers: launching a worktree stops the other worktree's servers
     /// holding them. Unlike `port`, another project may hold one, the framework then picks the next.
     public var ports: [Int]?
-    /// `{port}` is replaced by the detected port.
+    /// `{port}` is replaced by the detected port, `{worktree}` by the name of the folder of the worktree.
     public var url: String?
     /// Gitignored files a fresh worktree lacks, symlinked from the main checkout.
     public var links: [String]?
@@ -70,6 +72,35 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
     public func workplace(in checkout: String) -> String { subfolder.map { checkout + "/" + $0 } ?? checkout }
 
     public var reservedPorts: Set<Int> { Set((port.map { [$0] } ?? []) + (ports ?? [])) }
+
+    public var hasPortPerWorktree: Bool { parallel == true && port != nil }
+
+    /// The project as `checkout` runs it: on its port, with `{port}` in the command and `{worktree}` in the address replaced.
+    public func running(in checkout: String) -> Project {
+        var result = self
+        if hasPortPerWorktree, checkout != root { result.port = Self.port(of: checkout) }
+        if let port = result.port { result.command = command.replacingOccurrences(of: "{port}", with: String(port)) }
+        result.url = url?.replacingOccurrences(of: "{worktree}", with: Self.hostName(of: checkout))
+        return result
+    }
+
+    /// Those its main server may hold in `checkout`: an agent launching it by hand gets the usual one.
+    public func mainPorts(in checkout: String) -> Set<Int> { Set([port, running(in: checkout).port].compactMap { $0 }) }
+
+    /// Drawn from the path, so that a worktree keeps its address (bookmarks, cookies) with nothing to record. Two of them
+    /// getting the same one, about once in 10,000, are served in turn. Below the ports the system hands out.
+    static func port(of checkout: String) -> Int {
+        // FNV-1a: `Hasher` changes with each launch.
+        let hash = checkout.utf8.reduce(0xcbf2_9ce4_8422_2325 as UInt64) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
+        return 20_000 + Int(hash % 10_000)
+    }
+
+    /// `feat_Cart` as part of a host name: `feat-cart`.
+    static func hostName(of checkout: String) -> String {
+        let name = (checkout as NSString).lastPathComponent.lowercased()
+        let parts = name.split { !$0.isASCII || !($0.isLetter || $0.isNumber) }
+        return parts.isEmpty ? "app" : String(parts.joined(separator: "-").prefix(63))
+    }
 
     /// The custom address is the main server's: a test server on another port has no reason to answer there.
     public func url(port: Int) -> URL? {

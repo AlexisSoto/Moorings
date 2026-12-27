@@ -53,6 +53,26 @@ final class LauncherTests: XCTestCase {
         throw LaunchError(message: "pas de serveur : " + paths.map { Launcher.lastLogLines(for: $0) }.joined())
     }
 
+    func testWorktreesWithAPortEachRunSideBySide() async throws {
+        for path in paths {
+            try "require('http').createServer((q,r)=>r.end(process.cwd())).listen(process.env.PORT,'127.0.0.1')"
+                .write(toFile: path + "/server.js", atomically: true, encoding: .utf8)
+        }
+        var project = project
+        project.parallel = true
+        for worktree in worktrees { _ = try await Launcher.serve(project, worktree: worktree, checkouts: paths) }
+        for path in paths {
+            let port = try XCTUnwrap(project.running(in: path).port)
+            var body: Data?
+            for _ in 0..<150 where body == nil {
+                body = try? await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)")!).0
+                if body == nil { try await Task.sleep(for: .milliseconds(100)) }
+            }
+            XCTAssertEqual(body.map { String(decoding: $0, as: UTF8.self) }, path)
+        }
+        XCTAssertEqual(running().filter { !$0.ports.isEmpty }.count, 2)
+    }
+
     func testSwitchingServesTheOtherWorktreeAndLeavesGitAlone() async throws {
         _ = try await Launcher.serve(project, worktree: worktrees[0], checkouts: paths)
         let first = try await waitForServer()

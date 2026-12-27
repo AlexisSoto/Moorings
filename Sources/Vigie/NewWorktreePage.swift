@@ -84,7 +84,7 @@ struct NewWorktreePage: View {
             }
             Divider()
             HStack(spacing: 14) {
-                let switches = !model.replaced(by: model.lastTarget(of: project), of: project).isEmpty
+                let switches = !model.replaced(by: model.lastTarget(of: project), of: project, in: nil).isEmpty
                 Toggle(switches ? "Basculer le serveur" : "Lancer le serveur", isOn: $starts)
                     .help(switches ? "Arrête celui qui tient le port" : "")
                 Toggle("Ouvrir dans l'éditeur", isOn: $opensEditor)

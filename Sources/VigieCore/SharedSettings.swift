@@ -11,6 +11,7 @@ public struct SharedSettings: Codable, Hashable, Sendable {
     public var subfolder: String?
     public var install: String?
     public var port: Int?
+    public var parallel: Bool?
     public var ports: [Int]?
     public var url: String?
     public var links: [String]?
@@ -25,7 +26,8 @@ public struct SharedSettings: Codable, Hashable, Sendable {
     /// Those of `project` that make sense on another Mac.
     public init(_ project: Project) {
         (command, subfolder, install, url) = (project.command, project.subfolder, project.install, project.url)
-        (port, ports, links, commands) = (project.port, project.ports, project.links, project.commands)
+        (port, parallel, ports) = (project.port, project.parallel, project.ports)
+        (links, commands) = (project.links, project.commands)
     }
 
     /// Nil without a file. One that cannot be used throws what is wrong with it.
@@ -77,6 +79,7 @@ public struct SharedSettings: Codable, Hashable, Sendable {
             (tr("Sous-dossier"), project.subfolder, after.subfolder),
             (tr("Installation"), project.install, after.install),
             (tr("Port"), project.port.map(String.init), after.port.map(String.init)),
+            (tr("Un port par worktree"), project.hasPortPerWorktree ? tr("oui") : tr("non"), after.hasPortPerWorktree ? tr("oui") : tr("non")),
             (tr("Ports habituels"), list(project.ports), list(after.ports)),
             (tr("Adresse"), project.url, after.url),
             (tr("Fichiers partagés"), project.links?.joined(separator: ", "), after.links?.joined(separator: ", "))
@@ -111,6 +114,7 @@ public struct SharedSettings: Codable, Hashable, Sendable {
         result.subfolder = subfolder ?? project.subfolder
         result.install = install ?? project.install
         result.port = port ?? project.port
+        result.parallel = parallel ?? project.parallel
         result.ports = ports ?? project.ports
         result.url = url ?? project.url
         result.links = links ?? project.links

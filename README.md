@@ -99,8 +99,9 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | `subfolder` | Dossier du dépôt où lancer et installer, quand ce n'est pas la racine (`web`). |
 | `command` | Commande lancée à la racine du worktree, ou dans `subfolder`, via le shell de login (nvm, `.nvmrc`). Toujours en syntaxe `sh`, même avec fish. |
 | `port` | Port fixe : un worktree à la fois, en lancer un autre bascule. Sans `port` : worktrees en parallèle. |
+| `parallel` | `true` : worktrees en parallèle malgré un `port` fixe, chacun sur le sien (voir [Un port par worktree](#un-port-par-worktree)). |
 | `ports` | Ports habituels d'un projet à plusieurs serveurs : lancer un worktree remplace ceux de l'autre qui les tiennent. |
-| `url` | Adresse à ouvrir, `{port}` est remplacé. Défaut : `http://localhost:{port}`. Avec un `port` fixe, elle ne vaut que pour lui. |
+| `url` | Adresse à ouvrir, `{port}` et `{worktree}` sont remplacés. Défaut : `http://localhost:{port}`. Avec un `port` fixe, elle ne vaut que pour lui. |
 | `links` | Fichiers ignorés par git, liés depuis le checkout principal s'ils manquent (`.env`, `certs`). |
 | `install` | Lancé une fois par worktree (si `node_modules`, `vendor`, `.venv`… manque), puis sur demande si le lockfile a changé. |
 | `commands` | Autres commandes du projet, lancées une par une ou avec lui (voir [Plusieurs commandes](#plusieurs-commandes)). |
@@ -150,6 +151,23 @@ Un worker, une base de données, un second serveur : **Réglages → Autres comm
 - `together` : lancée et arrêtée avec le projet, et déplacée avec lui quand on bascule. Si son port est déjà tenu par un serveur du projet, celui-ci est gardé.
 - Une commande qui porte le nom d'une app du monorepo la remplace.
 
+## Un port par worktree
+
+Un projet au port fixe ne sert qu'un worktree à la fois. Pour en comparer plusieurs : **Réglages → Worktrees → En parallèle, un port fixe chacun**, ou `parallel` dans la config.
+
+```json
+"command": "npm run dev -- --port {port}",
+"port": 5173,
+"parallel": true,
+"url": "http://{worktree}.localhost:{port}"
+```
+
+- Le checkout principal garde `port`. Chaque autre worktree a le sien, entre 20000 et 29999, calculé d'après son chemin : il garde la même adresse d'un lancement à l'autre.
+- La commande le reçoit dans la variable `PORT`, que lisent Next.js, Rails, Express et d'autres. Pour ceux qui l'ignorent, comme Vite, mettre `{port}` dans la commande.
+- `{worktree}` dans `url`, facultatif, est remplacé par le nom du dossier. Les cookies ne tiennent pas compte du port : sur `localhost`, se connecter dans un worktree déconnecte souvent l'autre, pas avec un nom chacun. Le serveur doit accepter ce nom (`allowedHosts`, `allowedDevOrigins`…).
+- Ce qui attend une adresse précise (retour OAuth, CORS) ne marche que depuis le checkout principal, sauf à autoriser les autres.
+- Les autres commandes et les `ports` habituels gardent leurs ports : une base est partagée entre les worktrees.
+
 ## Conteneurs
 
 Un projet déplié montre aussi les conteneurs lancés par Docker Compose depuis un de ses worktrees ou dossiers rattachés, avec leurs ports : ceux de Docker Desktop, OrbStack ou de tout moteur local derrière la commande `docker`. Un clic les arrête, après confirmation ; leurs données restent. Un conteneur lancé à la main (`docker run`) n'indique pas son projet et n'apparaît pas.
@@ -170,7 +188,7 @@ Un dépôt peut dire lui-même comment on y travaille, dans un `.vigie.json` com
 }
 ```
 
-- Champs possibles, tous facultatifs : `command`, `subfolder`, `install`, `port`, `ports`, `url`, `links` et `commands`, avec le même sens que dans la config. **Réglages → Réglages communs** l'écrit à partir des tiens ; à toi de le relire et de le commiter.
+- Champs possibles, tous facultatifs : `command`, `subfolder`, `install`, `port`, `parallel`, `ports`, `url`, `links` et `commands`, avec le même sens que dans la config. **Réglages → Réglages communs** l'écrit à partir des tiens ; à toi de le relire et de le commiter.
 - Ce n'est qu'une proposition. Vigie montre dans le menu tout ce qui changerait, commandes en entier, et n'utilise rien avant **Utiliser**. **Ignorer** garde tes réglages. Si le fichier change, la question est reposée.
 - Ce que le fichier ne mentionne pas reste comme tu l'as réglé.
 - Un fichier est refusé si un chemin sort du dépôt, ou si un texte contient un retour à la ligne ou un caractère invisible. La raison est affichée dans les réglages du projet.

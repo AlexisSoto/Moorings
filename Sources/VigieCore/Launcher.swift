@@ -70,7 +70,7 @@ public enum Launcher {
     /// Explains why a server exited. The port is only looked at now: two servers can share a number when one listens on
     /// 127.0.0.1 and the other on ::1, so a holder is a clue, not a reason to refuse launching.
     public static func failure(code: Int32, _ project: Project, target: Target?, worktree: String) -> String {
-        let needed = target.map { Set($0.ports) } ?? Set([project.port].compactMap { $0 })
+        let needed = target.map { Set($0.ports) } ?? Set([project.running(in: worktree).port].compactMap { $0 })
         let holders = ProcessSnapshot.current().procs.values.filter { !needed.isDisjoint(with: $0.ports) }.map {
             tr("Port \($0.ports.filter(needed.contains).map(String.init).joined(separator: ", ")) déjà pris par « \(($0.cwd as NSString).lastPathComponent) » (\($0.name), pid \(String($0.pid))).")
         }
@@ -83,14 +83,19 @@ public enum Launcher {
     /// Servers of the project that launching `target` (nil: the whole project) replaces: the ones holding a port it
     /// needs, and what was launched along with them. Other ports of the project (an agent's tests, a preview, another app)
     /// are left alone.
-    public static func replaced(by target: Target?, of project: Project, among servers: [DevServer]) -> [DevServer] {
-        let needed = target.map { Set($0.ports) } ?? project.reservedPorts
+    /// - Parameter checkout: where it is to run; nil when it is not known yet.
+    public static func replaced(
+        by target: Target?, of project: Project, in checkout: String?, among servers: [DevServer]
+    ) -> [DevServer] {
+        let hasOwnPort = target == nil && project.hasPortPerWorktree
+        let needed = target.map { Set($0.ports) } ?? checkout.map { project.running(in: $0).reservedPorts }
+            ?? (hasOwnPort ? Set(project.ports ?? []) : project.reservedPorts)
         // The project itself has no reason to take the port of a command of its own.
         let isCommand = project.commands?.contains { $0.name == target?.name } ?? false
         let found = servers.filter { server in
             guard !server.isUp else { return !needed.isDisjoint(with: server.ports) }
             // Still starting: its ports are not known yet.
-            return !needed.isEmpty && server.origin == .vigie
+            return !needed.isEmpty && server.origin == .vigie && (!hasOwnPort || server.worktree == checkout)
                 && (target == nil || server.target == nil && !isCommand || server.target == target?.name)
         }
         return target == nil ? withCompanions(found, of: project, among: servers) : found
@@ -125,9 +130,10 @@ public enum Launcher {
     /// The server of an agent still at work that launching `target` would stop.
     /// - Parameter restarted: the one being restarted, whose own case is already settled.
     public static func obstacle(
-        to target: Target?, of project: Project, among servers: [DevServer], restarting restarted: DevServer? = nil
+        to target: Target?, of project: Project, in checkout: String, among servers: [DevServer],
+        restarting restarted: DevServer? = nil
     ) -> DevServer? {
-        replaced(by: target, of: project, among: servers).first { $0.needsConfirmation && $0.id != restarted?.id }
+        replaced(by: target, of: project, in: checkout, among: servers).first { $0.needsConfirmation && $0.id != restarted?.id }
     }
 
     /// Serves `worktree`, replacing the servers in the way only once it is ready to run: a failed install leaves the
@@ -141,6 +147,7 @@ public enum Launcher {
         replaces: Bool = true
     ) async throws -> Int32 {
         let log = logURL(for: worktree.path, target: target?.name)
+        let project = project.running(in: worktree.path)
         let command = target?.command ?? project.command
         let previous = previousLogURL(for: worktree.path, target: target?.name)
         if FileManager.default.fileExists(atPath: log.path) {
@@ -152,10 +159,11 @@ public enum Launcher {
 
         if replaces {
             let servers = Detector.servers(in: .current(), worktrees: checkouts, scanRoots: [])
-            for server in replaced(by: target, of: project, among: servers) { try await stop(server) }
+            for server in replaced(by: target, of: project, in: worktree.path, among: servers) { try await stop(server) }
         }
         var markers = [ProcessSnapshot.marker: worktree.path]
         markers[ProcessSnapshot.targetMarker] = target?.name
+        if target == nil, project.hasPortPerWorktree { markers["PORT"] = project.port.map(String.init) }
         if target?.isWorker == true { markers[ProcessSnapshot.workerMarker] = "1" }
         if target?.isCommand == true, let port = target?.ports.first { markers[ProcessSnapshot.portMarker] = String(port) }
         let exit = exitURL(for: worktree.path, target: target?.name)

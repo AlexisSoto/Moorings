@@ -25,7 +25,9 @@ extension DevServer {
     public func runs(_ target: Target?, of project: Project, among targets: [Target]) -> Bool {
         if let target { return self.target == target.name || apps.values.contains(target.name) }
         guard self.target == nil, self.target(among: targets) == nil else { return false }
-        let reserved = project.reservedPorts
+        // Launched as the project, on a port its tool chose in spite of the one it was given.
+        if project.hasPortPerWorktree, origin == .vigie { return true }
+        let reserved = project.reservedPorts.union(worktree.map(project.mainPorts) ?? [])
         return ports.isEmpty || reserved.isEmpty || !reserved.isDisjoint(with: ports)
     }
 }

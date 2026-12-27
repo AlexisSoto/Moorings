@@ -346,7 +346,7 @@ final class AppModel: ObservableObject {
             publish(restorable.filter { launch in
                 guard let choice = choice(launch) else { return false }
                 return !isRunning(choice.target, in: choice.worktree, of: choice.project)
-                    && replaced(by: choice.target, of: choice.project).isEmpty
+                    && replaced(by: choice.target, of: choice.project, in: choice.worktree).isEmpty
             }, to: \.restorable)
         }
         guard restorable.isEmpty else { return }
@@ -515,8 +515,9 @@ final class AppModel: ObservableObject {
     }
 
     /// What launching `target` (nil: the whole project) would stop.
-    func replaced(by target: Target?, of project: Project) -> [DevServer] {
-        Launcher.replaced(by: target, of: project, among: servers(of: project))
+    /// - Parameter worktree: nil for one that is still to be chosen or created.
+    func replaced(by target: Target?, of project: Project, in worktree: Worktree?) -> [DevServer] {
+        Launcher.replaced(by: target, of: project, in: worktree?.path, among: servers(of: project))
     }
 
     func target(of server: DevServer, _ project: Project) -> Target? {
@@ -566,7 +567,7 @@ final class AppModel: ObservableObject {
     // MARK: Actions
 
     func serve(_ worktree: Worktree, target: Target? = nil, of project: Project) {
-        launch(target, worktree, of: project, stopping: replaced(by: target, of: project), button: tr("Basculer"), tr("préparation…"))
+        launch(target, worktree, of: project, stopping: replaced(by: target, of: project, in: worktree), button: tr("Basculer"), tr("préparation…"))
     }
 
     func pick(_ choice: Choice) {
@@ -615,7 +616,7 @@ final class AppModel: ObservableObject {
 
     func restart(_ server: DevServer, _ worktree: Worktree, of project: Project) {
         let target = target(of: server, project)
-        let others = replaced(by: target, of: project).filter { $0.id != server.id }
+        let others = replaced(by: target, of: project, in: worktree).filter { $0.id != server.id }
         launch(target, worktree, of: project, stopping: [server] + others, first: server, button: tr("Redémarrer"), tr("redémarrage…"))
     }
 
@@ -735,7 +736,7 @@ final class AppModel: ObservableObject {
     }
 
     func url(of server: DevServer, port: Int, project: Project?) -> URL? {
-        project?.url(port: port) ?? URL(string: "http://localhost:\(port)")
+        project?.running(in: server.worktree ?? "").url(port: port) ?? URL(string: "http://localhost:\(port)")
     }
 
     func open(_ server: DevServer, port: Int, project: Project?) {
