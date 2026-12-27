@@ -85,7 +85,7 @@ public actor Forge {
         public var problem: String?
     }
 
-    private struct Failure: Error {
+    struct Failure: Error {
         var message: String
         /// Another account may see the repository.
         var isRefused = false
@@ -111,7 +111,7 @@ public actor Forge {
     /// Requests of the repositories in `folders`, by folder. One that is on no known host is left out.
     /// - Parameter maxAge: how old an answer may be, in seconds.
     public func answers(for folders: [String], maxAge: TimeInterval) async -> [String: Answer] {
-        let remotes = await Task.detached { folders.map { ($0, Remote.of($0)) } }.value
+        let remotes = await Tool.waiting { folders.map { ($0, Remote.of($0)) } }
         let wanted = Set(remotes.compactMap(\.1)).filter { remote in
             answers[remote].map { Date().timeIntervalSince($0.date) > maxAge } ?? true
         }
@@ -121,13 +121,8 @@ public actor Forge {
             var used = accounts
             await withTaskGroup(of: (Remote, Result<([ChangeRequest], String?), Failure>).self) { group in
                 for remote in wanted {
-                    // Waiting for a process holds a thread: not one of the few that Swift tasks share.
                     group.addTask {
-                        await withCheckedContinuation { continuation in
-                            DispatchQueue.global(qos: .utility).async {
-                                continuation.resume(returning: (remote, Self.ask(remote, environment, account: accounts[remote.name])))
-                            }
-                        }
+                        await Tool.waiting { (remote, Self.ask(remote, environment, account: accounts[remote.name])) }
                     }
                 }
                 for await (remote, result) in group {
@@ -166,21 +161,36 @@ public actor Forge {
                 let json = try graphQL("glab", remote, query, ["path=" + remote.path], environment)
                 return .success((try gitlab(json, remote), nil))
             case .github:
-                let logins = try accounts(on: remote.host, environment)
-                // The remembered one first. None is listed when a variable holds the only token.
-                let all: [String?] = logins.isEmpty ? [nil] : logins.filter { $0 == account } + logins.filter { $0 != account }
-                var refusal = Failure(message: "aucun compte gh n'y a accès")
-                for login in all {
-                    do { return .success((try github(remote, login, environment), login)) } catch let failure as Failure {
-                        guard failure.isRefused else { throw failure }
-                        if all.count == 1 { refusal = failure }
-                    }
-                }
-                throw refusal
+                return .success(try firstAccepted(account, among: { try accounts(on: remote.host, environment) }) {
+                    try github(remote, $0, environment)
+                })
             }
         } catch {
             return .failure(error as? Failure ?? Failure(message: error.localizedDescription))
         }
+    }
+
+    /// Asks with the account that worked last time, and with the others only once it is refused: `gh` checks each account
+    /// with the server to list them, which takes longer than the question.
+    static func firstAccepted<Answer>(
+        _ remembered: String?, among accounts: () throws -> [String], ask: (String?) throws -> Answer
+    ) throws -> (Answer, String?) {
+        var refusal: Failure?
+        func attempt(_ login: String?) throws -> (Answer, String?)? {
+            do { return (try ask(login), login) } catch let failure as Failure where failure.isRefused {
+                refusal = failure
+                return nil
+            }
+        }
+        if let remembered, let answer = try attempt(remembered) { return answer }
+        let logins = try accounts()
+        // None is listed when a variable holds the only token.
+        let others: [String?] = logins.isEmpty ? [nil] : logins.filter { $0 != remembered }
+        for login in others {
+            if let answer = try attempt(login) { return answer }
+        }
+        if logins.count <= 1, let refusal { throw refusal }
+        throw Failure(message: "aucun compte gh n'y a accès")
     }
 
     /// Logins `gh` is connected with, the active one first.
@@ -293,27 +303,30 @@ actor ShellEnvironment {
     /// Kept in memory, read again now and then.
     func values() async -> [String: String] {
         if let environment, Date().timeIntervalSince(environment.date) < 3600 { return await environment.values.value }
-        let task = Task.detached { () -> [String: String] in
-            let own = ProcessInfo.processInfo.environment
-            // Started from a shell already. An interactive one would also fight for the terminal.
-            if own["SHLVL"] != nil { return own }
-            let user = getpwuid(getuid()).pointee
-            let shell = String(cString: user.pw_shell)
-            let base = [
-                "HOME": String(cString: user.pw_dir), "USER": String(cString: user.pw_name), "LOGNAME": String(cString: user.pw_name),
-                "SHELL": shell, "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "dumb"
-            ]
-            // A profile may print things of its own first.
-            let mark = "vigie-environment"
-            guard let result = Tool.run(shell, ["-ilc", "printf '\(mark)\\0'; /usr/bin/env -0"], base),
-                  let start = result.output.range(of: mark + "\0") else { return base }
-            let pairs = result.output[start.upperBound...].split(separator: "\0").compactMap { line -> (String, String)? in
-                line.firstIndex(of: "=").map { (String(line[..<$0]), String(line[line.index(after: $0)...])) }
-            }
-            return base.merging(pairs) { $1 }
-        }
+        let task = Task { await Tool.waiting { Self.read() } }
         environment = (Date(), task)
         return await task.value
+    }
+
+    private static func read() -> [String: String] {
+        let own = ProcessInfo.processInfo.environment
+        // Started from a shell already. An interactive one would also fight for the terminal.
+        if own["SHLVL"] != nil { return own }
+        let user = getpwuid(getuid()).pointee
+        let shell = String(cString: user.pw_shell)
+        let base = [
+            "HOME": String(cString: user.pw_dir), "USER": String(cString: user.pw_name), "LOGNAME": String(cString: user.pw_name),
+            "SHELL": shell, "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "dumb"
+        ]
+        // A profile may print things of its own first.
+        let mark = "vigie-environment"
+        guard let result = Tool.run(shell, ["-ilc", "printf '\(mark)\\0'; /usr/bin/env -0"], base),
+              let start = result.output.range(of: mark + "\0") else { return base }
+        let pairs = result.output[start.upperBound...].split(separator: "\0").compactMap { (line: Substring) -> (String, String)? in
+            guard let equal = line.firstIndex(of: "=") else { return nil }
+            return (String(line[..<equal]), String(line[line.index(after: equal)...]))
+        }
+        return base.merging(pairs) { $1 }
     }
 }
 
@@ -322,6 +335,20 @@ enum Tool {
         var status: Int32
         var output: String
         var errors: String
+    }
+
+    /// Waiting for a process holds a thread: `work` gets one that is not among the few that Swift tasks share.
+    static func waiting<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async { continuation.resume(returning: work()) }
+        }
+    }
+
+    /// To cancel once the process has ended.
+    static func stop(_ process: Process, after timeout: TimeInterval) -> DispatchWorkItem {
+        let timer = DispatchWorkItem { process.terminate() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+        return timer
     }
 
     /// Nil when it cannot start, or takes too long: a network that hangs must not hold a thread for ever.
@@ -334,8 +361,7 @@ enum Tool {
         let (output, errors) = (Pipe(), Pipe())
         (process.standardOutput, process.standardError, process.standardInput) = (output, errors, FileHandle.nullDevice)
         do { try process.run() } catch { return nil }
-        let timer = DispatchWorkItem { process.terminate() }
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+        let timer = stop(process, after: timeout)
         // Both at once: a full pipe that nobody reads would block the process.
         var errorData = Data()
         let reading = DispatchGroup()
@@ -348,6 +374,7 @@ enum Tool {
         return Result(
             status: process.terminationStatus, output: String(decoding: data, as: UTF8.self), errors: String(decoding: errorData, as: UTF8.self))
     }
+
     static func find(_ tool: String, _ environment: [String: String]) -> String? {
         (environment["PATH"] ?? "").split(separator: ":").map { $0 + "/" + tool }.first(where: FileManager.default.isExecutableFile(atPath:))
     }
@@ -367,8 +394,7 @@ enum Tool {
         // Writing to a tool that has just died must fail, not end Vigie.
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         do { try process.run() } catch { return nil }
-        let timer = DispatchWorkItem { process.terminate() }
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+        let timer = stop(process, after: timeout)
         defer {
             timer.cancel()
             process.terminate()

@@ -300,17 +300,28 @@ public actor ActivityIndex {
     /// Paths below the home folder.
     private func files() -> [(path: String, size: Int, agent: String, session: String)] {
         [("Claude", ".claude/projects"), ("Codex", ".codex/sessions")].flatMap { agent, folder in
-            let root = home.appendingPathComponent(folder).path
-            guard let all = FileManager.default.enumerator(atPath: root) else { return [(String, Int, String, String)]() }
-            return all.compactMap { entry in
-                guard let path = entry as? String, path.hasSuffix(".jsonl"),
-                      let size = all.fileAttributes?[.size] as? Int else { return nil }
+            Self.transcripts(below: home.appendingPathComponent(folder).path).map { path, size in
                 let parts = path.split(separator: "/")
                 // `<folder>/<session>/subagents/agent-….jsonl` is part of the session.
                 let session = agent == "Claude" && parts.count > 2 ? String(parts[1]) : String(parts[parts.count - 1].dropLast(6))
                 return (folder + "/" + path, size, agent, session)
             }
         }
+    }
+
+    /// Thousands of files, each time: `FileManager` takes five times longer.
+    private static func transcripts(below root: String) -> [(path: String, size: Int)] {
+        var roots = [strdup(root), nil]
+        defer { free(roots[0]) }
+        guard let walk = fts_open(&roots, FTS_PHYSICAL | FTS_COMFOLLOW | FTS_NOCHDIR, nil) else { return [] }
+        defer { fts_close(walk) }
+        var found: [(String, Int)] = []
+        while let entry = fts_read(walk)?.pointee {
+            guard Int32(entry.fts_info) == FTS_F else { continue }
+            let path = String(cString: entry.fts_path)
+            if path.hasSuffix(".jsonl") { found.append((String(path.dropFirst(root.count + 1)), Int(entry.fts_statp.pointee.st_size))) }
+        }
+        return found
     }
 }
 

@@ -42,8 +42,10 @@ public struct Project: Codable, Identifiable, Hashable, Sendable {
 
     public var reservedPorts: Set<Int> { Set((port.map { [$0] } ?? []) + (ports ?? [])) }
 
+    /// The custom address is the main server's: a test server on another port has no reason to answer there.
     public func url(port: Int) -> URL? {
-        URL(string: (url ?? "http://localhost:{port}").replacingOccurrences(of: "{port}", with: String(port)))
+        let custom = self.port == nil || self.port == port ? url : nil
+        return URL(string: (custom ?? "http://localhost:{port}").replacingOccurrences(of: "{port}", with: String(port)))
     }
 }
 

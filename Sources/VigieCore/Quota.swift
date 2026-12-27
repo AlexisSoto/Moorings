@@ -130,10 +130,10 @@ extension Quota {
             // Claude Code writes down what it was told last, when `/usage` is opened there too.
             if let known = claude(), Date().timeIntervalSince(known.readAt) < maxAge, !known.hasReset(now: Date()) { return .success(known) }
             let environment = await ShellEnvironment.shared.values()
-            return await Task.detached { askClaude(environment) }.value
+            return await Tool.waiting { askClaude(environment) }
         case .chatGPT:
             let environment = await ShellEnvironment.shared.values()
-            return await Task.detached { askCodex(environment) }.value
+            return await Tool.waiting { askCodex(environment) }
         }
     }
 

@@ -92,7 +92,7 @@ public enum Cleaner {
         guard cleanup.isSafe else {
             throw LaunchError(message: "« \(worktree.name) » conservé.\n" + cleanup.blockers.joined(separator: "\n"))
         }
-        let result = Git.run(["worktree", "remove", worktree.path], in: main, withErrors: true)
+        let result = Git.run(["worktree", "remove", worktree.path], in: main, withErrors: true, timeout: nil)
         guard result.status == 0 else {
             throw LaunchError(message: "git n'a pas supprimé « \(worktree.name) ».\n" + result.output.trimmingCharacters(in: .newlines))
         }

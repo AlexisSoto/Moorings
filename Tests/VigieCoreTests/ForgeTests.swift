@@ -68,11 +68,42 @@ final class ForgeTests: XCTestCase {
         XCTAssertNil(current("release"), "a base is merged over and over")
     }
 
+    func testTheAccountOfLastTimeIsAskedFirstAndAlone() throws {
+        let refused = Forge.Failure(message: "non", isRefused: true)
+        var asked: [String?] = []
+        func ask(_ remembered: String?, _ logins: [String]?, accepts: String?) throws -> String? {
+            asked = []
+            return try Forge.firstAccepted(remembered, among: {
+                try XCTUnwrap(logins, "no need to list the accounts")
+            }) { login in
+                asked.append(login)
+                if login != accepts { throw refused }
+            }.1
+        }
+        XCTAssertEqual(try ask("work", nil, accepts: "work"), "work")
+        XCTAssertEqual(try ask("work", ["home", "work", "new"], accepts: "new"), "new")
+        XCTAssertEqual(asked, ["work", "home", "new"], "each once")
+        XCTAssertNil(try ask(nil, [], accepts: nil), "the token of a variable")
+        XCTAssertEqual(asked, [nil])
+        XCTAssertThrowsError(try ask("work", ["work"], accepts: "none")) { XCTAssertEqual(($0 as? Forge.Failure)?.message, "non") }
+        XCTAssertThrowsError(try ask("work", ["work", "home"], accepts: "none")) {
+            XCTAssertEqual(($0 as? Forge.Failure)?.message, "aucun compte gh n'y a accès")
+        }
+        // A network that is down says nothing about the account.
+        XCTAssertThrowsError(try Forge.firstAccepted("work", among: { XCTFail("not refused"); return [] }) { _ in
+            throw Forge.Failure(message: "réseau")
+        })
+    }
+
     func testAMissingToolSaysSoAndAHangingOneIsStopped() {
         XCTAssertNil(Tool.run("/nowhere/tool", [], [:]))
         let start = Date()
         XCTAssertNil(Tool.run("/bin/sleep", ["30"], [:], timeout: 0.3))
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+        // An alias of its own: a git that never ends.
+        let hung = Git.run(["-c", "alias.hang=!exec sleep 30", "hang"], in: NSTemporaryDirectory(), timeout: 0.3)
+        XCTAssertEqual(hung.status, -1)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10)
         // More than a pipe holds, on both sides.
         let result = Tool.run("/bin/sh", ["-c", "head -c 300000 /dev/zero | tr '\\\\0' a >&2; head -c 300000 /dev/zero | tr '\\\\0' b; exit 3"], [:])
         XCTAssertEqual(result?.status, 3)

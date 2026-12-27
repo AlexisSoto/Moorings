@@ -84,7 +84,7 @@ Le fichier derrière cet écran est `~/.config/vigie/config.json`, relu à chaud
 | `command` | Commande lancée dans le worktree, via le shell de login (nvm, `.nvmrc`). |
 | `port` | Port fixe : un worktree à la fois, en lancer un autre bascule. Sans `port` : worktrees en parallèle. |
 | `ports` | Ports habituels d'un projet à plusieurs serveurs : lancer un worktree remplace ceux de l'autre qui les tiennent. |
-| `url` | Adresse à ouvrir, `{port}` est remplacé. Défaut : `http://localhost:{port}`. |
+| `url` | Adresse à ouvrir, `{port}` est remplacé. Défaut : `http://localhost:{port}`. Avec un `port` fixe, elle ne vaut que pour lui. |
 | `links` | Fichiers ignorés par git, liés depuis le checkout principal s'ils manquent (`.env`, `certs`). |
 | `install` | Lancé si `node_modules` manque, ou sur demande si le lockfile a changé. |
 | `folders` | Autres dossiers du même produit (back dans un dépôt séparé, par exemple) : leurs serveurs et l'activité des agents apparaissent dans ce projet. |

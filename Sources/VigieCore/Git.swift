@@ -31,7 +31,11 @@ public struct Worktree: Identifiable, Hashable, Sendable {
 /// Read-only git access, `Cleaner.remove` excepted. `GIT_OPTIONAL_LOCKS=0` matters: a plain `git status` takes `index.lock` to refresh the index
 /// and would make a commit running in an agent's worktree fail.
 public enum Git {
-    static func run(_ args: [String], in directory: String, withErrors: Bool = false) -> (status: Int32, output: String) {
+    /// - Parameter timeout: a disk that no longer answers must not hold the menu for ever. Nil for what must not be cut short.
+    /// - Returns: -1 when git cannot start or was stopped.
+    static func run(
+        _ args: [String], in directory: String, withErrors: Bool = false, timeout: TimeInterval? = 30
+    ) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         // By default git checks the files on many threads: several times the processor time, for no gain on a local disk.
@@ -44,8 +48,11 @@ public enum Git {
         process.standardError = withErrors ? pipe : FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
         do { try process.run() } catch { return (-1, "") }
+        let timer = timeout.map { Tool.stop(process, after: $0) }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        timer?.cancel()
+        guard process.terminationReason == .exit else { return (-1, "") }
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 

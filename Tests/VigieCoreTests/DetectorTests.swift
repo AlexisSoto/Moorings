@@ -52,6 +52,30 @@ final class DetectorTests: XCTestCase {
         XCTAssertNil(found.first?.target(among: targets))
     }
 
+    func testWholeProjectRunsOnItsOwnPortsAndAnAppAnywhere() throws {
+        let targets = ["web", "docs"].map { Target(name: $0, command: "", ports: []) }
+        var project = Project(name: "app", path: main, command: "", port: 3000)
+        let whole = try XCTUnwrap(servers([proc(9, 1, "/bin/node", main, ports: [3000])]).first)
+        let side = try XCTUnwrap(servers([proc(9, 1, "/bin/node", main, ports: [9229])]).first)
+        XCTAssertTrue(whole.runs(nil, of: project, among: targets))
+        XCTAssertFalse(side.runs(nil, of: project, among: targets), "tests or a preview, on another port")
+        project.port = nil
+        XCTAssertTrue(side.runs(nil, of: project, among: targets), "no port is expected")
+        // One app alone is not the project.
+        let web = try XCTUnwrap(servers([proc(9, 1, "/bin/node", main + "/apps/web", ports: [5173])]).first)
+        XCTAssertTrue(web.runs(targets[0], of: project, among: targets))
+        XCTAssertFalse(web.runs(targets[1], of: project, among: targets))
+        XCTAssertFalse(web.runs(nil, of: project, among: targets))
+    }
+
+    func testCustomAddressIsTheMainServers() {
+        var project = Project(name: "app", path: main, command: "", port: 3000, url: "https://app.test:{port}/admin")
+        XCTAssertEqual(project.url(port: 3000)?.absoluteString, "https://app.test:3000/admin")
+        XCTAssertEqual(project.url(port: 3001)?.absoluteString, "http://localhost:3001")
+        project.port = nil
+        XCTAssertEqual(project.url(port: 3001)?.absoluteString, "https://app.test:3001/admin")
+    }
+
     func testObstacleIsTheServerOfAnotherActiveAgent() throws {
         let project = Project(name: "app", path: main, command: "", port: 3000)
         let found = servers([

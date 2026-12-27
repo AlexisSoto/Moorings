@@ -16,6 +16,14 @@ extension DevServer {
         let name = target ?? (origin != .vigie && names.count == 1 ? names.first : nil)
         return targets.first { $0.name == name }
     }
+
+    /// Whether it is `target` (nil: the whole project) that it runs. Side servers (tests, preview) on other ports do not count.
+    public func runs(_ target: Target?, of project: Project, among targets: [Target]) -> Bool {
+        if let target { return self.target == target.name || apps.values.contains(target.name) }
+        guard self.target(among: targets) == nil else { return false }
+        let reserved = project.reservedPorts
+        return ports.isEmpty || reserved.isEmpty || !reserved.isDisjoint(with: ports)
+    }
 }
 
 /// A repository of `scanRoots` with something to run.

@@ -256,12 +256,8 @@ enum CLI {
         guard let worktree = selection.worktree ?? selection.worktrees.first else { return }
         var here = selection
         here.worktree = worktree
-        // Side servers (tests, preview) on other ports do not count as the project being up.
-        let reserved = selection.project.reservedPorts
-        let running = here.servers.first { server in
-            !server.ports.isEmpty && (selection.target != nil
-                || server.target == nil && (reserved.isEmpty || !reserved.isDisjoint(with: server.ports)))
-        }
+        let targets = Discovery.targets(of: selection.project.root)
+        let running = here.servers.first { !$0.ports.isEmpty && $0.runs(selection.target, of: selection.project, among: targets) }
         if let running, !flags.contains("--install") {
             print("● \(worktree.name) déjà lancé → \(address(running, selection)?.absoluteString ?? "")")
             return

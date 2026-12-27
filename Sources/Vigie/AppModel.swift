@@ -455,11 +455,8 @@ final class AppModel: ObservableObject {
     }
 
     private func server(of target: Target?, in worktree: Worktree, _ project: Project) -> DevServer? {
-        guard isRunning(target, in: worktree, of: project) else { return nil }
-        return servers.first { server in
-            guard server.worktree == worktree.path, !server.ports.isEmpty else { return false }
-            guard let target else { return self.target(of: server, project) == nil }
-            return server.target == target.name || server.apps.values.contains(target.name)
+        servers.first {
+            $0.worktree == worktree.path && !$0.ports.isEmpty && $0.runs(target, of: project, among: targets[project.path] ?? [])
         }
     }
 
@@ -476,15 +473,8 @@ final class AppModel: ObservableObject {
         server.target(among: targets[project.path] ?? [])
     }
 
-    /// Side servers (tests, preview) on other ports do not count.
     func isRunning(_ target: Target?, in worktree: Worktree, of project: Project) -> Bool {
-        servers.contains { server in
-            guard server.worktree == worktree.path else { return false }
-            if let target { return server.target == target.name || server.apps.values.contains(target.name) }
-            guard self.target(of: server, project) == nil else { return false }
-            let ports = project.reservedPorts
-            return server.ports.isEmpty || ports.isEmpty || !ports.isDisjoint(with: server.ports)
-        }
+        servers.contains { $0.worktree == worktree.path && $0.runs(target, of: project, among: targets[project.path] ?? []) }
     }
 
     // MARK: Actions
@@ -646,9 +636,7 @@ final class AppModel: ObservableObject {
     }
 
     func url(of server: DevServer, port: Int, project: Project?) -> URL? {
-        // The custom address is the main server's; an agent's test server on another port has no reason to answer there.
-        let custom = project.flatMap { $0.port == nil || $0.port == port ? $0.url(port: port) : nil }
-        return custom ?? URL(string: "http://localhost:\(port)")
+        project?.url(port: port) ?? URL(string: "http://localhost:\(port)")
     }
 
     func open(_ server: DevServer, port: Int, project: Project?) {
